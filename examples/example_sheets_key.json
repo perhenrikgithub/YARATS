@@ -1,0 +1,458 @@
+{
+  "rat_id": "ttm4100-2027v-rat03",
+  "layout": "v1",
+  "sheets": [
+    {
+      "sheet_id": "0Y6ERPKTN",
+      "qr": "Y1:0Y6ERPKTN",
+      "student": {
+        "id": "s004",
+        "name": "Jonas Lie",
+        "student_no": "508771",
+        "team": "1"
+      },
+      "seed": 15646165410852658188,
+      "questions": [
+        {
+          "position": 1,
+          "question_id": "q05",
+          "options": [
+            "a",
+            "c",
+            "b",
+            "d"
+          ]
+        },
+        {
+          "position": 2,
+          "question_id": "q03",
+          "options": [
+            "b",
+            "d",
+            "c",
+            "a"
+          ]
+        },
+        {
+          "position": 3,
+          "question_id": "q09",
+          "options": [
+            "b",
+            "a",
+            "d",
+            "c"
+          ]
+        },
+        {
+          "position": 4,
+          "question_id": "q01",
+          "options": [
+            "a",
+            "d",
+            "c",
+            "b"
+          ]
+        },
+        {
+          "position": 5,
+          "question_id": "q04",
+          "options": [
+            "d",
+            "b",
+            "a",
+            "c"
+          ]
+        },
+        {
+          "position": 6,
+          "question_id": "q08",
+          "options": [
+            "b",
+            "a",
+            "d",
+            "c"
+          ]
+        },
+        {
+          "position": 7,
+          "question_id": "q07",
+          "options": [
+            "d",
+            "a",
+            "c",
+            "b"
+          ]
+        },
+        {
+          "position": 8,
+          "question_id": "q02",
+          "options": [
+            "a",
+            "d",
+            "c",
+            "b"
+          ]
+        },
+        {
+          "position": 9,
+          "question_id": "q10",
+          "options": [
+            "c",
+            "b",
+            "d",
+            "a"
+          ]
+        },
+        {
+          "position": 10,
+          "question_id": "q06",
+          "options": [
+            "c",
+            "a",
+            "d",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "sheet_id": "6ZE7EDEJ7",
+      "qr": "Y1:6ZE7EDEJ7",
+      "student": {
+        "id": "s001",
+        "name": "Kari Nordmann",
+        "student_no": "512384",
+        "team": "2"
+      },
+      "seed": 3000633070878572085,
+      "questions": [
+        {
+          "position": 1,
+          "question_id": "q09",
+          "options": [
+            "b",
+            "c",
+            "a",
+            "d"
+          ]
+        },
+        {
+          "position": 2,
+          "question_id": "q03",
+          "options": [
+            "c",
+            "d",
+            "a",
+            "b"
+          ]
+        },
+        {
+          "position": 3,
+          "question_id": "q06",
+          "options": [
+            "d",
+            "a",
+            "c",
+            "b"
+          ]
+        },
+        {
+          "position": 4,
+          "question_id": "q08",
+          "options": [
+            "b",
+            "c",
+            "d",
+            "a"
+          ]
+        },
+        {
+          "position": 5,
+          "question_id": "q05",
+          "options": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ]
+        },
+        {
+          "position": 6,
+          "question_id": "q10",
+          "options": [
+            "d",
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        {
+          "position": 7,
+          "question_id": "q01",
+          "options": [
+            "c",
+            "b",
+            "d",
+            "a"
+          ]
+        },
+        {
+          "position": 8,
+          "question_id": "q07",
+          "options": [
+            "c",
+            "b",
+            "d",
+            "a"
+          ]
+        },
+        {
+          "position": 9,
+          "question_id": "q02",
+          "options": [
+            "c",
+            "d",
+            "a",
+            "b"
+          ]
+        },
+        {
+          "position": 10,
+          "question_id": "q04",
+          "options": [
+            "b",
+            "a",
+            "c",
+            "d"
+          ]
+        }
+      ]
+    },
+    {
+      "sheet_id": "JS12HG7CW",
+      "qr": "Y1:JS12HG7CW",
+      "student": {
+        "id": "s002",
+        "name": "Øystein Ås",
+        "student_no": "509117",
+        "team": "2"
+      },
+      "seed": 10089016118671850469,
+      "questions": [
+        {
+          "position": 1,
+          "question_id": "q07",
+          "options": [
+            "c",
+            "a",
+            "d",
+            "b"
+          ]
+        },
+        {
+          "position": 2,
+          "question_id": "q03",
+          "options": [
+            "d",
+            "c",
+            "b",
+            "a"
+          ]
+        },
+        {
+          "position": 3,
+          "question_id": "q02",
+          "options": [
+            "a",
+            "c",
+            "d",
+            "b"
+          ]
+        },
+        {
+          "position": 4,
+          "question_id": "q01",
+          "options": [
+            "b",
+            "c",
+            "d",
+            "a"
+          ]
+        },
+        {
+          "position": 5,
+          "question_id": "q05",
+          "options": [
+            "a",
+            "b",
+            "d",
+            "c"
+          ]
+        },
+        {
+          "position": 6,
+          "question_id": "q10",
+          "options": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ]
+        },
+        {
+          "position": 7,
+          "question_id": "q09",
+          "options": [
+            "b",
+            "d",
+            "a",
+            "c"
+          ]
+        },
+        {
+          "position": 8,
+          "question_id": "q04",
+          "options": [
+            "a",
+            "b",
+            "d",
+            "c"
+          ]
+        },
+        {
+          "position": 9,
+          "question_id": "q08",
+          "options": [
+            "d",
+            "c",
+            "b",
+            "a"
+          ]
+        },
+        {
+          "position": 10,
+          "question_id": "q06",
+          "options": [
+            "b",
+            "a",
+            "d",
+            "c"
+          ]
+        }
+      ]
+    },
+    {
+      "sheet_id": "6TR1ZG090",
+      "qr": "Y1:6TR1ZG090",
+      "student": {
+        "id": "s003",
+        "name": "Ingrid Bakke",
+        "student_no": "511020",
+        "team": "10"
+      },
+      "seed": 14107514970634660936,
+      "questions": [
+        {
+          "position": 1,
+          "question_id": "q10",
+          "options": [
+            "a",
+            "c",
+            "b",
+            "d"
+          ]
+        },
+        {
+          "position": 2,
+          "question_id": "q08",
+          "options": [
+            "d",
+            "c",
+            "a",
+            "b"
+          ]
+        },
+        {
+          "position": 3,
+          "question_id": "q01",
+          "options": [
+            "c",
+            "a",
+            "b",
+            "d"
+          ]
+        },
+        {
+          "position": 4,
+          "question_id": "q04",
+          "options": [
+            "b",
+            "d",
+            "a",
+            "c"
+          ]
+        },
+        {
+          "position": 5,
+          "question_id": "q05",
+          "options": [
+            "d",
+            "c",
+            "b",
+            "a"
+          ]
+        },
+        {
+          "position": 6,
+          "question_id": "q07",
+          "options": [
+            "d",
+            "b",
+            "c",
+            "a"
+          ]
+        },
+        {
+          "position": 7,
+          "question_id": "q09",
+          "options": [
+            "d",
+            "b",
+            "a",
+            "c"
+          ]
+        },
+        {
+          "position": 8,
+          "question_id": "q03",
+          "options": [
+            "b",
+            "a",
+            "c",
+            "d"
+          ]
+        },
+        {
+          "position": 9,
+          "question_id": "q06",
+          "options": [
+            "d",
+            "a",
+            "c",
+            "b"
+          ]
+        },
+        {
+          "position": 10,
+          "question_id": "q02",
+          "options": [
+            "c",
+            "b",
+            "d",
+            "a"
+          ]
+        }
+      ]
+    }
+  ]
+}

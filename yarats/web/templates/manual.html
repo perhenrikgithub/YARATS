@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% set active = "manual" %}
+{% block title %}Enter by hand{% endblock %}
+{% block content %}
+<form class="card" method="get" action="/manual">
+  <label for="q"><b>Sheet ID</b><small>Printed beside the QR code, e.g. 7K3F-9QX2-M</small></label>
+  <div class="row">
+    <input id="q" name="q" value="{{ q }}" autocapitalize="characters" autocomplete="off"
+           spellcheck="false" placeholder="XXXX-XXXX-X" inputmode="text">
+    <button class="btn primary" type="submit">Open</button>
+  </div>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+</form>
+<h3>Or pick a student who hasn't been scanned</h3>
+<ul class="list">
+{% for s in missing %}
+  <li><a href="/sheet/{{ s.sheet_id }}"><span class="who"><b>{{ s.student.name }}</b>
+    <small>Team {{ s.student.team }} · {{ s.sheet_id_display }}</small></span><span class="chev">›</span></a></li>
+{% else %}<li class="empty">Every sheet has been scanned.</li>{% endfor %}
+</ul>
+{% endblock %}

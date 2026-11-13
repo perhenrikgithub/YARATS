@@ -1,0 +1,326 @@
+{
+  "format": "yarats/rat-v1",
+  "course": {
+    "code": "TTM4100",
+    "name": "Kommunikasjon - tjenester og nett",
+    "institution": "NTNU",
+    "programme": "Kommunikasjonsteknologi og digital sikkerhet (KomTek)",
+    "semester": "2027V",
+    "canvas_course_id": null
+  },
+  "rat": {
+    "id": "ttm4100-2027v-rat03",
+    "title": "RAT 3 · Transport layer",
+    "date": null,
+    "irat": {
+      "questions": [
+        "q01",
+        "q02",
+        "q03",
+        "q04",
+        "q05",
+        "q06",
+        "q07",
+        "q08",
+        "q09",
+        "q10"
+      ],
+      "points_per_correct": 1
+    },
+    "trat": {
+      "questions": null,
+      "scoring": "first_attempt"
+    },
+    "weighting": {
+      "irat": 0.7,
+      "trat": 0.3
+    },
+    "canvas": {
+      "irat_assignment_id": null,
+      "trat_assignment_id": null,
+      "total_assignment_id": null
+    }
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "stem": "Which service does UDP add on top of IP?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Process-to-process delivery using port numbers"
+        },
+        {
+          "id": "b",
+          "text": "Reliable, in-order delivery"
+        },
+        {
+          "id": "c",
+          "text": "Congestion control"
+        },
+        {
+          "id": "d",
+          "text": "Flow control"
+        }
+      ],
+      "correct": "a",
+      "tags": [
+        "udp",
+        "multiplexing"
+      ],
+      "image": null
+    },
+    {
+      "id": "q02",
+      "stem": "A TCP socket on a server that handles many clients is identified by",
+      "options": [
+        {
+          "id": "a",
+          "text": "the destination port number only"
+        },
+        {
+          "id": "b",
+          "text": "source IP, source port, destination IP and destination port"
+        },
+        {
+          "id": "c",
+          "text": "the destination IP address only"
+        },
+        {
+          "id": "d",
+          "text": "the source port number only"
+        }
+      ],
+      "correct": "b",
+      "tags": [
+        "tcp",
+        "demultiplexing"
+      ],
+      "image": null
+    },
+    {
+      "id": "q03",
+      "stem": "A stop-and-wait sender uses a link with $R = 1$ Gbit/s, packets of $L = 8000$ bits and $\\mathrm{RTT} = 30$ ms. Its utilization $U = \\frac{L/R}{\\mathrm{RTT} + L/R}$ is about",
+      "options": [
+        {
+          "id": "a",
+          "text": "$0.27$"
+        },
+        {
+          "id": "b",
+          "text": "$0.027$"
+        },
+        {
+          "id": "c",
+          "text": "$0.00027$"
+        },
+        {
+          "id": "d",
+          "text": "$0.0027$"
+        }
+      ],
+      "correct": "c",
+      "tags": [
+        "rdt",
+        "stop-and-wait"
+      ],
+      "image": null
+    },
+    {
+      "id": "q04",
+      "stem": "A pipelined sender on a link with $R = 1$ Gbit/s, $L = 8000$ bits and $\\mathrm{RTT} = 30$ ms has utilization $U = \\frac{N\\,L/R}{\\mathrm{RTT} + L/R}$ for a window of $N$ packets. Roughly how large must $N$ be for $U \\approx 1$?",
+      "options": [
+        {
+          "id": "a",
+          "text": "$N \\approx 375$"
+        },
+        {
+          "id": "b",
+          "text": "$N \\approx 3750$"
+        },
+        {
+          "id": "c",
+          "text": "$N \\approx 37\\,500$"
+        },
+        {
+          "id": "d",
+          "text": "$N \\approx 30$"
+        }
+      ],
+      "correct": "b",
+      "tags": [
+        "rdt",
+        "pipelining"
+      ],
+      "image": null
+    },
+    {
+      "id": "q05",
+      "stem": "In Go-Back-N, when the timer expires the sender",
+      "options": [
+        {
+          "id": "a",
+          "text": "retransmits only the oldest unacknowledged packet"
+        },
+        {
+          "id": "b",
+          "text": "halves its window"
+        },
+        {
+          "id": "c",
+          "text": "closes the connection"
+        },
+        {
+          "id": "d",
+          "text": "retransmits all packets that are sent but not yet acknowledged"
+        }
+      ],
+      "correct": "d",
+      "tags": [
+        "rdt",
+        "go-back-n"
+      ],
+      "image": null
+    },
+    {
+      "id": "q06",
+      "stem": "With $k = 3$ bit sequence numbers, the largest window Selective Repeat can safely use is",
+      "options": [
+        {
+          "id": "a",
+          "text": "$7$"
+        },
+        {
+          "id": "b",
+          "text": "$8$"
+        },
+        {
+          "id": "c",
+          "text": "$4$"
+        },
+        {
+          "id": "d",
+          "text": "$3$"
+        }
+      ],
+      "correct": "c",
+      "tags": [
+        "rdt",
+        "selective-repeat"
+      ],
+      "image": null
+    },
+    {
+      "id": "q07",
+      "stem": "TCP updates $\\mathrm{EstimatedRTT} \\leftarrow (1-\\alpha)\\,\\mathrm{EstimatedRTT} + \\alpha\\,\\mathrm{SampleRTT}$ with $\\alpha = 0.125$. If $\\mathrm{EstimatedRTT} = 100$ ms and a new $\\mathrm{SampleRTT} = 180$ ms, the new $\\mathrm{EstimatedRTT}$ is",
+      "options": [
+        {
+          "id": "a",
+          "text": "$110$ ms"
+        },
+        {
+          "id": "b",
+          "text": "$140$ ms"
+        },
+        {
+          "id": "c",
+          "text": "$180$ ms"
+        },
+        {
+          "id": "d",
+          "text": "$90$ ms"
+        }
+      ],
+      "correct": "a",
+      "tags": [
+        "tcp",
+        "rtt-estimation"
+      ],
+      "image": null
+    },
+    {
+      "id": "q08",
+      "stem": "TCP fast retransmit resends a segment before its timer expires when the sender receives",
+      "options": [
+        {
+          "id": "a",
+          "text": "no ACK within one RTT"
+        },
+        {
+          "id": "b",
+          "text": "a single duplicate ACK"
+        },
+        {
+          "id": "c",
+          "text": "an ACK with receive window $0$"
+        },
+        {
+          "id": "d",
+          "text": "three duplicate ACKs"
+        }
+      ],
+      "correct": "d",
+      "tags": [
+        "tcp",
+        "fast-retransmit"
+      ],
+      "image": null
+    },
+    {
+      "id": "q09",
+      "stem": "A TCP Reno sender has $\\mathrm{cwnd} = 16$ MSS when a timeout occurs. Afterwards",
+      "options": [
+        {
+          "id": "a",
+          "text": "$\\mathrm{ssthresh} = 16$ MSS and $\\mathrm{cwnd} = 8$ MSS"
+        },
+        {
+          "id": "b",
+          "text": "$\\mathrm{ssthresh} = 8$ MSS and $\\mathrm{cwnd} = 8$ MSS"
+        },
+        {
+          "id": "c",
+          "text": "$\\mathrm{ssthresh} = 8$ MSS and $\\mathrm{cwnd} = 1$ MSS"
+        },
+        {
+          "id": "d",
+          "text": "$\\mathrm{ssthresh} = 16$ MSS and $\\mathrm{cwnd} = 1$ MSS"
+        }
+      ],
+      "correct": "c",
+      "tags": [
+        "tcp",
+        "congestion-control"
+      ],
+      "image": null
+    },
+    {
+      "id": "q10",
+      "stem": "A long-lived TCP flow's window saws between $W/2$ and $W$, so its average throughput is about $\\frac{3}{4}\\cdot\\frac{W}{\\mathrm{RTT}}$. With $W = 40$ segments of $1500$ bytes and $\\mathrm{RTT} = 100$ ms, the average throughput is about",
+      "options": [
+        {
+          "id": "a",
+          "text": "$4.8$ Mbit/s"
+        },
+        {
+          "id": "b",
+          "text": "$3.6$ Mbit/s"
+        },
+        {
+          "id": "c",
+          "text": "$0.36$ Mbit/s"
+        },
+        {
+          "id": "d",
+          "text": "$2.4$ Mbit/s"
+        }
+      ],
+      "correct": "b",
+      "tags": [
+        "tcp",
+        "throughput"
+      ],
+      "image": null
+    }
+  ]
+}

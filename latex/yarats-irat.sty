@@ -1,0 +1,259 @@
+% yarats-irat.sty -- printable, scannable iRAT sheets for YARATS
+%
+% Page: A4, two columns. The left column starts with the student header and the
+% SCAN BLOCK (reference name only, never printed): four ArUco frame markers,
+% the ID strip (Needs-manual-review bubble, sheet QR, sheet id, marking legend)
+% and the answer grid. Questions fill the rest of the left column, then the right
+% column, then the back. Only the front is scanned.
+%
+% Layout version 1. All scan-block positions are in mm from the page's top-left
+% corner (y grows downward) and must match the scanner's layout table.
+%
+% Usage (one environment per student; questions in that student's printed order):
+%
+%   \begin{iratsheet}[
+%       rat       = {RAT 7 · Membrane transport},
+%       date      = {19 Nov 2026},
+%       name      = {Kari Nordmann},
+%       studentno = {512384},
+%       team      = {Fjord},
+%       sheetid   = {7K3F-9QX2-M},          % printed beside the QR
+%       qrdata    = {Y1:7K3F9QX2M},         % encoded in the QR (default: sheetid)
+%       optioncounts = {4,4,4,4,4,4,4,4,4,4} % bubbles per printed row, max 20 rows
+%     ]
+%     \begin{iratquestion}{Which process moves glucose into red blood cells?}
+%       \opt{Simple diffusion}
+%       \opt{Facilitated diffusion via GLUT1}
+%     \end{iratquestion}
+%   \end{iratsheet}
+%
+% Each sheet starts on an odd page (front of a new A4 sheet when printed duplex).
+% Warnings: sheet longer than front + back; option count of a question differs
+% from its grid row; number of questions differs from the grid.
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{yarats-irat}[2026/11/12 v1 YARATS iRAT sheet]
+
+\RequirePackage[a4paper,top=12mm,bottom=12mm,left=12mm,right=12mm,columnsep=8mm]{geometry}
+\RequirePackage{tikz}
+\RequirePackage{eso-pic}
+\RequirePackage{qrcode}
+\RequirePackage{xstring}
+\RequirePackage{enumitem}
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{textcomp}
+\RequirePackage[sc]{mathpazo}       % Palatino text with matching Palatino math
+\linespread{1.05}
+% math: covers what question authors can use in the web app's KaTeX preview
+\RequirePackage{amsmath,amssymb}
+\newcommand\irat@plaince[1]{\ensuremath{\mathrm{#1}}}
+\IfFileExists{mhchem.sty}
+  {\RequirePackage[version=4]{mhchem}}   % \ce{Na+}, \ce{H2O}, \ce{A <=> B}
+  {\PackageWarningNoLine{yarats-irat}{mhchem not installed: \string\ce{} prints as plain
+     upright text. Install it with: tlmgr install mhchem}%
+   \let\ce\irat@plaince}
+\RequirePackage{cancel}              % \cancel, \bcancel, \xcancel
+\RequirePackage{gensymb}             % \degree, \celsius
+\RequirePackage{bm}                  % bold math, as KaTeX's \boldsymbol
+\providecommand\R{\mathbb{R}}
+\providecommand\N{\mathbb{N}}
+\providecommand\Z{\mathbb{Z}}
+\DeclareUnicodeCharacter{00B0}{\textdegree}
+\DeclareUnicodeCharacter{2009}{\,}   % thin space
+\pagestyle{empty}
+\setlength{\columnseprule}{0pt}
+
+% ---------- scan block layout constants (mm, page top-left, y down) ----------
+\def\irat@mk{9}                          % marker size: 6 x 6 cells of 1.5 mm
+\def\irat@mkL{12}  \def\irat@mkR{92}     % marker left edges  (block x 12..101)
+\def\irat@mkT{34}  \def\irat@mkB{156}    % marker top edges   (block y 34..165)
+\def\irat@rowsPerCol{10}
+\def\irat@maxQ{20}
+\def\irat@headY{73.5}                    % option letters above each grid column
+\def\irat@rowTop{79}                     % centre of the first row
+\def\irat@rowPitch{7.5}
+\def\irat@groupGap{3}                    % extra gap after the 5th row of a column
+\def\irat@colPitch{44}                   % grid column 2 offset
+\def\irat@numRight{17}                   % right edge of row numbers, grid column 1
+\def\irat@bubX{21}                       % centre of bubble A, grid column 1
+\def\irat@bubPitch{7}
+\def\irat@bubR{2.4}                      % bubble radius (4.8 mm)
+% Free space right of each row (>= 5.6 mm with 5 options, 12.6 mm with 4) is
+% left empty on purpose: a student who changes an answer may write the letter there.
+\def\irat@revX{29}  \def\irat@revY{38.5} % Needs-manual-review bubble centre
+\def\irat@qrX{13}   \def\irat@qrY{46}  \def\irat@qrSize{20}
+\def\irat@bodyTop{171}                   % questions start here in the left column
+
+% ArUco DICT_4X4_50, inner 4x4 bits row by row (1 = white)
+\def\irat@arucoTL{1011010100110010} % id 0
+\def\irat@arucoTR{0000111110011010} % id 1
+\def\irat@arucoBR{0011001100101101} % id 2
+\def\irat@arucoBL{1001100101000110} % id 3
+
+% ---------- keys -------------------------------------------------------------
+\newif\ifirat@bubbleletters
+\pgfkeys{/irat/.is family, /irat,
+  rat/.store in=\irat@rat,               rat={},
+  date/.store in=\irat@date,             date={},
+  name/.store in=\irat@name,             name={},
+  studentno/.store in=\irat@studentno,   studentno={},
+  team/.store in=\irat@team,             team={},
+  sheetid/.store in=\irat@sheetid,       sheetid={},
+  qrdata/.store in=\irat@qrdata,         qrdata={},
+  optioncounts/.store in=\irat@optcounts, optioncounts={},
+  questions/.store in=\irat@nqdefault,   questions=10,
+  defaultoptions/.store in=\irat@defopt, defaultoptions=4,
+}
+
+% ---------- drawing helpers ---------------------------------------------------
+% \irat@aruco{left}{top}{16 bits}
+\newcommand\irat@aruco[3]{%
+  \fill[black] (#1,#2) rectangle ++(\irat@mk,\irat@mk);
+  \foreach \i in {0,...,15}{%
+    \pgfmathtruncatemacro\irat@k{\i+1}%
+    \StrChar{#3}{\irat@k}[\irat@bit]%
+    \ifnum\irat@bit=1
+      \pgfmathsetmacro\irat@ax{#1+1.5+1.5*mod(\i,4)}%
+      \pgfmathsetmacro\irat@ay{#2+1.5+1.5*floor(\i/4)}%
+      \fill[white] (\irat@ax,\irat@ay) rectangle ++(1.5,1.5);
+    \fi}%
+}
+
+% \irat@bubble{x}{y}: an empty ring, nothing printed inside
+\newcommand\irat@bubble[2]{%
+  \draw[black,line width=0.3mm,fill=white] (#1,#2) circle[radius=\irat@bubR];
+}
+
+\newcommand\irat@drawfront{%
+\begin{tikzpicture}[x=1mm,y=-1mm,overlay,every node/.style={inner sep=0pt}]
+  % --- student header (for humans; above the scan block, left column only)
+  \node[anchor=base west,font=\fontsize{16}{18}\selectfont\bfseries] at (12,18) {\irat@name};
+  \node[anchor=base west,font=\fontsize{11}{13}\selectfont] at (12,24)
+     {Student no.\ \irat@studentno\ifx\irat@team\empty\else\quad Team \irat@team\fi};
+  \node[anchor=base west,font=\fontsize{9.5}{11}\selectfont,text=black!70] at (12,29.5)
+     {\irat@rat\ifx\irat@date\empty\else\ \textperiodcentered\ \irat@date\fi};
+  % --- frame markers
+  \irat@aruco{\irat@mkL}{\irat@mkT}{\irat@arucoTL}
+  \irat@aruco{\irat@mkR}{\irat@mkT}{\irat@arucoTR}
+  \irat@aruco{\irat@mkR}{\irat@mkB}{\irat@arucoBR}
+  \irat@aruco{\irat@mkL}{\irat@mkB}{\irat@arucoBL}
+  % --- ID strip: review bubble between the top markers
+  \draw[black,line width=0.25mm,rounded corners=1mm] (24,34.3) rectangle (89,42.7);
+  \draw[black,line width=0.3mm,fill=white] (\irat@revX,\irat@revY) circle[radius=\irat@bubR];
+  \node[anchor=base west,font=\fontsize{9.5}{11}\selectfont\bfseries] at (34,38.1) {Needs manual review};
+  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!70] at (34,41.6) {Fill only if you changed an answer};
+  % --- ID strip: QR, sheet id, legend
+  \node[anchor=north west] at (\irat@qrX,\irat@qrY)
+     {\qrcode[height=\irat@qrSize mm,level=Q,nolink]{\irat@qrdata}};
+  \node[anchor=base west,font=\fontsize{9.5}{11}\selectfont\ttfamily] at (38,50) {\irat@sheetid};
+  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,56) {Fill one bubble per question};
+  \fill[black] (90,55.2) circle[radius=1.8];
+  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,60.5) {Changed your mind? Put an X in the};
+  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,64.3) {new bubble, write its letter beside the};
+  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,68.1) {row and fill Needs manual review};
+  \fill[black] (90,64.6) circle[radius=1.8];
+  \draw[black,line width=0.25mm] (96,64.6) circle[radius=1.8];
+  \draw[black,line width=0.35mm] (94.6,63.2) -- (97.4,66.0) (94.6,66.0) -- (97.4,63.2);
+  % --- answer grid
+  \pgfmathtruncatemacro\irat@ncols{ceil(\irat@nq/\irat@rowsPerCol)}%
+  \foreach \c in {1,...,\irat@ncols}{%
+    \pgfmathsetmacro\irat@cx{\irat@bubX+(\c-1)*\irat@colPitch}%
+    \pgfmathsetmacro\irat@nx{\irat@numRight+(\c-1)*\irat@colPitch}%
+    \pgfmathtruncatemacro\irat@first{(\c-1)*\irat@rowsPerCol+1}%
+    \pgfmathtruncatemacro\irat@last{min(\c*\irat@rowsPerCol,\irat@nq)}%
+    \foreach \k/\L in {0/A,1/B,2/C,3/D,4/E}{%
+      \ifnum\k<\csname irat@colmax@\c\endcsname\relax
+        \node[font=\fontsize{9.5}{11}\selectfont\bfseries,text=black!75] at (\irat@cx+\k*\irat@bubPitch,\irat@headY) {\L};
+      \fi}%
+    \foreach \q in {\irat@first,...,\irat@last}{%
+      \pgfmathtruncatemacro\irat@r{\q-\irat@first}%
+      \pgfmathsetmacro\irat@cy{\irat@rowTop+\irat@r*\irat@rowPitch+(\irat@r>4)*\irat@groupGap}%
+      \node[anchor=east,font=\fontsize{9.5}{11}\selectfont] at (\irat@nx,\irat@cy) {\q};
+      \foreach \k in {0,...,4}{%
+        \ifnum\k<\csname irat@opt@\q\endcsname\relax
+          \irat@bubble{\irat@cx+\k*\irat@bubPitch}{\irat@cy}
+        \fi}}%
+  }
+  % --- footer between the bottom markers
+  \node[anchor=base,font=\fontsize{5.5}{6}\selectfont,text=black!50] at (56.5,162)
+     {YARATS iRAT \textperiodcentered\ layout v1 \textperiodcentered\ only this side is scanned};
+\end{tikzpicture}}
+
+% ---------- sheet environment -------------------------------------------------
+\newcounter{iratq}
+\newcount\irat@startpage
+
+\newenvironment{iratsheet}[1][]{%
+  \twocolumn                                   % starts a new page
+  \ifodd\value{page}\else\null\clearpage\fi    % fronts always on odd pages
+  \pgfkeys{/irat,#1}%
+  \ifx\irat@qrdata\empty\let\irat@qrdata\irat@sheetid\fi
+  % option counts -> \irat@opt@<n>
+  \ifx\irat@optcounts\empty
+    \xdef\irat@nq{\irat@nqdefault}%
+    \foreach \q in {1,...,\irat@nq}{\expandafter\xdef\csname irat@opt@\q\endcsname{\irat@defopt}}%
+  \else
+    \gdef\irat@nq{0}%
+    \foreach \o [count=\q] in \irat@optcounts {%
+      \expandafter\xdef\csname irat@opt@\q\endcsname{\o}\xdef\irat@nq{\q}}%
+  \fi
+  \ifnum\irat@nq>\irat@maxQ
+    \PackageError{yarats-irat}{Sheet \irat@sheetid\space has \irat@nq\space questions;
+      layout v1 holds at most \irat@maxQ}{}%
+  \fi
+  % widest row per grid column (for the A-E header)
+  \pgfmathtruncatemacro\irat@ncolsx{ceil(\irat@nq/\irat@rowsPerCol)}%
+  \foreach \c in {1,...,\irat@ncolsx}{%
+    \expandafter\xdef\csname irat@colmax@\c\endcsname{0}%
+    \pgfmathtruncatemacro\irat@first{(\c-1)*\irat@rowsPerCol+1}%
+    \pgfmathtruncatemacro\irat@last{min(\c*\irat@rowsPerCol,\irat@nq)}%
+    \foreach \q in {\irat@first,...,\irat@last}{%
+      \ifnum\csname irat@opt@\q\endcsname>\csname irat@colmax@\c\endcsname\relax
+        \expandafter\xdef\csname irat@colmax@\c\endcsname{\csname irat@opt@\q\endcsname}%
+      \fi}}%
+  % freeze this sheet's header values for shipout
+  \xdef\irat@drawargs{%
+    \noexpand\def\noexpand\irat@rat{\unexpanded\expandafter{\irat@rat}}%
+    \noexpand\def\noexpand\irat@date{\unexpanded\expandafter{\irat@date}}%
+    \noexpand\def\noexpand\irat@name{\unexpanded\expandafter{\irat@name}}%
+    \noexpand\def\noexpand\irat@studentno{\unexpanded\expandafter{\irat@studentno}}%
+    \noexpand\def\noexpand\irat@team{\unexpanded\expandafter{\irat@team}}%
+    \noexpand\def\noexpand\irat@sheetid{\unexpanded\expandafter{\irat@sheetid}}%
+    \noexpand\def\noexpand\irat@qrdata{\unexpanded\expandafter{\irat@qrdata}}}%
+  \AddToShipoutPictureFG*{\AtPageUpperLeft{\irat@drawargs\irat@drawfront}}%
+  \irat@startpage=\value{page}%
+  \setcounter{iratq}{0}%
+  \vspace*{\dimexpr\irat@bodyTop mm-12mm-\topskip\relax}%   reserve the scan block
+}{%
+  \par
+  \ifnum\value{iratq}=\irat@nq\else
+    \PackageWarning{yarats-irat}{Sheet \irat@sheetid: \theiratq\space questions
+      typeset but the grid has \irat@nq\space rows}%
+  \fi
+  \ifnum\numexpr\value{page}-\irat@startpage\relax>1
+    \PackageWarning{yarats-irat}{Sheet \irat@sheetid\space needs more than one
+      A4 sheet (front and back)}%
+  \fi
+  \clearpage
+}
+
+% ---------- questions -----------------------------------------------------------
+\newcommand\opt{\item}
+\newenvironment{iratquestion}[1]{%
+  \stepcounter{iratq}%
+  \par\noindent\begin{minipage}{\linewidth}%
+  \raggedright                    % no stretched word gaps in the narrow columns
+  \textbf{\theiratq.}~#1\par
+  \begin{enumerate}[label=\textbf{\Alph*},leftmargin=6mm,labelsep=2mm,
+                    itemsep=0.2ex,parsep=0pt,topsep=0.6ex,partopsep=0pt]%
+}{%
+  \xdef\irat@gotopt{\the\value{enumi}}%
+  \end{enumerate}\end{minipage}\par\vspace{2.2ex plus 0.5ex minus 0.5ex}
+  \ifnum\irat@gotopt=\csname irat@opt@\theiratq\endcsname\relax\else
+    \PackageWarning{yarats-irat}{Sheet \irat@sheetid, question \theiratq:
+      \irat@gotopt\space options typeset, grid row has \csname irat@opt@\theiratq\endcsname}%
+  \fi
+}
+
+\endinput

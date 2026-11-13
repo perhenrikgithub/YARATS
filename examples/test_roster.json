@@ -1,0 +1,28 @@
+{
+  "students": [
+    {
+      "id": "s001",
+      "name": "Kari Nordmann",
+      "student_no": "512384",
+      "team": 2
+    },
+    {
+      "id": "s002",
+      "name": "Øystein Ås",
+      "student_no": "509117",
+      "team": 2
+    },
+    {
+      "id": "s003",
+      "name": "Ingrid Bakke",
+      "student_no": "511020",
+      "team": 10
+    },
+    {
+      "id": "s004",
+      "name": "Jonas Lie",
+      "student_no": "508771",
+      "team": 1
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+EXAMPLES = ROOT / "examples"
+
+
+def _q(qid, stem, options, correct):
+    return {"id": qid, "stem": stem,
+            "options": [{"id": "abcde"[i], "text": t} for i, t in enumerate(options)],
+            "correct": correct, "tags": [], "image": None}
+
+
+@pytest.fixture
+def filled_rat(tmp_path) -> Path:
+    """A small filled-in RAT for tests: 14 questions, 3-5 options, math and odd characters."""
+    qs = [
+        _q("m1", "Shannon: $C = B\\log_2(1+\\mathrm{SNR})$. With $B = 1$ MHz and SNR $= 15$, $C$ is",
+           ["$4$ Mbit/s", "$15$ Mbit/s", "$1$ Mbit/s", "$16$ Mbit/s"], "a"),
+        _q("m2", "If $R = \\frac{1}{2}$ and $k = 4$, then $n = k/R$ is", ["$2$", "$8$", "$6$", "$4$"], "b"),
+        _q("m3", "$10\\log_{10}(2) \\approx$", ["$3$ dB", "$2$ dB", "$6$ dB"], "a"),
+        _q("m4", "Costs 100 % & more_than #1?", ["yes", "no", "maybe", "never", "always"], "b"),
+    ] + [_q(f"q{i}", f"Plain question {i}", ["one", "two", "three", "four"], "c") for i in range(5, 15)]
+    data = {"format": "yarats/rat-v1", "course": {"code": "TEST"},
+            "rat": {"id": "test-rat", "title": "Test RAT · Math $x^2$", "date": "1 Jan 2027",
+                    "irat": {"questions": [q["id"] for q in qs]}, "trat": {"questions": None},
+                    "weighting": {"irat": 0.7, "trat": 0.3}},
+            "questions": qs}
+    p = tmp_path / "rat.json"
+    p.write_text(json.dumps(data), encoding="utf-8")
+    return p
+
+
+@pytest.fixture
+def roster() -> Path:
+    return EXAMPLES / "test_roster.json"

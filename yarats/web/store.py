@@ -1,0 +1,128 @@
+"""SQLite storage for the scanning prototype.
+
+Tables
+    scans    one row per accepted photo (newest per sheet is the current one)
+    answers  current answer per sheet and printed position:
+             auto   what the reader decided ("A".."E" or "review"; scans made before
+                    empty rows went to review may still say "blank")
+             final  what counts ("A".."E", "blank"; NULL while waiting for a TA.
+                    Only a TA or manual entry sets "blank")
+             source "scan", "ta" or "manual"
+    changes  every change to an answer, with who/when (spec FR16)
+"""
+from __future__ import annotations
+
+import sqlite3
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS scans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sheet_id TEXT NOT NULL,
+    created TEXT NOT NULL,
+    image TEXT,
+    markers INTEGER,
+    review_bubble INTEGER NOT NULL DEFAULT 0,
+    confirmed INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS answers (
+    sheet_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    states TEXT,
+    auto TEXT,
+    final TEXT,
+    source TEXT NOT NULL,
+    updated TEXT NOT NULL,
+    PRIMARY KEY (sheet_id, position)
+);
+CREATE TABLE IF NOT EXISTS changes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sheet_id TEXT NOT NULL,
+    position INTEGER,
+    old TEXT,
+    new TEXT,
+    source TEXT NOT NULL,
+    at TEXT NOT NULL
+);
+"""
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class Store:
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()          # several TAs may scan at once
+        self._db = sqlite3.connect(self.path, check_same_thread=False)
+        self._db.row_factory = sqlite3.Row
+        self._db.executescript(SCHEMA)
+
+    # ---- reads -------------------------------------------------------------
+    def answers(self, sheet_id: str) -> dict[int, sqlite3.Row]:
+        rows = self._db.execute("SELECT * FROM answers WHERE sheet_id=?", (sheet_id,)).fetchall()
+        return {r["position"]: r for r in rows}
+
+    def latest_scan(self, sheet_id: str) -> sqlite3.Row | None:
+        return self._db.execute("SELECT * FROM scans WHERE sheet_id=? ORDER BY id DESC LIMIT 1",
+                                (sheet_id,)).fetchone()
+
+    def has_answers(self, sheet_id: str) -> bool:
+        return self._db.execute("SELECT 1 FROM answers WHERE sheet_id=? LIMIT 1",
+                                (sheet_id,)).fetchone() is not None
+
+    def changes(self, sheet_id: str) -> list[sqlite3.Row]:
+        return self._db.execute("SELECT * FROM changes WHERE sheet_id=? ORDER BY id DESC",
+                                (sheet_id,)).fetchall()
+
+    # ---- writes ------------------------------------------------------------
+    def save_scan(self, sheet_id: str, image: str, markers: int, review_bubble: bool,
+                  rows: list[tuple[int, str, str]]) -> int:
+        """Store a scan and replace the sheet's answers with what it read.
+        rows: (position, states, auto) where auto is a letter or "review"."""
+        now = _now()
+        with self._lock, self._db:
+            cur = self._db.execute(
+                "INSERT INTO scans (sheet_id, created, image, markers, review_bubble) VALUES (?,?,?,?,?)",
+                (sheet_id, now, image, markers, int(review_bubble)))
+            old = self.answers(sheet_id)
+            for pos, states, auto in rows:
+                final = None if auto == "review" else auto
+                self._db.execute(
+                    "INSERT OR REPLACE INTO answers VALUES (?,?,?,?,?,?,?)",
+                    (sheet_id, pos, states, auto, final, "scan", now))
+                prev = old[pos]["final"] if pos in old else None
+                if pos not in old or prev != final:
+                    self._db.execute(
+                        "INSERT INTO changes (sheet_id, position, old, new, source, at) VALUES (?,?,?,?,?,?)",
+                        (sheet_id, pos, prev, final, "scan", now))
+            return cur.lastrowid
+
+    def set_answer(self, sheet_id: str, position: int, value: str, source: str) -> None:
+        now = _now()
+        with self._lock, self._db:
+            row = self._db.execute("SELECT * FROM answers WHERE sheet_id=? AND position=?",
+                                   (sheet_id, position)).fetchone()
+            old = row["final"] if row else None
+            if row:
+                self._db.execute("UPDATE answers SET final=?, source=?, updated=? "
+                                 "WHERE sheet_id=? AND position=?", (value, source, now, sheet_id, position))
+            else:
+                self._db.execute("INSERT INTO answers VALUES (?,?,?,?,?,?,?)",
+                                 (sheet_id, position, None, None, value, source, now))
+            self._db.execute(
+                "INSERT INTO changes (sheet_id, position, old, new, source, at) VALUES (?,?,?,?,?,?)",
+                (sheet_id, position, old, value, source, now))
+
+    def confirm(self, sheet_id: str) -> None:
+        with self._lock, self._db:
+            scan = self.latest_scan(sheet_id)
+            if scan:
+                self._db.execute("UPDATE scans SET confirmed=1 WHERE id=?", (scan["id"],))
+                self._db.execute(
+                    "INSERT INTO changes (sheet_id, position, old, new, source, at) VALUES (?,?,?,?,?,?)",
+                    (sheet_id, None, None, "confirmed", "ta", _now()))

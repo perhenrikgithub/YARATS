@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% set active = "sheets" %}
+{% block title %}Sheets{% endblock %}
+{% block content %}
+<section class="tiles">
+  <div class="tile"><b>{{ progress.scanned }}</b><span>of {{ progress.expected }} scanned</span></div>
+  <div class="tile {{ 'warn' if progress.needs_ta }}"><b>{{ progress.needs_ta }}</b><span>need a TA</span></div>
+  <div class="tile"><b>{{ progress.missing }}</b><span>missing</span></div>
+</section>
+<a class="btn primary wide" href="/scan">Scan sheets</a>
+<ul class="list">
+{% for s in sheets %}
+  <li><a href="/sheet/{{ s.sheet_id }}">
+    <span class="who"><b>{{ s.student.name }}</b>
+      <small>Team {{ s.student.team }} · {{ s.student.student_no }}</small></span>
+    {% if s.status == "not_scanned" %}<span class="badge muted">Not scanned</span>
+    {% elif s.status == "needs_ta" %}<span class="badge warn">Needs TA</span>
+    {% else %}<span class="score">{{ s.points }}/{{ s.max_points }}</span>{% endif %}
+  </a></li>
+{% endfor %}
+</ul>
+<p class="foot"><a href="/export.csv">Download results (CSV)</a></p>
+{% endblock %}
