@@ -79,6 +79,17 @@ hosted — with this file format as the way in and out.
 - Changing an answer: put an X in the new bubble (a filled one can't be crossed
   out), optionally write its letter beside the row, and fill Needs manual review.
   Any row with more than one mark goes to the TA anyway.
+- Reading rules: only a row with exactly one clearly filled bubble is scored
+  automatically. Every other row goes to the TA with a reason shown in the
+  review screen:
+  - `multiple`: more than one mark.
+  - `faint`: only a weak mark.
+  - `empty`: nothing found. Every question should be answered, so this is
+    usually a mark too faint to read. The scanner never scores a blank on its
+    own; the TA taps Blank.
+  - `borderline`: a bubble's darkness is within `MARGIN` of a cut-off.
+  - `unstable`: the row read differently when the sheet was fitted from each
+    set of three of the four corner markers.
 - Questions fill the rest of the left column, the right column and the back.
 - Change geometry only in `yarats-irat.sty`; `layout.py` reads it from there.
 

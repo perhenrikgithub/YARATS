@@ -88,7 +88,7 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
         for q, g in zip(s["questions"], grade.rows):
             r = stored.get(q["position"])
             prefix = scan["image"] if scan else None
-            reason = review_reason(r["states"]) if r and r["auto"] == "review" else ""
+            reason = (r["reason"] or review_reason(r["states"])) if r and r["auto"] == "review" else ""
             rows.append({
                 "position": q["position"],
                 "options": LETTERS[:len(q["options"])],
@@ -242,7 +242,7 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
             cv2.imwrite(str(media / f"{prefix}_row{row.position}.jpg"), row_crop(read, row.position),
                         [cv2.IMWRITE_JPEG_QUALITY, 85])
         store.save_scan(sid, prefix, read.markers_found, read.review_bubble,
-                        [(r.position, r.states, r.result) for r in read.rows])
+                        [(r.position, r.states, r.result, r.reason) for r in read.rows])
         return {**sheet_state(sid), "replaced": replace}
 
     @app.post("/api/sheet/{sid}/answer")

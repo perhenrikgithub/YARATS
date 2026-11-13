@@ -7,6 +7,7 @@ Tables
                     empty rows went to review may still say "blank")
              final  what counts ("A".."E", "blank"; NULL while waiting for a TA.
                     Only a TA or manual entry sets "blank")
+             reason why the reader sent the row to review (see omr_prototype.REASONS)
              source "scan", "ta" or "manual"
     changes  every change to an answer, with who/when (spec FR16)
 """
@@ -35,6 +36,7 @@ CREATE TABLE IF NOT EXISTS answers (
     final TEXT,
     source TEXT NOT NULL,
     updated TEXT NOT NULL,
+    reason TEXT,
     PRIMARY KEY (sheet_id, position)
 );
 CREATE TABLE IF NOT EXISTS changes (
@@ -61,6 +63,10 @@ class Store:
         self._db = sqlite3.connect(self.path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.executescript(SCHEMA)
+        cols = {r["name"] for r in self._db.execute("PRAGMA table_info(answers)")}
+        if "reason" not in cols:                 # databases made before the column existed
+            self._db.execute("ALTER TABLE answers ADD COLUMN reason TEXT")
+            self._db.commit()
 
     # ---- reads -------------------------------------------------------------
     def answers(self, sheet_id: str) -> dict[int, sqlite3.Row]:
@@ -81,20 +87,21 @@ class Store:
 
     # ---- writes ------------------------------------------------------------
     def save_scan(self, sheet_id: str, image: str, markers: int, review_bubble: bool,
-                  rows: list[tuple[int, str, str]]) -> int:
+                  rows: list[tuple[int, str, str, str]]) -> int:
         """Store a scan and replace the sheet's answers with what it read.
-        rows: (position, states, auto) where auto is a letter or "review"."""
+        rows: (position, states, auto, reason) where auto is a letter or "review"."""
         now = _now()
         with self._lock, self._db:
             cur = self._db.execute(
                 "INSERT INTO scans (sheet_id, created, image, markers, review_bubble) VALUES (?,?,?,?,?)",
                 (sheet_id, now, image, markers, int(review_bubble)))
             old = self.answers(sheet_id)
-            for pos, states, auto in rows:
+            for pos, states, auto, reason in rows:
                 final = None if auto == "review" else auto
                 self._db.execute(
-                    "INSERT OR REPLACE INTO answers VALUES (?,?,?,?,?,?,?)",
-                    (sheet_id, pos, states, auto, final, "scan", now))
+                    "INSERT OR REPLACE INTO answers (sheet_id, position, states, auto, final, source, "
+                    "updated, reason) VALUES (?,?,?,?,?,?,?,?)",
+                    (sheet_id, pos, states, auto, final, "scan", now, reason or None))
                 prev = old[pos]["final"] if pos in old else None
                 if pos not in old or prev != final:
                     self._db.execute(
@@ -112,7 +119,8 @@ class Store:
                 self._db.execute("UPDATE answers SET final=?, source=?, updated=? "
                                  "WHERE sheet_id=? AND position=?", (value, source, now, sheet_id, position))
             else:
-                self._db.execute("INSERT INTO answers VALUES (?,?,?,?,?,?,?)",
+                self._db.execute("INSERT INTO answers (sheet_id, position, states, auto, final, "
+                                 "source, updated) VALUES (?,?,?,?,?,?,?)",
                                  (sheet_id, position, None, None, value, source, now))
             self._db.execute(
                 "INSERT INTO changes (sheet_id, position, old, new, source, at) VALUES (?,?,?,?,?,?)",

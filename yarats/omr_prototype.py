@@ -13,6 +13,14 @@ the TA confirms it. A changed answer (solid old bubble + X in the new one)
 likewise always reaches the TA, whether or not the student remembered the
 Needs-manual-review bubble.
 
+Two extra checks guard the automatic rows against misreads (spec NFR2):
+    borderline  a bubble's darkness lies within MARGIN of a cut-off, so a little
+                more or less light would have changed the reading
+    unstable    the row is read again with the sheet fitted from each set of
+                three of the four corner markers; if any reading differs, the
+                position of the sheet in the photo isn't certain enough
+Both send the row to the TA instead of guessing.
+
 This is a prototype for testing the layout; thresholds need tuning on real scans.
 """
 from __future__ import annotations
@@ -28,6 +36,7 @@ from .sheet_ids import is_valid, normalise
 
 PX_PER_MM = 10                    # resolution of the flattened image
 FILLED, UNCERTAIN = 0.45, 0.15    # darkness above the sheet's empty-bubble level
+MARGIN = 0.05                     # guard band around both cut-offs
 LETTERS = "ABCDE"
 
 # Why a row went to the TA, shown in the review screen.
@@ -35,6 +44,8 @@ REASONS = {
     "empty": "No answer found. Look for a faint mark, or tap Blank",
     "faint": "Faint or unclear mark",
     "multiple": "More than one mark",
+    "borderline": "Mark close to the limit. Check it",
+    "unstable": "Scanner gave different readings for this row. Check it",
 }
 
 
@@ -55,6 +66,31 @@ def classify(states: str) -> str:
     return "review"
 
 
+def bubble_states(darkness: list[float]) -> str:
+    return "".join("F" if v > FILLED else "?" if v > UNCERTAIN else "." for v in darkness)
+
+
+def confidence(darkness: list[float]) -> float:
+    """How far the row's closest bubble is from a cut-off (FR9). Below MARGIN a
+    small change in light or position could change the reading."""
+    return round(min(min(abs(v - FILLED), abs(v - UNCERTAIN)) for v in darkness), 3)
+
+
+def classify_row(position: int, darkness: list[float],
+                 other_readings: list[str] = ()) -> "RowRead":
+    """Classify one row from each bubble's darkness above the empty level.
+    `other_readings` are the results (letter or "review") of the same row read
+    with the sheet fitted differently; any disagreement sends the row to review."""
+    states = bubble_states(darkness)
+    result, flag = classify(states), ""
+    if result != "review":
+        if confidence(darkness) < MARGIN:
+            result, flag = "review", "borderline"
+        elif any(r != result for r in other_readings):
+            result, flag = "review", "unstable"
+    return RowRead(position, states, result, [round(v, 3) for v in darkness], flag)
+
+
 class ScanError(RuntimeError):
     """A photo that can't be read. `hint` is a short instruction for the person scanning."""
     def __init__(self, message: str, hint: str = ""):
@@ -68,10 +104,17 @@ class RowRead:
     states: str           # one char per bubble: F filled, ? uncertain, . empty
     result: str           # "A".."E" (automatic) or "review"
     scores: list[float] = field(default_factory=list)
+    flag: str = ""        # "borderline" / "unstable" when a clear-looking row was held back
 
     @property
     def reason(self) -> str:
-        return review_reason(self.states) if self.result == "review" else ""
+        if self.result != "review":
+            return ""
+        return self.flag or review_reason(self.states)
+
+    @property
+    def confidence(self) -> float:
+        return confidence(self.scores) if self.scores else 0.0
 
 
 @dataclass
@@ -87,19 +130,24 @@ class SheetRead:
         return [r.position for r in self.rows if r.result == "review"]
 
 
-def _flatten(gray: np.ndarray) -> tuple[np.ndarray, int]:
+def _flatten(gray: np.ndarray) -> tuple[np.ndarray, int, np.ndarray, dict]:
+    """Flattened, light-corrected scan block, number of markers found, the
+    homography (photo -> flat px) and each marker's corner correspondences."""
     lay = load_layout()
     det = cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50))
     corners, ids, _ = det.detectMarkers(gray)
-    src, dst, found = [], [], set()
+    src, dst, found, corr = [], [], set(), {}
     for c, i in zip(corners, ids.flatten() if ids is not None else []):
         if int(i) not in MARKER_IDS or int(i) in found:
             continue
         found.add(int(i))
         left, top, size = lay.marker_box(MARKER_IDS[int(i)])
+        corr[int(i)] = ([], [])
         for (u, v), (dx, dy) in zip(c[0], [(0, 0), (size, 0), (size, size), (0, size)]):
             src.append((u, v))
             dst.append(((left + dx) * PX_PER_MM, (top + dy) * PX_PER_MM))
+            corr[int(i)][0].append(src[-1])
+            corr[int(i)][1].append(dst[-1])
     if len(found) < 3:
         raise ScanError(f"found {len(found)} of 4 corner markers",
                         "Get all four black corner squares in the photo, sheet flat, good light.")
@@ -112,7 +160,30 @@ def _flatten(gray: np.ndarray) -> tuple[np.ndarray, int]:
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11 * PX_PER_MM + 1,) * 2)
     paper = cv2.GaussianBlur(cv2.morphologyEx(flat, cv2.MORPH_CLOSE, k), (0, 0), 3 * PX_PER_MM)
     flat = np.clip(flat.astype(float) / np.maximum(paper, 1) * 255, 0, 255).astype(np.uint8)
-    return cv2.normalize(flat, None, 0, 255, cv2.NORM_MINMAX), len(found)
+    return cv2.normalize(flat, None, 0, 255, cv2.NORM_MINMAX), len(found), H, corr
+
+
+def _alternative_fits(H: np.ndarray, corr: dict) -> list[np.ndarray]:
+    """With all four markers found: for each set of three, a map from flat px
+    (as that fit would place it) to flat px of the main fit. Bubbles sampled
+    through these maps show what the reading would be with a slightly
+    different idea of where the sheet is."""
+    if len(corr) < 4:
+        return []
+    maps = []
+    for drop in corr:
+        keep = [corr[i] for i in corr if i != drop]
+        src = np.float32([p for s, _ in keep for p in s])
+        dst = np.float32([p for _, d in keep for p in d])
+        Hs, _ = cv2.findHomography(src, dst, 0)
+        if Hs is not None:
+            maps.append(H @ np.linalg.inv(Hs))
+    return maps
+
+
+def _map_mm(M: np.ndarray, x_mm: float, y_mm: float) -> tuple[float, float]:
+    v = M @ np.array([x_mm * PX_PER_MM, y_mm * PX_PER_MM, 1.0])
+    return v[0] / v[2] / PX_PER_MM, v[1] / v[2] / PX_PER_MM
 
 
 def _read_qr(flat: np.ndarray) -> str:
@@ -150,20 +221,26 @@ def read_photo(gray: np.ndarray, option_counts_for: Callable[[str], list[int] | 
     """Read one photographed sheet. `option_counts_for(sheet_id)` returns the bubbles
     per printed row for that sheet (from the answer key), or None if it is unknown."""
     lay = load_layout()
-    flat, n_markers = _flatten(gray)
+    flat, n_markers, H, corr = _flatten(gray)
     sid = normalise(sheet_id) if sheet_id else _read_qr(flat)
     counts = option_counts_for(sid)
     if counts is None:
         raise ScanError(f"sheet {sid} is not in the answer key",
                         "This sheet belongs to another RAT or was printed from a different key.")
-    scores = {(p, k): _darkness(flat, *lay.bubble(p, k))
-              for p, n in enumerate(counts, start=1) for k in range(n)}
-    empty = float(np.median(list(scores.values())))     # most bubbles on a sheet are empty
-    rows = []
-    for p, n in enumerate(counts, start=1):
-        s = [scores[(p, k)] - empty for k in range(n)]
-        states = "".join("F" if v > FILLED else "?" if v > UNCERTAIN else "." for v in s)
-        rows.append(RowRead(p, states, classify(states), [round(v, 3) for v in s]))
+    bubbles = [(p, k) for p, n in enumerate(counts, start=1) for k in range(n)]
+
+    def read_all(where) -> tuple[dict, float]:
+        sc = {b: _darkness(flat, *where(*lay.bubble(*b))) for b in bubbles}
+        return sc, float(np.median(list(sc.values())))    # most bubbles on a sheet are empty
+
+    scores, empty = read_all(lambda x, y: (x, y))
+    others = []                                          # same rows, sheet fitted differently
+    for M in _alternative_fits(H, corr):
+        sc, e = read_all(lambda x, y, M=M: _map_mm(M, x, y))
+        others.append({p: classify(bubble_states([sc[(p, k)] - e for k in range(n)]))
+                       for p, n in enumerate(counts, start=1)})
+    rows = [classify_row(p, [scores[(p, k)] - empty for k in range(n)], [o[p] for o in others])
+            for p, n in enumerate(counts, start=1)]
     review = _darkness(flat, *lay.review_bubble) - empty > FILLED
     return SheetRead(sid, rows, review, n_markers, flat)
 

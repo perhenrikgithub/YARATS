@@ -3,7 +3,7 @@ import pytest
 
 pytest.importorskip("cv2")
 
-from yarats.omr_prototype import REASONS, classify, review_reason
+from yarats.omr_prototype import FILLED, MARGIN, REASONS, UNCERTAIN, classify, classify_row, review_reason
 
 
 @pytest.mark.parametrize("states,result,reason", [
@@ -24,3 +24,25 @@ def test_rows(states, result, reason):
 def test_scanner_never_returns_blank():
     for states in ("..", "...", "....", "....."):
         assert classify(states) == "review"
+
+
+# ---- guard band and re-reads ----------------------------------------------------
+@pytest.mark.parametrize("darkness,result,reason", [
+    ([0.8, 0.0, 0.0, 0.0], "A", ""),
+    ([FILLED + MARGIN / 2, 0.0, 0.0, 0.0], "review", "borderline"),     # barely filled
+    ([0.8, UNCERTAIN - MARGIN / 2, 0.0, 0.0], "review", "borderline"),  # smudge near the limit
+    ([0.0, 0.0, 0.0, 0.0], "review", "empty"),
+])
+def test_guard_band(darkness, result, reason):
+    row = classify_row(1, darkness)
+    assert (row.result, row.reason) == (result, reason)
+
+
+def test_rereads_must_agree():
+    clear = [0.0, 0.8, 0.0, 0.0]
+    assert classify_row(1, clear, ["B", "B", "B", "B"]).result == "B"
+    row = classify_row(1, clear, ["B", "B", "review", "B"])
+    assert (row.result, row.reason) == ("review", "unstable")
+    assert classify_row(1, clear, ["B", "C"]).reason == "unstable"
+    # a row already going to review keeps its own reason
+    assert classify_row(1, [0.8, 0.8, 0, 0], ["A"]).reason == "multiple"
