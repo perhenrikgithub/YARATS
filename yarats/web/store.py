@@ -1,7 +1,9 @@
 """SQLite storage for the scanning prototype.
 
 Tables
-    scans    one row per accepted photo (newest per sheet is the current one)
+    scans    one row per accepted photo (newest per sheet is the current one).
+             `image` names the photo files while the sheet is in review; it is
+             cleared when a TA confirms the sheet and the files are deleted.
     answers  current answer per sheet and printed position:
              auto   what the reader decided ("A".."E" or "review"; scans made before
                     empty rows went to review may still say "blank")
@@ -125,6 +127,18 @@ class Store:
             self._db.execute(
                 "INSERT INTO changes (sheet_id, position, old, new, source, at) VALUES (?,?,?,?,?,?)",
                 (sheet_id, position, old, value, source, now))
+
+    def confirmed_sheets(self) -> list[str]:
+        """Sheets whose current scan is confirmed but still has images on record."""
+        rows = self._db.execute(
+            "SELECT s.sheet_id FROM scans s WHERE s.confirmed=1 AND s.id = "
+            "(SELECT MAX(id) FROM scans WHERE sheet_id=s.sheet_id) "
+            "AND EXISTS (SELECT 1 FROM scans WHERE sheet_id=s.sheet_id AND image IS NOT NULL)").fetchall()
+        return [r["sheet_id"] for r in rows]
+
+    def forget_images(self, sheet_id: str) -> None:
+        with self._lock, self._db:
+            self._db.execute("UPDATE scans SET image=NULL WHERE sheet_id=?", (sheet_id,))
 
     def confirm(self, sheet_id: str) -> None:
         with self._lock, self._db:

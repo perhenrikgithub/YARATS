@@ -113,6 +113,13 @@ Pages: **Scan** (take a photo, see the score, fix flagged rows), **Sheets**
 log), **Enter by hand** (type a sheet ID for a sheet that won't scan), and a CSV
 download. Data lives in `data/` (database and photos); delete the folder to start over.
 
+Photos are kept only while a sheet is in review. Every scan waits for a TA to
+tap **Confirm** (or **Confirm and scan next**), which needs every flagged row
+answered. Confirming deletes all images of that sheet (photo, overlay, row
+crops, and those of any replaced scan); the answers, the bubble readings and
+the change log stay in the database. A sheet that was scanned but never
+confirmed keeps its photos and shows as "Needs TA".
+
 ### Scanning from a phone
 
 On the phone, `localhost` means the phone itself, so it can't reach your Mac

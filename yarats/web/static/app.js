@@ -47,13 +47,18 @@ function renderSheet(el, s, opts = {}) {
 
   const parts = [header];
 
-  if (s.needs_confirm) {
+  // Every scan is confirmed by a TA; confirming deletes the sheet's photos.
+  // On the scan screen (compact) the confirm buttons sit below the sheet instead.
+  if (s.needs_confirm && (s.review_bubble || !compact)) {
+    const open = s.pending.length;
     parts.push(h("div", { class: "card alert" },
-      h("b", {}, "The student filled “Needs manual review”"),
-      h("p", { class: "meta" }, "No row looked ambiguous to the scanner. Check the photo below, fix any row, then confirm."),
-      h("div", { class: "actions" },
-        h("button", { class: "btn primary", onclick: async () => redraw(await api(`/api/sheet/${s.sheet_id}/confirm`, { method: "POST" })) },
-          "Rows look right"))));
+      h("b", {}, s.review_bubble ? "The student filled “Needs manual review”" : "Not confirmed yet"),
+      h("p", { class: "meta" }, (s.review_bubble ? "Check the photo below and fix any row, then confirm. " : "Check the answers, then confirm. ")
+        + "The photos of this sheet are deleted when you confirm."),
+      compact ? null : h("div", { class: "actions" },
+        h("button", { class: "btn primary", disabled: open ? true : null,
+                      onclick: async () => redraw(await api(`/api/sheet/${s.sheet_id}/confirm`, { method: "POST" })) },
+          open ? "Answer the flagged rows first" : "Confirm"))));
   }
 
   const choiceButtons = (r) => h("div", { class: "choices" },
@@ -85,7 +90,7 @@ function renderSheet(el, s, opts = {}) {
   }
 
   if (s.overlay) {
-    parts.push(h("details", { class: "card", open: !compact || s.needs_confirm ? true : null },
+    parts.push(h("details", { class: "card", open: !compact || (s.needs_confirm && s.review_bubble) ? true : null },
       h("summary", {}, "What the scanner saw"),
       h("p", { class: "meta" }, "Green = filled, orange = unsure, boxed rows went to review."),
       h("img", { class: "overlay", src: s.overlay, alt: "Scanned answer block" })));
@@ -149,14 +154,37 @@ function initScan() {
     const s = await api("/api/scan", { method: "POST", body: fd });
     idle();
     if (s.ok) {
-      idle(s.replaced ? "Replaced with the new photo." : s.status === "done" ? "Saved. Ready for the next sheet." : "Saved. Some rows need you.");
-      if (navigator.vibrate) navigator.vibrate(s.status === "done" ? 40 : [40, 60, 40]);
-      const box = h("div");
-      renderSheet(box, s, { compact: true, onChange: (ns) => {
+      if (navigator.vibrate) navigator.vibrate(s.pending.length ? [40, 60, 40] : 40);
+      const box = h("div"), actions = h("div");
+      const confirm = async (sid) => {
+        const ns = await api(`/api/sheet/${sid}/confirm`, { method: "POST" });
+        if (ns.ok === false) { idle(ns.hint || ns.error); return null; }
         refreshProgress();
-        idle(ns.status === "done" ? "All done. Ready for the next sheet." : "Some rows still need you.");
-      } });
-      out.replaceChildren(box, h("button", { class: "btn primary wide", onclick: retake }, "Scan next sheet"));
+        return ns;
+      };
+      const setActions = (st, note = "") => {
+        if (!st.needs_confirm) {
+          actions.replaceChildren(h("label", { class: "btn primary wide", for: "photo" }, "Scan next sheet"));
+          idle(note || "Confirmed. Ready for the next sheet.");
+        } else if (st.pending.length) {
+          actions.replaceChildren(h("button", { class: "btn wide", disabled: true }, "Answer the flagged rows to confirm"));
+          idle(note + (st.pending.length === 1 ? "1 row needs you." : `${st.pending.length} rows need you.`));
+        } else {
+          actions.replaceChildren(
+            // a <label> opens the camera directly, so the click stays a user gesture on iPhone;
+            // the confirm request runs alongside it
+            h("label", { class: "btn primary wide", for: "photo",
+                         onclick: () => { confirm(st.sheet_id); } }, "Confirm and scan next"),
+            h("button", { class: "btn wide", onclick: async () => { const ns = await confirm(st.sheet_id); if (ns) show(ns); } }, "Confirm"));
+          idle(note + "Check the answers, then confirm. The photo is deleted when you confirm.");
+        }
+      };
+      const show = (st, note) => {
+        renderSheet(box, st, { compact: true, onChange: (ns) => { refreshProgress(); setActions(ns); } });
+        setActions(st, note);
+      };
+      show(s, s.replaced ? "Replaced with the new photo. " : "");
+      out.replaceChildren(box, actions);
       refreshProgress();
     } else if (s.duplicate) {
       out.replaceChildren(h("div", { class: "card alert" },

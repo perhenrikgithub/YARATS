@@ -51,6 +51,16 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
     store = Store(data / "yarats.db")
     token = token or secrets.token_urlsafe(9)
 
+    def delete_images(sid: str) -> None:
+        """Photos are only kept while a sheet is being reviewed: once the TA
+        confirms it, every image of that sheet goes (also from replaced scans)."""
+        for f in media.glob(f"{sid}-*.jpg"):
+            f.unlink(missing_ok=True)
+        store.forget_images(sid)
+
+    for sid in store.confirmed_sheets():           # left over from earlier versions
+        delete_images(sid)
+
     app = FastAPI(title="YARATS scanner", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.token, app.state.store, app.state.rat = token, store, rat
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -101,9 +111,7 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
                 "correct": g.correct,
                 "crop": f"/media/{prefix}_row{q['position']}.jpg" if prefix and r and r["states"] else None,
             })
-        flagged_by_reader = any(r["auto"] == "review" for r in rows)
-        needs_confirm = bool(scan and scan["review_bubble"] and not scan["confirmed"]
-                             and not flagged_by_reader)
+        needs_confirm = bool(scan and not scan["confirmed"])     # every scan is confirmed by a TA
         if not stored:
             status = "not_scanned"
         elif grade.pending or needs_confirm:
@@ -117,7 +125,7 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
             "points": grade.points, "max_points": grade.max_points, "pending": grade.pending,
             "review_bubble": bool(scan and scan["review_bubble"]), "needs_confirm": needs_confirm,
             "scanned_at": scan["created"] if scan else None,
-            "overlay": f"/media/{scan['image']}_overlay.jpg" if scan else None,
+            "overlay": f"/media/{scan['image']}_overlay.jpg" if scan and scan["image"] else None,
             "rows": rows,
         }
 
@@ -265,7 +273,13 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
         sid = normalise(sid)
         if sid not in sheets:
             raise HTTPException(404, "Unknown sheet")
+        pending = sheet_state(sid)["pending"]
+        if pending:
+            qs = ", ".join(map(str, pending))
+            return {"ok": False, "error": "rows still open", "pending": pending,
+                    "hint": f"Choose an answer for question{'s' if len(pending) > 1 else ''} {qs} first."}
         store.confirm(sid)
+        delete_images(sid)
         return sheet_state(sid)
 
     return app

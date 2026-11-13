@@ -35,11 +35,20 @@ def env(filled_rat, roster, tmp_path):
             pages[i] = sim.render_page(res["pdf"], 2 * i + 1, tmp_path)
         return pages[i].copy()
 
-    return {"client": client, "key": key, "rat": load_rat(filled_rat), "page": page}
+    return {"client": client, "key": key, "rat": load_rat(filled_rat), "page": page,
+            "media": tmp_path / "data" / "scans"}
 
 
 def counts(sheet):
     return [len(q["options"]) for q in sheet["questions"]]
+
+
+def confirm(client, sid):
+    return client.post(f"/api/sheet/{sid}/confirm").json()
+
+
+def images(env, sid):
+    return sorted(env["media"].glob(f"{sid}-*.jpg"))
 
 
 def upload(client, jpg, **form):
@@ -69,16 +78,27 @@ def test_clean_sheet_is_graded_automatically(env):
         letters[pos] = "ABCDE"[k]
     s = upload(c, sim.phone(img))
     assert s["ok"], s
-    assert s["sheet_id"] == sheet["sheet_id"] and s["status"] == "done"
+    sid = sheet["sheet_id"]
+    assert s["sheet_id"] == sid and not s["pending"]
+    assert s["needs_confirm"] and s["status"] == "needs_ta"    # every scan is confirmed by a TA
     assert [r["final"] for r in s["rows"]] == [letters[p] for p in sorted(letters)]
     assert s["points"] == grade_sheet(rat, sheet, letters).points
     assert c.get(s["overlay"]).status_code == 200
-    assert c.get("/api/progress").json() == {"expected": 4, "scanned": 1, "needs_ta": 0, "done": 1, "missing": 3}
+    assert len(images(env, sid)) == 2 + len(letters)          # photo, overlay, one crop per row
 
     dup = upload(c, sim.phone(img, seed=2))                  # same sheet again
     assert dup["duplicate"] and not dup["ok"]
     again = upload(c, sim.phone(img, seed=2), replace="true")
-    assert again["ok"] and again["replaced"]
+    assert again["ok"] and again["replaced"] and again["needs_confirm"]
+
+    done = confirm(c, sid)                   # the data stays, the photos go (both scans)
+    assert done["status"] == "done" and not done["needs_confirm"]
+    assert images(env, sid) == [] and done["overlay"] is None
+    assert all(r["crop"] is None for r in done["rows"])
+    assert [r["final"] for r in done["rows"]] == [letters[p] for p in sorted(letters)]
+    assert c.get(s["overlay"]).status_code == 404
+    assert c.get("/api/progress").json() == {"expected": 4, "scanned": 1, "needs_ta": 0, "done": 1, "missing": 3}
+    assert c.get(f"/sheet/{sid}").status_code == 200
 
 
 def test_changed_answer_goes_to_ta_then_resolves(env):
@@ -91,14 +111,20 @@ def test_changed_answer_goes_to_ta_then_resolves(env):
     sim.fill_review(img)
     s = upload(c, sim.phone(img))
     assert s["ok"] and s["status"] == "needs_ta" and s["pending"] == [3]
-    assert s["review_bubble"] and not s["needs_confirm"]
+    assert s["review_bubble"] and s["needs_confirm"]
     row3 = s["rows"][2]
     assert row3["auto"] == "review" and row3["crop"] and c.get(row3["crop"]).status_code == 200
 
     bad = c.post(f"/api/sheet/{sheet['sheet_id']}/answer", json={"position": 3, "value": "Z"})
     assert bad.status_code == 422
+    early = confirm(c, sheet["sheet_id"])
+    assert not early["ok"] and early["pending"] == [3] and "3" in early["hint"]
+    assert images(env, sheet["sheet_id"])                    # still there for the review
     s = c.post(f"/api/sheet/{sheet['sheet_id']}/answer", json={"position": 3, "value": "B"}).json()
-    assert s["status"] == "done" and s["rows"][2]["final"] == "B" and s["rows"][2]["source"] == "ta"
+    assert s["rows"][2]["final"] == "B" and s["rows"][2]["source"] == "ta"
+    assert s["status"] == "needs_ta" and s["needs_confirm"] and not s["pending"]
+    s = confirm(c, sheet["sheet_id"])
+    assert s["status"] == "done" and images(env, sheet["sheet_id"]) == []
     page = c.get(f"/sheet/{sheet['sheet_id']}")
     assert page.status_code == 200 and "Change log" in page.text
 
@@ -122,7 +148,7 @@ def test_empty_and_dotted_rows_go_to_ta(env):
 
     c.post(f"/api/sheet/{sid}/answer", json={"position": 7, "value": "blank"})
     s = c.post(f"/api/sheet/{sid}/answer", json={"position": 9, "value": "C"}).json()
-    assert s["status"] == "done"
+    assert not s["pending"] and confirm(c, sid)["status"] == "done"
     assert s["rows"][6]["final"] == "blank" and s["rows"][6]["source"] == "ta"
     assert s["rows"][8]["final"] == "C"
 
@@ -135,8 +161,8 @@ def test_review_bubble_without_ambiguity_needs_confirmation(env):
     sim.fill_review(img)
     s = upload(c, sim.phone(img))
     assert s["ok"] and s["needs_confirm"] and s["status"] == "needs_ta" and not s["pending"]
-    s = c.post(f"/api/sheet/{sheet['sheet_id']}/confirm").json()
-    assert s["status"] == "done" and not s["needs_confirm"]
+    s = confirm(c, sheet["sheet_id"])
+    assert s["status"] == "done" and not s["needs_confirm"] and images(env, sheet["sheet_id"]) == []
 
 
 def test_unreadable_photos_give_hints(env):
@@ -154,7 +180,7 @@ def test_unreadable_photos_give_hints(env):
     assert not s["ok"] and s["ask_sheet_id"]
     typed = sheet["sheet_id"][:4].lower() + "-" + sheet["sheet_id"][4:8] + "-" + sheet["sheet_id"][8]
     s = upload(c, sim.phone(img), sheet_id=typed)
-    assert s["ok"] and s["sheet_id"] == sheet["sheet_id"] and s["status"] == "done"
+    assert s["ok"] and s["sheet_id"] == sheet["sheet_id"] and not s["pending"]
     assert not upload(c, sim.phone(img), sheet_id="XXXX-XXXX-X")["ok"]
 
 
