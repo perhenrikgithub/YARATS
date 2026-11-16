@@ -74,8 +74,12 @@ exports the two columns per RAT and never a weighted total, which Canvas would
 count as one more assignment.
 
 - A student who missed the iRAT gets no tRAT score from YARATS (spec, section 7).
-- A cancelled tRAT is not exported; set that week's *Team Quiz* to not count
-  towards the final grade. Its 30% is then carried by the other weeks' tRATs.
+- If a tRAT is cancelled but the iRAT was held (rare: normally both are
+  cancelled together), YARATS exports each student's iRAT percentage in that
+  week's *Team Quiz* column too. The week then counts 70% × iRAT + 30% × iRAT,
+  which is the iRAT, so the iRAT counts for that week. Nothing needs changing in
+  Canvas. This relies on every quiz column having the same points possible
+  (100 today), so that each is worth the same within its group.
 
 ## Later
 

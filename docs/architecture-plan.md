@@ -115,9 +115,11 @@ Uses `yarats/canvas.py` (see `docs/canvas.md`).
 in two assignment groups, and the course weights them ("Weight final grade based
 on assignment groups", e.g. 70% and 30%). YARATS never exports a weighted total,
 which Canvas would count as one more assignment. YARATS still applies the rules
-Canvas can't know: a student who missed the iRAT gets no tRAT score, and a
-cancelled tRAT is not exported (its Team Quiz is set not to count, so the other
-weeks' tRATs carry the tRAT weight).
+Canvas can't know: a student who missed the iRAT gets no tRAT score, and when a
+tRAT is cancelled but the iRAT was held, the student's iRAT percentage is also
+exported in that week's Team Quiz column, so the iRAT counts for that week
+(70% × iRAT + 30% × iRAT). That holds because every quiz column has the same
+points possible (100 today); the site warns if they differ.
 
 ## Running it
 
@@ -179,6 +181,7 @@ writing JSON files.
 
 - **Server**: assumed available later; develop locally until then.
 - **Weighting**: in Canvas (assignment group weights); YARATS exports the two
-  columns, never a total.
+  columns, never a total. A cancelled tRAT gets the iRAT percentage, so the iRAT
+  counts for that week.
 - **Scores**: as a percentage of the Canvas column's points.
 - **Sheet header**: name and team only; no student number or username on the sheet.
