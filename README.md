@@ -10,7 +10,8 @@ yarats/
   yarats/sheet_ids.py         random sheet ids with a check character
   yarats/layout.py            scan block geometry, read from the .sty
   yarats/build_sheets.py      build sheets PDF + answer key
-  yarats/omr_prototype.py     prototype reader for a photographed sheet
+  yarats/scan/                reader for a photographed sheet (fit, measure, rules, read,
+                              images for the TA, calibrate: report on tests/images)
   yarats/grading.py           printed letters -> canonical options -> points
   yarats/web/                 scanning website (FastAPI): app, storage, pages
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)

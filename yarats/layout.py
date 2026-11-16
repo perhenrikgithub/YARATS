@@ -15,6 +15,9 @@ from functools import cache, lru_cache
 
 from . import STY_PATH
 
+# Printed option letters, left to right (a row has at most 5 bubbles)
+LETTERS = "ABCDE"
+
 # ArUco DICT_4X4_50 marker id -> corner name
 MARKER_IDS = {0: "TL", 1: "TR", 2: "BR", 3: "BL"}
 

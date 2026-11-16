@@ -16,7 +16,7 @@ if not (shutil.which("pdflatex") and shutil.which("pdftoppm")):
 
 from yarats.build_sheets import build
 from yarats.layout import load_layout
-from yarats.omr_prototype import find_sheet_id, read_sheet
+from yarats.scan import find_sheet_id, read_sheet
 
 DPI = 200
 PX = DPI / 25.4

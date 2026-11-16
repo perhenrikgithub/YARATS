@@ -21,10 +21,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from ..grading import LETTERS, grade_sheet
-from ..layout import load_layout
-from ..omr_prototype import REASONS, ScanError, block_overlay, read_photo, review_reason, row_crop
+from ..grading import grade_sheet
+from ..layout import LETTERS, load_layout
 from ..ratfile import load_rat
+from ..scan import REASONS, ScanError, block_overlay, read_photo, review_reason, row_crop
 from ..sheet_ids import display, is_valid, normalise
 from .store import Store
 

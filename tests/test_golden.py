@@ -18,7 +18,7 @@ cv2 = pytest.importorskip("cv2")
 if not hasattr(cv2, "aruco"):
     pytest.skip("opencv without aruco", allow_module_level=True)
 
-from yarats.omr_prototype import find_sheet_id, read_sheet
+from yarats.scan import find_sheet_id, read_sheet
 
 IMAGES = Path(__file__).parent / "images"
 GOLDEN = IMAGES / "golden.json"

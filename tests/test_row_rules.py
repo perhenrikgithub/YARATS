@@ -3,7 +3,17 @@ import pytest
 
 pytest.importorskip("cv2")
 
-from yarats.omr_prototype import FILLED, MARGIN, REASONS, UNCERTAIN, classify, classify_row, review_reason
+from yarats.scan.rules import (
+    FILLED,
+    MARGIN,
+    REASONS,
+    UNCERTAIN,
+    Thresholds,
+    classify,
+    classify_row,
+    fit_letter,
+    review_reason,
+)
 
 
 @pytest.mark.parametrize("states,result,reason", [
@@ -49,10 +59,16 @@ def test_rereads_must_agree():
 
 
 def test_fit_letter_ignores_ring_darkness():
-    from yarats.omr_prototype import fit_letter
     # a re-read with a slightly shifted fit catches some printed ring: still the same answer
     assert fit_letter("F?..") == "A"
     assert fit_letter("?.F?") == "C"
     # a different, missing or second filled bubble is a real disagreement
     assert fit_letter("....") == "review"
     assert fit_letter("F.F.") == "review"
+
+
+def test_thresholds_can_be_passed():
+    # a light mark at 0.08: uncertain with the defaults, filled with a lower cut-off
+    row = [0.08, 0.0, 0.0, 0.0]
+    assert classify_row(1, row).reason == "faint"
+    assert classify_row(1, row, t=Thresholds(filled=0.05, uncertain=0.02, margin=0.01)).result == "A"

@@ -9,7 +9,7 @@ Tables
                     empty rows went to review may still say "blank")
              final  what counts ("A".."E", "blank"; NULL while waiting for a TA.
                     Only a TA or manual entry sets "blank")
-             reason why the reader sent the row to review (see omr_prototype.REASONS)
+             reason why the reader sent the row to review (see yarats.scan.rules.REASONS)
              source "scan", "ta" or "manual"
     changes  every change to an answer, with who/when (spec FR16)
 """

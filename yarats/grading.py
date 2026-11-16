@@ -9,9 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .layout import LETTERS
 from .ratfile import Rat
-
-LETTERS = "ABCDE"
 
 
 @dataclass
