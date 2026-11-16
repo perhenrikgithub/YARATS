@@ -57,4 +57,6 @@ Unfilled questions give a warning and print empty; `--strict` refuses them.
   scanning from a phone
 - [docs/ta-app-ux-plan.md](docs/ta-app-ux-plan.md): what the TA app does and the
   planned dashboard
+- [docs/architecture-plan.md](docs/architecture-plan.md): architecture options, the
+  choice and the phased plan to the full system
 - [docs/code-cleanup-plan.md](docs/code-cleanup-plan.md): the cleanup of 2026-11-16
