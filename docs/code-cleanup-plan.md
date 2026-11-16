@@ -22,7 +22,7 @@ the system does**.
 
 | # | Step | Why |
 | --- | --- | --- |
-| 0.1 | _done._ **Golden test for the reader**: record states, result, reason and darkness (3 decimals) for every row of every photo in `tests/images` and of the simulated round trip; the test fails if any of it changes. Regenerate on purpose with a flag when a change is meant to alter readings. | The real photos test the rules (pass / to the TA), not exact numbers. A refactor should not move a single number. |
+| 0.1 | _done for the real photos (the simulated round trip draws new random sheets every run, so it keeps its rule checks)._ **Golden test for the reader**: record states, result, reason and darkness (3 decimals) for every row of every photo in `tests/images` and of the simulated round trip; the test fails if any of it changes. Regenerate on purpose with a flag when a change is meant to alter readings. | The real photos test the rules (pass / to the TA), not exact numbers. A refactor should not move a single number. |
 | 0.2 | _done (lint only: no formatter, it would undo the aligned comments)._ **ruff** (lint + format) with a small config; one format-only commit. | Consistent style; catches unused imports and names. |
 | 0.3 | _done._ **pyproject.toml** instead of `requirements.txt`: extras `[scan]` (opencv, numpy), `[web]` (fastapi, uvicorn, jinja2, python-multipart), `[dev]` (pytest, httpx, ruff); commands `yarats-build` and `yarats-web`. `pip install -e .[dev]` replaces the `sys.path` line in `tests/conftest.py`. | Building sheets needs only the standard library; the split makes that visible. |
 
