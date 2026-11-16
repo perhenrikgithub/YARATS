@@ -66,6 +66,6 @@ Files with special characters should be UTF-8, which is what YARATS writes.
 
 ## Later
 
-The website does the same from its pages (upload the two exports, link each RAT
-to its *Individual* and *Team* columns, download one file with both). See
-`docs/architecture-plan.md`.
+The website will do the same from its pages: upload the two exports, link each
+RAT to its *Individual* and *Team* columns, and download one file with both
+(phases 2 and 5 in `docs/architecture-plan.md`).
