@@ -28,10 +28,14 @@ yarats/
 Needs Python 3.10+ and a TeX installation with `pdflatex` (TeX Live or MacTeX).
 
 ```
-pip install -r requirements.txt
-python -m yarats.build_sheets examples/test_example.json examples/test_roster.json -o out
+pip install -e ".[dev]"      # or just "." to build sheets, ".[web]" for the scanner
+yarats-build examples/test_example.json examples/test_roster.json -o out
 python -m pytest
+ruff check yarats tests      # lint (no auto-formatting: aligned comments are kept)
 ```
+
+`yarats-build` is the same as `python -m yarats.build_sheets`; `yarats-web` the
+same as `python -m yarats.web`.
 
 Output in `out/`: `<rat id>_irat.pdf` (one A4 sheet per student, print duplex),
 the `.tex` source, and `<rat id>_key.json` with each sheet's id, student, seed,

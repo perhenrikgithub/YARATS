@@ -97,7 +97,8 @@ def test_clean_sheet_is_graded_automatically(env):
     assert all(r["crop"] is None for r in done["rows"])
     assert [r["final"] for r in done["rows"]] == [letters[p] for p in sorted(letters)]
     assert c.get(s["overlay"]).status_code == 404
-    assert c.get("/api/progress").json() == {"expected": 4, "scanned": 1, "needs_ta": 0, "to_confirm": 0, "done": 1, "missing": 3}
+    assert c.get("/api/progress").json() == {"expected": 4, "scanned": 1, "needs_ta": 0,
+                                             "to_confirm": 0, "done": 1, "missing": 3}
     assert c.get(f"/sheet/{sid}").status_code == 200
 
 

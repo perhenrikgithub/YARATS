@@ -179,8 +179,9 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
             sid = normalise(q)
             if is_valid(sid) and sid in sheets:
                 return RedirectResponse(f"/sheet/{sid}", status_code=303)
-            error = ("That isn't a valid sheet ID. Check the characters printed under the QR code (beside it on older sheets)."
-                     if not is_valid(sid) else "That sheet ID isn't part of this RAT.")
+            error = ("That isn't a valid sheet ID. Check the characters printed under the QR code "
+                     "(beside it on older sheets)." if not is_valid(sid)
+                     else "That sheet ID isn't part of this RAT.")
         missing = [sheet_state(sid) for sid in sheets if not store.has_answers(sid)]
         missing.sort(key=lambda r: r["student"]["name"])
         return page(request, "manual.html", missing=missing, error=error, q=q)
@@ -194,9 +195,10 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
         for sid in sheets:
             s = sheet_state(sid)
             st = s["student"]
+            scanned = s["status"] != "not_scanned"
             w.writerow([st["id"], st["name"], st["student_no"], st["team"], s["sheet_id_display"],
-                        s["status"], s["points"] if s["status"] != "not_scanned" else "",
-                        s["max_points"], " ".join(map(str, s["pending"])) if s["status"] != "not_scanned" else ""])
+                        s["status"], s["points"] if scanned else "", s["max_points"],
+                        " ".join(map(str, s["pending"])) if scanned else ""])
         return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{rat.id}_irat.csv"'})
 

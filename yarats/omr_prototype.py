@@ -27,8 +27,8 @@ This is a prototype for testing the layout; thresholds need tuning on real scans
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 import cv2
 import numpy as np
@@ -89,7 +89,7 @@ def confidence(darkness: list[float]) -> float:
 
 
 def classify_row(position: int, darkness: list[float],
-                 other_readings: list[str] = ()) -> "RowRead":
+                 other_readings: list[str] = ()) -> RowRead:
     """Classify one row from each bubble's darkness above the empty level.
     `other_readings` are the results (letter or "review") of the same row read
     with the sheet fitted differently; any disagreement sends the row to review."""

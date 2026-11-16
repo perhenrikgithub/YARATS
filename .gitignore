@@ -7,3 +7,5 @@ __pycache__/
 *.fdb_latexmk
 .DS_Store
 data/
+*.egg-info/
+build/

@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yarats"
+version = "0.1.0"
+description = "Yet Another RAT System: printable, scannable iRAT sheets, a phone scanner and grading"
+readme = "README.md"
+requires-python = ">=3.10"
+# Building sheets needs only the standard library (plus pdflatex).
+dependencies = []
+
+[project.optional-dependencies]
+scan = ["opencv-contrib-python>=4.8", "numpy>=1.24"]
+web = ["yarats[scan]", "fastapi>=0.110", "uvicorn[standard]>=0.27",
+       "python-multipart>=0.0.9", "jinja2>=3.1"]
+dev = ["yarats[web]", "pytest>=8", "httpx>=0.27", "ruff>=0.6"]
+
+[project.scripts]
+yarats-build = "yarats.build_sheets:main"
+yarats-web = "yarats.web.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["yarats*"]
+
+[tool.setuptools.package-data]
+yarats = ["web/templates/*.html", "web/static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+extend-exclude = [".venv", "out", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+  "B008",   # FastAPI's File(...) / Form(...) defaults
+  "B905",   # zip() without strict=: the lengths are equal by construction
+  "E741",   # short names like l in small comprehensions
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]   # pytest.importorskip("cv2") must run before the imports that need it

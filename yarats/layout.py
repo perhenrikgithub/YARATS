@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache, lru_cache
 
 from . import STY_PATH
 
@@ -75,7 +75,7 @@ def _current() -> dict[str, float]:
     return consts
 
 
-@lru_cache(maxsize=None)
+@cache
 def load_layout(version: str | None = None) -> Layout:
     """The current layout, or an older one by name ("v1") for sheets printed with it."""
     consts = _current()

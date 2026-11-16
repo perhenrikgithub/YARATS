@@ -116,6 +116,7 @@ def test_layout_fits_frame():
 
 def test_layout_versions():
     import pytest
+
     from yarats.layout import load_layout
     v1, cur = load_layout("v1"), load_layout()
     assert cur.version == "v2" and v1.version == "v1"
