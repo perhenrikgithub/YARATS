@@ -1,17 +1,19 @@
 """Scan block geometry, read straight from yarats-irat.sty so the printed sheet
 and the scanner can never disagree.
 
-The .sty describes the current layout (its \\irat@layout number). Sheets printed
-with an older layout stay readable: LEGACY lists how each one differs, and the
-answer key records which layout its sheets were printed with.
+The .sty describes the current layout (its \\irat@layout number) between the lines
+`% <scan-layout>` and `% </scan-layout>`; every \\def there is a field of Layout,
+under the same name. Sheets printed with an older layout stay readable: LEGACY
+lists how each one differs, and the answer key records which layout its sheets
+were printed with.
 
 All positions are in mm from the page's top-left corner, y downward.
 """
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
-from functools import cache, lru_cache
+from dataclasses import dataclass, fields, replace
+from functools import cache
 
 from . import STY_PATH
 
@@ -29,13 +31,28 @@ LEGACY = {"v1": {"groupGap": 3.0}}
 
 @dataclass(frozen=True)
 class Layout:
-    c: dict[str, float]
-
-    def __getattr__(self, name):
-        try:
-            return self.c[name]
-        except KeyError:
-            raise AttributeError(name) from None
+    """Field names are those of the .sty (\\irat@<name>)."""
+    layout: float           # layout version number
+    mk: float               # marker size
+    mkL: float              # marker left edges (left / right markers)
+    mkR: float
+    mkT: float              # marker top edges (top / bottom markers)
+    mkB: float
+    rowsPerCol: float       # answer rows per grid column
+    maxQ: float             # most questions a sheet can hold
+    headY: float            # option letters above each grid column
+    rowTop: float           # centre of the first row
+    rowPitch: float
+    groupGap: float         # extra gap after the 5th row of a column (v1: 3, v2: 0)
+    colPitch: float         # offset of grid column 2
+    numRight: float         # right edge of the row numbers
+    bubX: float             # centre of bubble A, grid column 1
+    bubPitch: float
+    bubR: float             # bubble radius
+    qrX: float
+    qrY: float
+    qrSize: float
+    bodyTop: float          # questions start here (not read by the scanner)
 
     def marker_box(self, corner: str) -> tuple[float, float, float]:
         """(left, top, size) of the marker at TL/TR/BR/BL."""
@@ -60,32 +77,40 @@ class Layout:
         return self.bubR
 
     @property
+    def max_questions(self) -> int:
+        return int(self.maxQ)
+
+    @property
     def version(self) -> str:
         return f"v{int(self.layout)}"
 
 
-@lru_cache(maxsize=1)
-def _current() -> dict[str, float]:
-    text = STY_PATH.read_text(encoding="utf-8")
-    consts = {m.group(1): float(m.group(2))
-              for m in re.finditer(r"\\def\\irat@(\w+)\{(-?[\d.]+)\}", text)}
-    needed = {"layout", "mk", "mkL", "mkR", "mkT", "mkB", "rowsPerCol", "maxQ", "rowTop",
-              "rowPitch", "groupGap", "colPitch", "bubX", "bubPitch", "bubR",
-              "qrX", "qrY", "qrSize"}
-    missing = needed - consts.keys()
-    if missing:
-        raise RuntimeError(f"layout constants missing from {STY_PATH.name}: {sorted(missing)}")
-    return consts
+def parse_sty(text: str) -> Layout:
+    """The Layout described by the scan-layout block of a .sty file."""
+    m = re.search(r"^% <scan-layout>$(.*?)^% </scan-layout>$", text, re.S | re.M)
+    if not m:
+        raise RuntimeError(f"{STY_PATH.name}: no '% <scan-layout>' ... '% </scan-layout>' block")
+    consts = {k: float(v) for k, v in re.findall(r"\\def\\irat@(\w+)\{(-?[\d.]+)\}", m.group(1))}
+    names = {f.name for f in fields(Layout)}
+    if unknown := consts.keys() - names:
+        raise RuntimeError(f"{STY_PATH.name}: scan-layout constants not in Layout: {sorted(unknown)}")
+    if missing := names - consts.keys():
+        raise RuntimeError(f"{STY_PATH.name}: scan-layout constants missing: {sorted(missing)}")
+    return Layout(**consts)
+
+
+@cache
+def _current() -> Layout:
+    return parse_sty(STY_PATH.read_text(encoding="utf-8"))
 
 
 @cache
 def load_layout(version: str | None = None) -> Layout:
     """The current layout, or an older one by name ("v1") for sheets printed with it."""
-    consts = _current()
-    current = f"v{int(consts['layout'])}"
-    if version in (None, current):
-        return Layout(dict(consts))
+    current = _current()
+    if version in (None, current.version):
+        return current
     if version not in LEGACY:
         raise ValueError(f"unknown sheet layout {version!r} (this version reads "
-                         f"{', '.join(sorted([current, *LEGACY]))})")
-    return Layout({**consts, **LEGACY[version], "layout": float(version[1:])})
+                         f"{', '.join(sorted([current.version, *LEGACY]))})")
+    return replace(current, **LEGACY[version], layout=float(version[1:]))

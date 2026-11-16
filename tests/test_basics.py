@@ -4,7 +4,7 @@ import pytest
 
 from yarats.build_sheets import plan_sheet, render_document
 from yarats.latex_text import to_latex, unbalanced_dollars
-from yarats.layout import load_layout
+from yarats.layout import load_layout, parse_sty
 from yarats.ratfile import RatFileError, load_rat, load_roster, parse_rat
 from yarats.sheet_ids import display, is_valid, new_sheet_id, normalise, qr_payload
 
@@ -92,9 +92,9 @@ def test_plan_is_reproducible_and_a_permutation(filled_rat, roster):
     a = plan_sheet(rat, st, sheet_id="7K3F9QX2M", seed=42)
     b = plan_sheet(rat, st, sheet_id="7K3F9QX2M", seed=42)
     assert a == b
-    assert sorted(q["question_id"] for q in a["questions"]) == sorted(rat.irat_questions)
-    for q in a["questions"]:
-        assert sorted(q["options"]) == sorted(o.id for o in rat.questions[q["question_id"]].options)
+    assert sorted(q.question_id for q in a.questions) == sorted(rat.irat_questions)
+    for q in a.questions:
+        assert sorted(q.options) == sorted(o.id for o in rat.questions[q.question_id].options)
 
 
 def test_render_escapes_text_keeps_math(filled_rat, roster):
@@ -115,9 +115,6 @@ def test_layout_fits_frame():
 
 
 def test_layout_versions():
-    import pytest
-
-    from yarats.layout import load_layout
     v1, cur = load_layout("v1"), load_layout()
     assert cur.version == "v2" and v1.version == "v1"
     assert v1.bubble(5, 0) == cur.bubble(5, 0)                 # rows 1-5 didn't move
@@ -125,3 +122,15 @@ def test_layout_versions():
     assert v1.bubble(16, 2)[1] - cur.bubble(16, 2)[1] == 3.0
     with pytest.raises(ValueError):
         load_layout("v9")
+
+
+def test_layout_block_must_match_the_layout_fields():
+    from yarats import STY_PATH
+    text = STY_PATH.read_text(encoding="utf-8")
+    assert parse_sty(text) == load_layout()
+    with pytest.raises(RuntimeError, match="not in Layout"):
+        parse_sty(text.replace("% </scan-layout>", "\\def\\irat@extra{1}\n% </scan-layout>"))
+    with pytest.raises(RuntimeError, match="missing"):
+        parse_sty(text.replace("\\def\\irat@bubR{2.4}", ""))
+    with pytest.raises(RuntimeError, match="no '% <scan-layout>'"):
+        parse_sty(text.replace("% <scan-layout>", ""))

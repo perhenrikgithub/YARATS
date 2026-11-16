@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import csv
 import io
-import json
 import re
 import secrets
 from pathlib import Path
@@ -22,7 +21,8 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from ..grading import grade_sheet
-from ..layout import LETTERS, load_layout
+from ..key import AnswerKey
+from ..layout import load_layout
 from ..ratfile import load_rat
 from ..scan import REASONS, ScanError, block_overlay, read_photo, review_reason, row_crop
 from ..sheet_ids import display, is_valid, normalise
@@ -42,11 +42,11 @@ class AnswerIn(BaseModel):
 def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
                token: str | None = None) -> FastAPI:
     rat = load_rat(rat_path)
-    key = json.loads(Path(key_path).read_text(encoding="utf-8"))
-    if key["rat_id"] != rat.id:
-        raise SystemExit(f"key is for RAT {key['rat_id']!r}, RAT file is {rat.id!r}")
-    sheets = {s["sheet_id"]: s for s in key["sheets"]}
-    layout = key.get("layout", "v1")               # what the sheets were printed with
+    key = AnswerKey.load(key_path)
+    if key.rat_id != rat.id:
+        raise SystemExit(f"key is for RAT {key.rat_id!r}, RAT file is {rat.id!r}")
+    sheets = key.by_id
+    layout = key.layout                            # what the sheets were printed with
     load_layout(layout)                            # unknown layout: fail at startup
     data = Path(data_dir)
     media = data / "scans"
@@ -89,7 +89,7 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
     # ---- helpers -------------------------------------------------------------
     def counts_for(sid: str) -> list[int] | None:
         s = sheets.get(sid)
-        return [len(q["options"]) for q in s["questions"]] if s else None
+        return s.option_counts if s else None
 
     def sheet_state(sid: str) -> dict:
         s = sheets[sid]
@@ -98,13 +98,13 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
         answers = {p: r["final"] for p, r in stored.items()}
         grade = grade_sheet(rat, s, answers)
         rows = []
-        for q, g in zip(s["questions"], grade.rows):
-            r = stored.get(q["position"])
+        for q, g in zip(s.questions, grade.rows):
+            r = stored.get(q.position)
             prefix = scan["image"] if scan else None
             reason = (r["reason"] or review_reason(r["states"])) if r and r["auto"] == "review" else ""
             rows.append({
-                "position": q["position"],
-                "options": LETTERS[:len(q["options"])],
+                "position": q.position,
+                "options": s.letters(q.position),
                 "states": r["states"] if r else None,
                 "auto": r["auto"] if r else None,
                 "final": r["final"] if r else None,
@@ -112,7 +112,7 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
                 "reason": reason,
                 "reason_text": REASONS.get(reason, ""),
                 "correct": g.correct,
-                "crop": f"/media/{prefix}_row{q['position']}.jpg" if prefix and r and r["states"] else None,
+                "crop": f"/media/{prefix}_row{q.position}.jpg" if prefix and r and r["states"] else None,
             })
         needs_confirm = bool(scan and not scan["confirmed"])     # every scan is confirmed by a TA
         if not stored:
@@ -123,10 +123,11 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
             status = "to_confirm"       # read cleanly, waiting for the Confirm tap
         else:
             status = "done"
-        st = s["student"]
+        st = s.student
         return {
             "ok": True, "sheet_id": sid, "sheet_id_display": display(sid),
-            "student": st, "status": status,
+            "student": {"id": st.id, "name": st.name, "student_no": st.student_no, "team": st.team},
+            "status": status,
             "points": grade.points, "max_points": grade.max_points, "pending": grade.pending,
             "needs_confirm": needs_confirm,
             "scanned_at": scan["created"] if scan else None,
@@ -266,10 +267,10 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
         sid = normalise(sid)
         if sid not in sheets:
             raise HTTPException(404, "Unknown sheet")
-        n = len(sheets[sid]["questions"])
+        n = len(sheets[sid].questions)
         if not 1 <= body.position <= n:
             raise HTTPException(422, "No such question on this sheet")
-        allowed = set(LETTERS[:len(sheets[sid]["questions"][body.position - 1]["options"])]) | {"blank"}
+        allowed = set(sheets[sid].letters(body.position)) | {"blank"}
         if body.value not in allowed:
             raise HTTPException(422, f"Answer must be one of {sorted(allowed)}")
         store.set_answer(sid, body.position, body.value,

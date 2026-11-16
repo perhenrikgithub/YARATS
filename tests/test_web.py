@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from yarats.build_sheets import build
 from yarats.grading import grade_sheet
+from yarats.key import KeySheet
 from yarats.ratfile import load_rat
 from yarats.web.app import create_app
 
@@ -82,7 +83,7 @@ def test_clean_sheet_is_graded_automatically(env):
     assert s["sheet_id"] == sid and not s["pending"]
     assert s["needs_confirm"] and s["status"] == "to_confirm"  # clean, but every scan is confirmed by a TA
     assert [r["final"] for r in s["rows"]] == [letters[p] for p in sorted(letters)]
-    assert s["points"] == grade_sheet(rat, sheet, letters).points
+    assert s["points"] == grade_sheet(rat, KeySheet.from_dict(sheet), letters).points
     assert c.get(s["overlay"]).status_code == 200
     assert len(images(env, sid)) == 2 + len(letters)          # photo, overlay, one crop per row
 

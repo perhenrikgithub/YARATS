@@ -1,7 +1,8 @@
 """Sheet IDs: 8 random Crockford base32 characters plus one check character.
 
-Printed as  7K3F-9QX2-M  and encoded in the QR as  Y1:7K3F9QX2M  ("Y1" = YARATS
-layout v1). Crockford base32 avoids I, L, O and U, so a TA typing an ID by hand
+Printed as  7K3F-9QX2-M  and encoded in the QR as  Y1:7K3F9QX2M  ("Y1" = version 1
+of this ID format; it is not the sheet layout, which the answer key records).
+Crockford base32 avoids I, L, O and U, so a TA typing an ID by hand
 can't confuse 1/I/L or 0/O, and the check character catches a mistyped one.
 The ID is random: it carries no personal data.
 """

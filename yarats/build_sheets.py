@@ -12,7 +12,6 @@ Writes
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import random
 import secrets
@@ -22,16 +21,15 @@ import sys
 from pathlib import Path
 
 from . import LATEX_DIR
+from .key import AnswerKey, KeyQuestion, KeySheet
 from .latex_text import to_latex
 from .layout import load_layout
 from .ratfile import Rat, Student, load_rat, load_roster
 from .sheet_ids import display, new_sheet_id, qr_payload
 
-LAYOUT_VERSION = load_layout().version   # recorded in the key; the reader uses it
-
 
 def plan_sheet(rat: Rat, student: Student, sheet_id: str | None = None,
-               seed: int | None = None) -> dict:
+               seed: int | None = None) -> KeySheet:
     """Draw pi and sigma for one student. Same seed -> same sheet."""
     sheet_id = sheet_id or new_sheet_id()
     seed = seed if seed is not None else secrets.randbits(64)
@@ -42,41 +40,33 @@ def plan_sheet(rat: Rat, student: Student, sheet_id: str | None = None,
     for pos, qid in enumerate(order, start=1):
         opts = [o.id for o in rat.questions[qid].options]
         rng.shuffle(opts)                                   # sigma: letter -> option id
-        questions.append({"position": pos, "question_id": qid, "options": opts})
-    return {
-        "sheet_id": sheet_id,
-        "qr": qr_payload(sheet_id),
-        "student": {"id": student.id, "name": student.name,
-                    "student_no": student.student_no, "team": student.team},
-        "seed": seed,
-        "questions": questions,
-    }
+        questions.append(KeyQuestion(pos, qid, opts))
+    return KeySheet(sheet_id, qr_payload(sheet_id), student, seed, questions)
 
 
-def render_sheet(rat: Rat, sheet: dict) -> str:
-    st = sheet["student"]
-    counts = ",".join(str(len(q["options"])) for q in sheet["questions"])
-    rat_line = to_latex(rat.title)
+def render_sheet(rat: Rat, sheet: KeySheet) -> str:
+    st = sheet.student
+    counts = ",".join(map(str, sheet.option_counts))
     lines = [
         r"\begin{iratsheet}[",
-        f"  rat={{{rat_line}}}, date={{{to_latex(rat.date or '')}}},",
-        f"  name={{{to_latex(st['name'])}}}, studentno={{{to_latex(st['student_no'])}}},",
-        f"  team={{{to_latex(st['team'] or '')}}},",
-        f"  sheetid={{{display(sheet['sheet_id'])}}}, qrdata={{{sheet['qr']}}},",
+        f"  rat={{{to_latex(rat.title)}}}, date={{{to_latex(rat.date or '')}}},",
+        f"  name={{{to_latex(st.name)}}}, studentno={{{to_latex(st.student_no)}}},",
+        f"  team={{{to_latex(st.team or '')}}},",
+        f"  sheetid={{{display(sheet.sheet_id)}}}, qrdata={{{sheet.qr}}},",
         f"  optioncounts={{{counts}}}]",
     ]
-    for q in sheet["questions"]:
-        question = rat.questions[q["question_id"]]
+    for q in sheet.questions:
+        question = rat.questions[q.question_id]
         by_id = {o.id: o for o in question.options}
         lines.append(f"  \\begin{{iratquestion}}{{{to_latex(question.stem)}}}")
-        for oid in q["options"]:
+        for oid in q.options:
             lines.append(f"    \\opt{{{to_latex(by_id[oid].text)}}}")
         lines.append(r"  \end{iratquestion}")
     lines.append(r"\end{iratsheet}")
     return "\n".join(lines)
 
 
-def render_document(rat: Rat, sheets: list[dict]) -> str:
+def render_document(rat: Rat, sheets: list[KeySheet]) -> str:
     body = "\n\n".join(render_sheet(rat, s) for s in sheets)
     return ("\\documentclass[11pt]{article}\n\\usepackage{yarats-irat}\n"
             "\\begin{document}\n\n" + body + "\n\n\\end{document}\n")
@@ -111,9 +101,8 @@ def build(rat_path: str | Path, roster_path: str | Path, out_dir: str | Path,
     out.mkdir(parents=True, exist_ok=True)
     tex = out / f"{rat.id}_irat.tex"
     tex.write_text(render_document(rat, sheets), encoding="utf-8")
-    key = {"rat_id": rat.id, "layout": LAYOUT_VERSION, "sheets": sheets}
     key_path = out / f"{rat.id}_key.json"
-    key_path.write_text(json.dumps(key, indent=2, ensure_ascii=False), encoding="utf-8")
+    AnswerKey(rat.id, load_layout().version, sheets).save(key_path)   # the reader uses the layout
     result = {"tex": tex, "key": key_path, "pdf": None}
     if compile:
         result["pdf"] = compile_pdf(tex)

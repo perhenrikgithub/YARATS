@@ -15,10 +15,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .latex_text import unbalanced_dollars
+from .layout import LETTERS, load_layout
 
 FORMAT = "yarats/rat-v1"
-MAX_QUESTIONS = 20     # sheet layout v1
-MIN_OPTIONS, MAX_OPTIONS = 2, 5
+MAX_QUESTIONS = load_layout().max_questions     # what the answer grid holds
+MIN_OPTIONS, MAX_OPTIONS = 2, len(LETTERS)
 
 
 class RatFileError(ValueError):

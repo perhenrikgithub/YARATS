@@ -68,6 +68,9 @@
 \setlength{\columnseprule}{0pt}
 
 % ---------- scan block layout constants (mm, page top-left, y down) ----------
+% yarats/layout.py reads exactly the \def's between the two scan-layout lines below,
+% and every one of them must be a field of its Layout class.
+% <scan-layout>
 \def\irat@layout{2}                      % layout version, printed in the footer
 \def\irat@mk{9}                          % marker size: 6 x 6 cells of 1.5 mm
 \def\irat@mkL{12}  \def\irat@mkR{92}     % marker left edges  (block x 12..101)
@@ -87,6 +90,7 @@
 % left empty on purpose: a student who changes an answer may write the letter there.
 \def\irat@qrX{13}   \def\irat@qrY{46}  \def\irat@qrSize{20}
 \def\irat@bodyTop{171}                   % questions start here in the left column
+% </scan-layout>
 
 % ArUco DICT_4X4_50, inner 4x4 bits row by row (1 = white)
 \def\irat@arucoTL{1011010100110010} % id 0

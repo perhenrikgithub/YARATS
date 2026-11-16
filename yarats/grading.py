@@ -1,15 +1,14 @@
 """Grade iRAT answers: printed letters -> canonical options -> points.
 
 A sheet's answers are given per printed position as "A".."E", "blank", or None
-(None = still waiting for a TA). Decoding uses the sheet's entry in the answer key:
-position p shows question key["questions"][p-1]["question_id"], and printed letter
-L shows option key["questions"][p-1]["options"][index of L].
+(None = still waiting for a TA). Decoding uses the sheet's entry in the answer key
+(key.KeySheet.decode).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .layout import LETTERS
+from .key import KeySheet
 from .ratfile import Rat
 
 
@@ -39,20 +38,14 @@ class SheetGrade:
         return [r.position for r in self.rows if r.answer is None]
 
 
-def decode(key_sheet: dict, position: int, letter: str) -> tuple[str, str]:
-    """(question id, canonical option id) for a printed position and letter."""
-    q = key_sheet["questions"][position - 1]
-    return q["question_id"], q["options"][LETTERS.index(letter)]
-
-
-def grade_sheet(rat: Rat, key_sheet: dict, answers: dict[int, str | None]) -> SheetGrade:
+def grade_sheet(rat: Rat, sheet: KeySheet, answers: dict[int, str | None]) -> SheetGrade:
     rows = []
-    for q in key_sheet["questions"]:
-        pos, qid = q["position"], q["question_id"]
+    for q in sheet.questions:
+        pos, qid = q.position, q.question_id
         answer = answers.get(pos)
         option = None
-        if answer and answer in LETTERS[:len(q["options"])]:
-            option = decode(key_sheet, pos, answer)[1]
+        if answer and answer in sheet.letters(pos):
+            option = sheet.decode(pos, answer)[1]
         correct = option is not None and option == rat.questions[qid].correct
         rows.append(RowGrade(pos, qid, answer, option, correct))
     return SheetGrade(rows)
