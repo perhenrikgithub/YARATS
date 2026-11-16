@@ -25,7 +25,7 @@
 - Change geometry only in `yarats-irat.sty`; `layout.py` reads it from there.
 - Layout versions: the answer key records the layout its sheets were printed
   with, and the scanner reads each one with that geometry. v1 (until 2026-11-16)
-  had a 3 mm gap after row 5 and a Needs-manual-review bubble; v1 sheets still
+  had a 3 mm gap after row 5; v1 sheets still
   scan. If a change moves anything the scanner reads, raise `\irat@layout` in the
   .sty and add the old values to `LEGACY` in `layout.py`.
 

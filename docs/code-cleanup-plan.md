@@ -53,7 +53,7 @@ It is no longer a prototype, and it mixes four jobs.
 | 3.1 | _done._ **Split `create_app`.** All routes and helpers live inside one closure. Move the sheet state (stored answers + key sheet + latest scan to status, rows, pending) into `web/sheets.py` as plain functions, and the routes into `pages.py` and `api.py`. |
 | 3.2 | _done._ **Status in one place**: an `Enum` (`needs_ta`, `to_confirm`, `done`, `not_scanned`) with its label and sort order. Today the labels are written separately in `app.js`, `index.html` and the README; the server should send `status_label`. |
 | 3.3 | _done._ **Less repeated work**: the Sheets page computes every sheet's state twice (list and progress), and each scan/confirm recomputes progress from all sheets. Compute once per request; read all answers with one query. |
-| 3.4 | _done._ **Store migrations**: a schema version table and ordered migrations, replacing the one-off `ALTER TABLE … reason` check. Mark `scans.review_bubble` as unused (layout v1). |
+| 3.4 | _done._ **Store migrations**: a schema version table and ordered migrations, replacing the one-off `ALTER TABLE … reason` check. |
 | 3.5 | _done._ **Photo files in one place**: names (`<sheet>-<id>.jpg`, `_overlay`, `_rowN`), the `MEDIA_NAME` check and deletion are spread over `app.py` and `store.py`; give them a small `Media` class. |
 | 3.6 | _done._ **Sorting by team** is written out again in `dashboard()`; use `Student.team_sort_key` once the key has types (2.1). |
 

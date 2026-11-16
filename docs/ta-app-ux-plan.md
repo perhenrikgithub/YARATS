@@ -18,8 +18,8 @@ Last updated 2026-11-16.
 
 Sheet (layout v2; v1 sheets still scan, the answer key says which layout):
 
-- [x] "Needs manual review" bubble removed. A changed answer (filled bubble + X)
-      always reaches the TA as a row with more than one mark.
+- [x] A changed answer (filled bubble + X) always reaches the TA as a row with
+      more than one mark.
 - [x] Legend with an example row per rule: one filled bubble of four; and old
       answer filled, X in the new one, its letter written beside the row.
       Everything inside the marker frame.

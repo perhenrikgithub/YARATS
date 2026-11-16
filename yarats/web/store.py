@@ -30,7 +30,6 @@ CREATE TABLE IF NOT EXISTS scans (
     created TEXT NOT NULL,
     image TEXT,
     markers INTEGER,
-    review_bubble INTEGER NOT NULL DEFAULT 0,   -- layout v1 only; no longer read or written
     confirmed INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS answers (
@@ -66,7 +65,14 @@ def _v2_answer_reason(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE answers ADD COLUMN reason TEXT")
 
 
-MIGRATIONS = [_v1_tables, _v2_answer_reason]     # user_version n -> n + 1 runs MIGRATIONS[n]
+def _v3_drop_unused_scan_column(db: sqlite3.Connection) -> None:
+    """scans.review_bubble came from sheet layout v1 and was never used after it."""
+    if "review_bubble" in {r[1] for r in db.execute("PRAGMA table_info(scans)")}:
+        db.execute("ALTER TABLE scans DROP COLUMN review_bubble")
+
+
+MIGRATIONS = [_v1_tables, _v2_answer_reason, _v3_drop_unused_scan_column]
+# user_version n -> n + 1 runs MIGRATIONS[n]
 
 
 def migrate(db: sqlite3.Connection) -> None:

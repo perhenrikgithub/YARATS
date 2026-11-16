@@ -9,8 +9,8 @@
 % page's top-left corner (y grows downward); yarats/layout.py reads them from here.
 % When a change moves anything the scanner reads, raise \irat@layout and add the
 % old values to LEGACY in layout.py, so sheets already printed stay readable.
-%   v1: 3 mm gap after row 5 of each grid column; Needs-manual-review bubble
-%   v2: no gap, no review bubble (a changed answer always goes to the TA anyway)
+%   v1: 3 mm gap after row 5 of each grid column
+%   v2: no gap; a changed answer (filled bubble + X) reaches the TA as a double mark
 %
 % Usage (one environment per student; questions in that student's printed order):
 %
@@ -105,6 +105,7 @@
   date/.store in=\irat@date,             date={},
   name/.store in=\irat@name,             name={},
   studentno/.store in=\irat@studentno,   studentno={},
+  idlabel/.store in=\irat@idlabel,       idlabel={Student no.},
   team/.store in=\irat@team,             team={},
   sheetid/.store in=\irat@sheetid,       sheetid={},
   qrdata/.store in=\irat@qrdata,         qrdata={},
@@ -152,7 +153,7 @@
   % --- student header (for humans; above the scan block, left column only)
   \node[anchor=base west,font=\fontsize{16}{18}\selectfont\bfseries] at (12,18) {\irat@name};
   \node[anchor=base west,font=\fontsize{11}{13}\selectfont] at (12,24)
-     {Student no.\ \irat@studentno\ifx\irat@team\empty\else\quad Team \irat@team\fi};
+     {\irat@idlabel\ \irat@studentno\ifx\irat@team\empty\else\quad Team \irat@team\fi};
   \node[anchor=base west,font=\fontsize{9.5}{11}\selectfont,text=black!70] at (12,29.5)
      {\irat@rat\ifx\irat@date\empty\else\ \textperiodcentered\ \irat@date\fi};
   % --- frame markers
@@ -233,6 +234,7 @@
     \noexpand\def\noexpand\irat@date{\unexpanded\expandafter{\irat@date}}%
     \noexpand\def\noexpand\irat@name{\unexpanded\expandafter{\irat@name}}%
     \noexpand\def\noexpand\irat@studentno{\unexpanded\expandafter{\irat@studentno}}%
+    \noexpand\def\noexpand\irat@idlabel{\unexpanded\expandafter{\irat@idlabel}}%
     \noexpand\def\noexpand\irat@team{\unexpanded\expandafter{\irat@team}}%
     \noexpand\def\noexpand\irat@sheetid{\unexpanded\expandafter{\irat@sheetid}}%
     \noexpand\def\noexpand\irat@qrdata{\unexpanded\expandafter{\irat@qrdata}}}%

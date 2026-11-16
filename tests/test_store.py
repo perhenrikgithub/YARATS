@@ -34,6 +34,8 @@ def test_old_database_is_migrated_and_keeps_its_data(tmp_path):
     sqlite3.connect(db).executescript(OLD_SCHEMA)          # before answers.reason, no user_version
     store = Store(db)
     assert version(db) == len(MIGRATIONS)
+    columns = {r[1] for r in sqlite3.connect(db).execute("PRAGMA table_info(scans)")}
+    assert "review_bubble" not in columns and "confirmed" in columns
     assert store.answers("AAAAAAAAA")[1]["final"] == "B" and store.answers("AAAAAAAAA")[1]["reason"] is None
     Store(db)                                              # opening again changes nothing
     assert version(db) == len(MIGRATIONS)

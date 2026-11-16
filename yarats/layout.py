@@ -24,8 +24,7 @@ LETTERS = "ABCDE"
 MARKER_IDS = {0: "TL", 1: "TR", 2: "BR", 3: "BL"}
 
 # Older layouts: the constants that differ from the current .sty.
-#   v1: 3 mm gap after the 5th row of each grid column (and a Needs-manual-review
-#       bubble, which is no longer read).
+#   v1: 3 mm gap after the 5th row of each grid column.
 LEGACY = {"v1": {"groupGap": 3.0}}
 
 
