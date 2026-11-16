@@ -2,7 +2,7 @@
 {% block title %}Enter by hand{% endblock %}
 {% block content %}
 <form class="card" method="get" action="/manual">
-  <label for="q"><b>Sheet ID</b><small>Printed beside the QR code, e.g. 7K3F-9QX2-M</small></label>
+  <label for="q"><b>Sheet ID</b><small>Printed under the QR code (beside it on older sheets), e.g. 7K3F-9QX2-M</small></label>
   <div class="row">
     <input id="q" name="q" value="{{ q }}" autocapitalize="characters" autocomplete="off"
            spellcheck="false" placeholder="XXXX-XXXX-X" inputmode="text">

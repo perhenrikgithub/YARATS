@@ -43,12 +43,11 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 16px 48px; }
 .card h2 { margin: 0; font-size: 20px; }
 .meta { color: var(--muted); font-size: 14px; margin: 2px 0 0; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.bigscore { font-size: 28px; font-weight: 700; white-space: nowrap; }
-.bigscore small { font-size: 14px; color: var(--muted); font-weight: 500; display: block; text-align: right; }
+.fine { color: var(--muted); font-size: 13px; margin: 4px 2px 14px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .actions .btn { flex: 1; }
 
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 4px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 4px; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; text-align: center; }
 .tile b { display: block; font-size: 24px; }
 .tile span { color: var(--muted); font-size: 13px; }
@@ -59,11 +58,11 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 16px 48px; }
 .list a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; color: inherit; text-decoration: none; min-height: 56px; }
 .list .who small { display: block; color: var(--muted); font-size: 13px; }
 .list .empty { padding: 14px 16px; color: var(--muted); }
-.score { font-weight: 700; font-size: 17px; }
 .chev { color: var(--muted); font-size: 22px; }
 .badge { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
 .badge.warn { background: var(--warn-bg); color: var(--warn); }
 .badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.info { background: #e6edf6; color: var(--brand); }
 .badge.muted { background: var(--bg); color: var(--muted); }
 
 .qrow { padding: 10px 0; border-top: 1px solid var(--line); }
@@ -72,7 +71,6 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 16px 48px; }
 .qhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 15px; }
 .qhead b { font-size: 16px; }
 .mark { font-weight: 700; }
-.mark.ok { color: var(--ok); } .mark.bad { color: var(--bad); }
 .tag { font-size: 12px; color: var(--muted); }
 .crop { display: block; width: 100%; max-width: 420px; border: 1px solid var(--line); border-radius: 8px; margin: 0 0 8px; background: #fff; }
 .choices { display: flex; gap: 6px; }

@@ -46,3 +46,13 @@ def test_rereads_must_agree():
     assert classify_row(1, clear, ["B", "C"]).reason == "unstable"
     # a row already going to review keeps its own reason
     assert classify_row(1, [0.8, 0.8, 0, 0], ["A"]).reason == "multiple"
+
+
+def test_fit_letter_ignores_ring_darkness():
+    from yarats.omr_prototype import fit_letter
+    # a re-read with a slightly shifted fit catches some printed ring: still the same answer
+    assert fit_letter("F?..") == "A"
+    assert fit_letter("?.F?") == "C"
+    # a different, missing or second filled bubble is a real disagreement
+    assert fit_letter("....") == "review"
+    assert fit_letter("F.F.") == "review"

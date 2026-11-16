@@ -1,0 +1,354 @@
+{
+  "about": "Real phone photos of filled-in sheet fronts, and what the scanner must read from them. Put each photo in this folder under its 'file' name; entries whose photo isn't here yet are skipped. Edit 'expected' to match what you actually marked. Row numbers are the printed question numbers and letters the printed letters (A = leftmost bubble). Sheets: out/pen_test2 (layout v2).",
+  "rules": {
+    "single": "one bubble marked, e.g. {\"letter\": \"B\", \"type\": \"normal\"}; the type says how hard it was marked (next four rules)",
+    "strong": "fully blacked in: must be read automatically as this letter",
+    "normal": "a usual fill or scribble: must be read automatically as this letter",
+    "faint": "a few light strokes: must be read automatically as this letter",
+    "very faint": "a dot or a barely-there mark: may go to the TA, must never be read as another letter",
+    "double": "two (or more) bubbles marked, no X, e.g. {\"letter\": [\"B\", \"D\"], \"type\": \"normal\"}: must go to the TA as \"multiple\" (with very faint marks: to the TA, any reason)",
+    "changed": "changed answer: old bubble filled, X in the new one, new letter written beside the row, e.g. {\"letter\": \"C\", \"was\": \"A\", \"type\": \"normal\"}: must go to the TA as \"multiple\"",
+    "blank": "nothing marked on purpose, {\"letter\": null, \"type\": \"blank\"}: must go to the TA as \"empty\""
+  },
+  "sheets": [
+    {
+      "name": "Ane Holm",
+      "file": "pen2_ane_holm.jpg",
+      "sheet_id": "2FY4C9G7Z",
+      "layout": "v2",
+      "options": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "pen": "",
+      "notes": "All normal: a usual fill or scribble. Also: Q4 double (C+D), Q6 changed A→C (fill A, X in C, write C), Q10 double (A+D).",
+      "expected": {
+        "1": {
+          "letter": "B",
+          "type": "normal"
+        },
+        "2": {
+          "letter": "D",
+          "type": "normal"
+        },
+        "3": {
+          "letter": "A",
+          "type": "normal"
+        },
+        "4": {
+          "letter": [
+            "C",
+            "D"
+          ],
+          "type": "normal"
+        },
+        "5": {
+          "letter": "C",
+          "type": "normal"
+        },
+        "6": {
+          "letter": "C",
+          "was": "A",
+          "type": "normal"
+        },
+        "7": {
+          "letter": "D",
+          "type": "normal"
+        },
+        "8": {
+          "letter": "B",
+          "type": "normal"
+        },
+        "9": {
+          "letter": "C",
+          "type": "normal"
+        },
+        "10": {
+          "letter": [
+            "A",
+            "D"
+          ],
+          "type": "normal"
+        }
+      }
+    },
+    {
+      "name": "Sindre Vik",
+      "file": "pen2_sindre_vik.jpg",
+      "sheet_id": "DRAZN2V2S",
+      "layout": "v2",
+      "options": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "pen": "",
+      "notes": "All strong: fully blacked-in bubbles. Also: Q6 changed A→C (fill A, X in C, write C), Q10 double (A+D).",
+      "expected": {
+        "1": {
+          "letter": "A",
+          "type": "strong"
+        },
+        "2": {
+          "letter": "C",
+          "type": "strong"
+        },
+        "3": {
+          "letter": "D",
+          "type": "strong"
+        },
+        "4": {
+          "letter": "B",
+          "type": "strong"
+        },
+        "5": {
+          "letter": "B",
+          "type": "strong"
+        },
+        "6": {
+          "letter": "D",
+          "type": "strong"
+        },
+        "7": {
+          "letter": "C",
+          "type": "strong"
+        },
+        "8": {
+          "letter": "A",
+          "type": "strong"
+        },
+        "9": {
+          "letter": "A",
+          "type": "strong"
+        },
+        "10": {
+          "letter": [
+            "A",
+            "D"
+          ],
+          "type": "strong"
+        }
+      }
+    },
+    {
+      "name": "Eirik Solberg",
+      "file": "pen2_eirik_solberg.jpg",
+      "sheet_id": "80GBSVS87",
+      "layout": "v2",
+      "options": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "pen": "",
+      "notes": "All faint: just a few light strokes in the bubble. These should still pass. Also: Q5 blank, Q8 double (B+C).",
+      "expected": {
+        "1": {
+          "letter": "D",
+          "type": "faint"
+        },
+        "2": {
+          "letter": "B",
+          "type": "faint"
+        },
+        "3": {
+          "letter": [
+            "C",
+            "A"
+          ],
+          "type": "faint"
+        },
+        "4": {
+          "letter": "A",
+          "type": "faint"
+        },
+        "5": {
+          "letter": null,
+          "type": "blank"
+        },
+        "6": {
+          "letter": "D",
+          "type": "faint"
+        },
+        "7": {
+          "letter": "B",
+          "type": "faint"
+        },
+        "8": {
+          "letter": [
+            "B",
+            "C"
+          ],
+          "type": "faint"
+        },
+        "9": {
+          "letter": "D",
+          "type": "faint"
+        },
+        "10": {
+          "letter": "B",
+          "type": "faint"
+        }
+      }
+    },
+    {
+      "name": "Thea Moen",
+      "file": "pen2_thea_moen.jpg",
+      "sheet_id": "PE6WD6KPZ",
+      "layout": "v2",
+      "options": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "pen": "",
+      "notes": "All very faint: a dot, a tiny tick or a barely-there stroke. May go to the TA, must never be read as another letter. Also: Q2 blank, Q7 double (A+C).",
+      "expected": {
+        "1": {
+          "letter": "C",
+          "type": "very faint"
+        },
+        "2": {
+          "letter": null,
+          "type": "blank"
+        },
+        "3": {
+          "letter": "D",
+          "type": "very faint"
+        },
+        "4": {
+          "letter": "B",
+          "type": "very faint"
+        },
+        "5": {
+          "letter": "D",
+          "type": "very faint"
+        },
+        "6": {
+          "letter": "B",
+          "type": "very faint"
+        },
+        "7": {
+          "letter": [
+            "A",
+            "C"
+          ],
+          "type": "very faint"
+        },
+        "8": {
+          "letter": "C",
+          "type": "very faint"
+        },
+        "9": {
+          "letter": "B",
+          "type": "very faint"
+        },
+        "10": {
+          "letter": "A",
+          "type": "very faint"
+        }
+      }
+    },
+    {
+      "name": "Mathias Næss",
+      "file": "pen2_mathias_naess.jpg",
+      "sheet_id": "4AX95RE7D",
+      "layout": "v2",
+      "options": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "pen": "",
+      "notes": "Mixed, cycling strong / normal / faint / very faint. Also: Q2 changed D→B (fill D, X in B, write B), Q9 blank.",
+      "expected": {
+        "1": {
+          "letter": "B",
+          "was": "A",
+          "type": "normal"
+        },
+        "2": {
+          "letter": "B",
+          "was": "A",
+          "type": "normal"
+        },
+        "3": {
+          "letter": "B",
+          "was": "A",
+          "type": "normal"
+        },
+        "4": {
+          "letter": "B",
+          "was": "A",
+          "type": "normal"
+        },
+        "5": {
+          "letter": "B",
+          "was": "A",
+          "type": "normal"
+        },
+        "6": {
+          "letter": "D",
+          "was": "C",
+          "type": "normal"
+        },
+        "7": {
+          "letter": "D",
+          "was": "C",
+          "type": "normal"
+        },
+        "8": {
+          "letter": "D",
+          "was": "C",
+          "type": "normal"
+        },
+        "9": {
+          "letter": "D",
+          "was": "C",
+          "type": "normal"
+        },
+        "10": {
+          "letter": "D",
+          "was": "C",
+          "type": "normal"
+        }
+      }
+    }
+  ]
+}

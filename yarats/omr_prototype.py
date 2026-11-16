@@ -1,4 +1,4 @@
-"""Prototype reader for a photographed iRAT sheet front (layout v1).
+"""Prototype reader for a photographed iRAT sheet front (layouts v1 and v2).
 
 Steps: find the four ArUco frame markers -> homography to a flat mm grid ->
 even out the lighting -> decode the sheet QR -> score every bubble -> classify rows.
@@ -10,15 +10,17 @@ That includes a row with no marks at all: every student is expected to answer
 every question, so an empty-looking row usually means a mark too faint to read
 (a dot, a light pencil tick). The scanner never decides "blank" on its own;
 the TA confirms it. A changed answer (solid old bubble + X in the new one)
-likewise always reaches the TA, whether or not the student remembered the
-Needs-manual-review bubble.
+likewise always reaches the TA, as a row with more than one mark.
 
 Two extra checks guard the automatic rows against misreads (spec NFR2):
     borderline  a bubble's darkness lies within MARGIN of a cut-off, so a little
                 more or less light would have changed the reading
     unstable    the row is read again with the sheet fitted from each set of
-                three of the four corner markers; if any reading differs, the
-                position of the sheet in the photo isn't certain enough
+                three of the four corner markers; if any of them finds a different
+                filled bubble (or none, or two), the position of the sheet in the
+                photo isn't certain enough. Uncertain-level darkness in those
+                re-reads is ignored: a slightly shifted fit catches some of the
+                printed ring, which is not a different answer
 Both send the row to the TA instead of guessing.
 
 This is a prototype for testing the layout; thresholds need tuning on real scans.
@@ -35,8 +37,12 @@ from .layout import MARKER_IDS, load_layout
 from .sheet_ids import is_valid, normalise
 
 PX_PER_MM = 10                    # resolution of the flattened image
-FILLED, UNCERTAIN = 0.45, 0.15    # darkness above the sheet's empty-bubble level
-MARGIN = 0.05                     # guard band around both cut-offs
+# Darkness above the sheet's empty-bubble level. Calibrated on ballpoint-pen tests
+# (2026-11-16): solid fills read ~0.6-0.75, scribbled fills 0.18-0.4, a few light
+# strokes 0.13-0.2; empty bubbles stay within +-0.025 on a sheet photographed on a
+# plain surface (up to ~0.06 when marks on a sheet underneath show through).
+FILLED, UNCERTAIN = 0.10, 0.06
+MARGIN = 0.02                     # guard band around both cut-offs
 LETTERS = "ABCDE"
 
 # Why a row went to the TA, shown in the review screen.
@@ -64,6 +70,12 @@ def classify(states: str) -> str:
     if states.count("F") == 1 and "?" not in states:
         return LETTERS[states.index("F")]
     return "review"
+
+
+def fit_letter(states: str) -> str:
+    """The answer a re-read with a different marker fit points to: the one clearly
+    filled bubble, else "review". Uncertain bubbles don't count here (see unstable)."""
+    return LETTERS[states.index("F")] if states.count("F") == 1 else "review"
 
 
 def bubble_states(darkness: list[float]) -> str:
@@ -121,8 +133,8 @@ class RowRead:
 class SheetRead:
     sheet_id: str
     rows: list[RowRead]
-    review_bubble: bool
     markers_found: int = 4
+    layout: str | None = None     # sheet layout ("v1", "v2"); None = current
     flat: np.ndarray | None = field(default=None, repr=False)   # flattened, corrected scan block
 
     @property
@@ -201,7 +213,7 @@ def _read_qr(flat: np.ndarray) -> str:
     if not text:
         raise ScanError("sheet QR could not be read",
                         "Hold the phone steady and make sure the QR code is sharp. "
-                        "Or type the sheet ID printed beside it.")
+                        "Or type the sheet ID printed under it.")
     if not is_valid(text):
         raise ScanError(f"QR content {text!r} is not a valid YARATS sheet id",
                         "This doesn't look like a YARATS iRAT sheet.")
@@ -217,10 +229,11 @@ def _darkness(flat: np.ndarray, x_mm: float, y_mm: float) -> float:
 
 
 def read_photo(gray: np.ndarray, option_counts_for: Callable[[str], list[int] | None],
-               sheet_id: str | None = None) -> SheetRead:
+               sheet_id: str | None = None, layout: str | None = None) -> SheetRead:
     """Read one photographed sheet. `option_counts_for(sheet_id)` returns the bubbles
-    per printed row for that sheet (from the answer key), or None if it is unknown."""
-    lay = load_layout()
+    per printed row for that sheet (from the answer key), or None if it is unknown.
+    `layout` is the layout the sheets were printed with (the key's "layout")."""
+    lay = load_layout(layout)
     flat, n_markers, H, corr = _flatten(gray)
     sid = normalise(sheet_id) if sheet_id else _read_qr(flat)
     counts = option_counts_for(sid)
@@ -231,23 +244,26 @@ def read_photo(gray: np.ndarray, option_counts_for: Callable[[str], list[int] | 
 
     def read_all(where) -> tuple[dict, float]:
         sc = {b: _darkness(flat, *where(*lay.bubble(*b))) for b in bubbles}
-        return sc, float(np.median(list(sc.values())))    # most bubbles on a sheet are empty
+        # The empty-bubble level: the 25th percentile, not the median. With changed
+        # answers (a fill + an X per row) half the bubbles can be marked, and the
+        # median then lands on marks and makes every X look too light.
+        return sc, float(np.percentile(list(sc.values()), 25))
 
     scores, empty = read_all(lambda x, y: (x, y))
     others = []                                          # same rows, sheet fitted differently
     for M in _alternative_fits(H, corr):
         sc, e = read_all(lambda x, y, M=M: _map_mm(M, x, y))
-        others.append({p: classify(bubble_states([sc[(p, k)] - e for k in range(n)]))
+        others.append({p: fit_letter(bubble_states([sc[(p, k)] - e for k in range(n)]))
                        for p, n in enumerate(counts, start=1)})
     rows = [classify_row(p, [scores[(p, k)] - empty for k in range(n)], [o[p] for o in others])
             for p, n in enumerate(counts, start=1)]
-    review = _darkness(flat, *lay.review_bubble) - empty > FILLED
-    return SheetRead(sid, rows, review, n_markers, flat)
+    return SheetRead(sid, rows, n_markers, layout, flat)
 
 
-def read_sheet(gray: np.ndarray, option_counts: list[int], sheet_id: str | None = None) -> SheetRead:
+def read_sheet(gray: np.ndarray, option_counts: list[int], sheet_id: str | None = None,
+               layout: str | None = None) -> SheetRead:
     """Read a sheet whose option counts are already known."""
-    return read_photo(gray, lambda _sid: option_counts, sheet_id)
+    return read_photo(gray, lambda _sid: option_counts, sheet_id, layout)
 
 
 def find_sheet_id(gray: np.ndarray) -> str:
@@ -257,7 +273,7 @@ def find_sheet_id(gray: np.ndarray) -> str:
 # ---- images for people -----------------------------------------------------
 def block_overlay(read: SheetRead, option_counts: list[int]) -> np.ndarray:
     """The flattened scan block with what was detected: green = filled, orange = uncertain."""
-    lay = load_layout()
+    lay = load_layout(read.layout)
     img = cv2.cvtColor(read.flat, cv2.COLOR_GRAY2BGR)
     r = int(lay.bubble_radius * PX_PER_MM) + 4
     colours = {"F": (60, 160, 40), "?": (0, 140, 255)}
@@ -271,15 +287,12 @@ def block_overlay(read: SheetRead, option_counts: list[int]) -> np.ndarray:
             cv2.rectangle(img, (int((x - 9) * PX_PER_MM), int((y - 3.6) * PX_PER_MM)),
                           (int((x + 4 * lay.bubPitch + 14) * PX_PER_MM), int((y + 3.6) * PX_PER_MM)),
                           (0, 140, 255), 3)
-    if read.review_bubble:
-        x, y = lay.review_bubble
-        cv2.circle(img, (int(x * PX_PER_MM), int(y * PX_PER_MM)), r, (60, 160, 40), 4)
     return img
 
 
 def row_crop(read: SheetRead, position: int) -> np.ndarray:
     """One answer row, including the space right of it where a letter may be written."""
-    lay = load_layout()
+    lay = load_layout(read.layout)
     x0, y = lay.bubble(position, 0)
     x1 = x0 + 4 * lay.bubPitch + 16
     crop = read.flat[int((y - 4.5) * PX_PER_MM):int((y + 4.5) * PX_PER_MM),

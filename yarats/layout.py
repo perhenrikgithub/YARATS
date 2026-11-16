@@ -1,5 +1,9 @@
-"""Scan block geometry (layout v1), read straight from yarats-irat.sty so the
-printed sheet and the scanner can never disagree.
+"""Scan block geometry, read straight from yarats-irat.sty so the printed sheet
+and the scanner can never disagree.
+
+The .sty describes the current layout (its \\irat@layout number). Sheets printed
+with an older layout stay readable: LEGACY lists how each one differs, and the
+answer key records which layout its sheets were printed with.
 
 All positions are in mm from the page's top-left corner, y downward.
 """
@@ -13,6 +17,11 @@ from . import STY_PATH
 
 # ArUco DICT_4X4_50 marker id -> corner name
 MARKER_IDS = {0: "TL", 1: "TR", 2: "BR", 3: "BL"}
+
+# Older layouts: the constants that differ from the current .sty.
+#   v1: 3 mm gap after the 5th row of each grid column (and a Needs-manual-review
+#       bubble, which is no longer read).
+LEGACY = {"v1": {"groupGap": 3.0}}
 
 
 @dataclass(frozen=True)
@@ -40,10 +49,6 @@ class Layout:
         return x, y
 
     @property
-    def review_bubble(self) -> tuple[float, float]:
-        return self.revX, self.revY
-
-    @property
     def qr_box(self) -> tuple[float, float, float]:
         return self.qrX, self.qrY, self.qrSize
 
@@ -51,16 +56,33 @@ class Layout:
     def bubble_radius(self) -> float:
         return self.bubR
 
+    @property
+    def version(self) -> str:
+        return f"v{int(self.layout)}"
+
 
 @lru_cache(maxsize=1)
-def load_layout() -> Layout:
+def _current() -> dict[str, float]:
     text = STY_PATH.read_text(encoding="utf-8")
     consts = {m.group(1): float(m.group(2))
               for m in re.finditer(r"\\def\\irat@(\w+)\{(-?[\d.]+)\}", text)}
-    needed = {"mk", "mkL", "mkR", "mkT", "mkB", "rowsPerCol", "maxQ", "rowTop", "rowPitch",
-              "groupGap", "colPitch", "bubX", "bubPitch", "bubR", "revX", "revY",
+    needed = {"layout", "mk", "mkL", "mkR", "mkT", "mkB", "rowsPerCol", "maxQ", "rowTop",
+              "rowPitch", "groupGap", "colPitch", "bubX", "bubPitch", "bubR",
               "qrX", "qrY", "qrSize"}
     missing = needed - consts.keys()
     if missing:
         raise RuntimeError(f"layout constants missing from {STY_PATH.name}: {sorted(missing)}")
-    return Layout(consts)
+    return consts
+
+
+@lru_cache(maxsize=None)
+def load_layout(version: str | None = None) -> Layout:
+    """The current layout, or an older one by name ("v1") for sheets printed with it."""
+    consts = _current()
+    current = f"v{int(consts['layout'])}"
+    if version in (None, current):
+        return Layout(dict(consts))
+    if version not in LEGACY:
+        raise ValueError(f"unknown sheet layout {version!r} (this version reads "
+                         f"{', '.join(sorted([current, *LEGACY]))})")
+    return Layout({**consts, **LEGACY[version], "layout": float(version[1:])})

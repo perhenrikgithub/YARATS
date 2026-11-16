@@ -63,7 +63,6 @@ def test_scan_roundtrip(filled_rat, roster, tmp_path):
         cv2.line(page, _p(x + a[0], y + a[1]), _p(x + b[0], y + b[1]), 30, 4)
     lx, ly = lay.bubble(3, counts[2] - 1)
     cv2.putText(page, "ABCDE"[new], _p(lx + 4.5, ly + 1.8), cv2.FONT_HERSHEY_SIMPLEX, 1.1, 30, 3)
-    cv2.circle(page, _p(*lay.review_bubble), int(2.0 * PX), 35, -1)
     expected[3] = "review"
 
     # row 7: left empty (erase the fill drawn above). The scanner never scores a
@@ -79,7 +78,6 @@ def test_scan_roundtrip(filled_rat, roster, tmp_path):
     read = read_sheet(photo, option_counts=counts, sheet_id=sid)
     got = {r.position: r.result for r in read.rows}
     assert got == expected, [(r.position, r.states, r.result) for r in read.rows]
-    assert read.review_bubble
     assert read.needs_ta == [3, 7]
     assert {r.position: r.reason for r in read.rows if r.reason} == {3: "multiple", 7: "empty"}
 

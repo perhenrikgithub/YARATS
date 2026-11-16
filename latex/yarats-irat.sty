@@ -2,12 +2,15 @@
 %
 % Page: A4, two columns. The left column starts with the student header and the
 % SCAN BLOCK (reference name only, never printed): four ArUco frame markers,
-% the ID strip (Needs-manual-review bubble, sheet QR, sheet id, marking legend)
-% and the answer grid. Questions fill the rest of the left column, then the right
+% the ID strip (sheet QR, sheet id, marking legend) and the answer grid. Questions fill the rest of the left column, then the right
 % column, then the back. Only the front is scanned.
 %
-% Layout version 1. All scan-block positions are in mm from the page's top-left
-% corner (y grows downward) and must match the scanner's layout table.
+% Layout version: \irat@layout below. All scan-block positions are in mm from the
+% page's top-left corner (y grows downward); yarats/layout.py reads them from here.
+% When a change moves anything the scanner reads, raise \irat@layout and add the
+% old values to LEGACY in layout.py, so sheets already printed stay readable.
+%   v1: 3 mm gap after row 5 of each grid column; Needs-manual-review bubble
+%   v2: no gap, no review bubble (a changed answer always goes to the TA anyway)
 %
 % Usage (one environment per student; questions in that student's printed order):
 %
@@ -32,7 +35,7 @@
 % from its grid row; number of questions differs from the grid.
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{yarats-irat}[2026/11/12 v1 YARATS iRAT sheet]
+\ProvidesPackage{yarats-irat}[2026/11/16 v2 YARATS iRAT sheet]
 
 \RequirePackage[a4paper,top=12mm,bottom=12mm,left=12mm,right=12mm,columnsep=8mm]{geometry}
 \RequirePackage{tikz}
@@ -65,6 +68,7 @@
 \setlength{\columnseprule}{0pt}
 
 % ---------- scan block layout constants (mm, page top-left, y down) ----------
+\def\irat@layout{2}                      % layout version, printed in the footer
 \def\irat@mk{9}                          % marker size: 6 x 6 cells of 1.5 mm
 \def\irat@mkL{12}  \def\irat@mkR{92}     % marker left edges  (block x 12..101)
 \def\irat@mkT{34}  \def\irat@mkB{156}    % marker top edges   (block y 34..165)
@@ -73,7 +77,7 @@
 \def\irat@headY{73.5}                    % option letters above each grid column
 \def\irat@rowTop{79}                     % centre of the first row
 \def\irat@rowPitch{7.5}
-\def\irat@groupGap{3}                    % extra gap after the 5th row of a column
+\def\irat@groupGap{0}                    % extra gap after the 5th row of a column (v1: 3)
 \def\irat@colPitch{44}                   % grid column 2 offset
 \def\irat@numRight{17}                   % right edge of row numbers, grid column 1
 \def\irat@bubX{21}                       % centre of bubble A, grid column 1
@@ -81,7 +85,6 @@
 \def\irat@bubR{2.4}                      % bubble radius (4.8 mm)
 % Free space right of each row (>= 5.6 mm with 5 options, 12.6 mm with 4) is
 % left empty on purpose: a student who changes an answer may write the letter there.
-\def\irat@revX{29}  \def\irat@revY{38.5} % Needs-manual-review bubble centre
 \def\irat@qrX{13}   \def\irat@qrY{46}  \def\irat@qrSize{20}
 \def\irat@bodyTop{171}                   % questions start here in the left column
 
@@ -125,6 +128,21 @@
   \draw[black,line width=0.3mm,fill=white] (#1,#2) circle[radius=\irat@bubR];
 }
 
+% \irat@legendrow{y}{0|1}: a small example row of four bubbles for the legend.
+% 0: B filled (one answer). 1: B filled, then changed to C: X in C, "C" written beside.
+\def\irat@lgX{73.5}  \def\irat@lgP{4.0}  \def\irat@lgR{1.5}   % ends inside the frame (x < 92)
+\newcommand\irat@legendrow[2]{%
+  \foreach \k in {0,...,3}{%
+    \draw[black,line width=0.22mm,fill=white] (\irat@lgX+\k*\irat@lgP,#1) circle[radius=\irat@lgR];}%
+  \fill[black] (\irat@lgX+\irat@lgP,#1) circle[radius=\irat@lgR];
+  \ifnum#2=1
+    \pgfmathsetmacro\irat@lgc{\irat@lgX+2*\irat@lgP}%
+    \draw[black,line width=0.32mm]
+      (\irat@lgc-1.05,#1-1.05) -- (\irat@lgc+1.05,#1+1.05)
+      (\irat@lgc-1.05,#1+1.05) -- (\irat@lgc+1.05,#1-1.05);
+    \node[font=\fontsize{8}{9}\selectfont\itshape] at (\irat@lgX+3*\irat@lgP+3.4,#1) {C};
+  \fi}
+
 \newcommand\irat@drawfront{%
 \begin{tikzpicture}[x=1mm,y=-1mm,overlay,every node/.style={inner sep=0pt}]
   % --- student header (for humans; above the scan block, left column only)
@@ -138,23 +156,16 @@
   \irat@aruco{\irat@mkR}{\irat@mkT}{\irat@arucoTR}
   \irat@aruco{\irat@mkR}{\irat@mkB}{\irat@arucoBR}
   \irat@aruco{\irat@mkL}{\irat@mkB}{\irat@arucoBL}
-  % --- ID strip: review bubble between the top markers
-  \draw[black,line width=0.25mm,rounded corners=1mm] (24,34.3) rectangle (89,42.7);
-  \draw[black,line width=0.3mm,fill=white] (\irat@revX,\irat@revY) circle[radius=\irat@bubR];
-  \node[anchor=base west,font=\fontsize{9.5}{11}\selectfont\bfseries] at (34,38.1) {Needs manual review};
-  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!70] at (34,41.6) {Fill only if you changed an answer};
-  % --- ID strip: QR, sheet id, legend
+  % --- ID strip: QR, sheet id, legend (each rule with a small example row)
   \node[anchor=north west] at (\irat@qrX,\irat@qrY)
      {\qrcode[height=\irat@qrSize mm,level=Q,nolink]{\irat@qrdata}};
-  \node[anchor=base west,font=\fontsize{9.5}{11}\selectfont\ttfamily] at (38,50) {\irat@sheetid};
-  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,56) {Fill one bubble per question};
-  \fill[black] (90,55.2) circle[radius=1.8];
-  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,60.5) {Changed your mind? Put an X in the};
-  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,64.3) {new bubble, write its letter beside the};
-  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,68.1) {row and fill Needs manual review};
-  \fill[black] (90,64.6) circle[radius=1.8];
-  \draw[black,line width=0.25mm] (96,64.6) circle[radius=1.8];
-  \draw[black,line width=0.35mm] (94.6,63.2) -- (97.4,66.0) (94.6,66.0) -- (97.4,63.2);
+  \node[anchor=base,font=\fontsize{7}{8}\selectfont\ttfamily] at (\irat@qrX+\irat@qrSize/2,\irat@qrY+\irat@qrSize+3.2) {\irat@sheetid};
+  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,49.5) {Fill one bubble per question};
+  \irat@legendrow{48.7}{0}
+  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,55.5) {Changed your mind?};
+  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,59.3) {Put an X in the new bubble};
+  \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,63.1) {and write its letter beside the row};
+  \irat@legendrow{58.6}{1}
   % --- answer grid
   \pgfmathtruncatemacro\irat@ncols{ceil(\irat@nq/\irat@rowsPerCol)}%
   \foreach \c in {1,...,\irat@ncols}{%
@@ -177,7 +188,7 @@
   }
   % --- footer between the bottom markers
   \node[anchor=base,font=\fontsize{5.5}{6}\selectfont,text=black!50] at (56.5,162)
-     {YARATS iRAT \textperiodcentered\ layout v1 \textperiodcentered\ only this side is scanned};
+     {YARATS iRAT \textperiodcentered\ layout v\irat@layout\ \textperiodcentered\ only this side is scanned};
 \end{tikzpicture}}
 
 % ---------- sheet environment -------------------------------------------------

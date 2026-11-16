@@ -1,0 +1,12 @@
+{
+  "students": [
+    {"id": "p001", "name": "Kari Nordmann",   "student_no": "512384", "team": 1},
+    {"id": "p002", "name": "Øystein Ås",      "student_no": "509117", "team": 1},
+    {"id": "p003", "name": "Ingrid Bakke",    "student_no": "511020", "team": 2},
+    {"id": "p004", "name": "Jonas Lie",       "student_no": "508771", "team": 2},
+    {"id": "p005", "name": "Sigrid Haugen",   "student_no": "513502", "team": 3},
+    {"id": "p006", "name": "Magnus Dahl",     "student_no": "507846", "team": 3},
+    {"id": "p007", "name": "Åse Strøm",       "student_no": "510633", "team": 4},
+    {"id": "p008", "name": "Henrik Berg",     "student_no": "514219", "team": 4}
+  ]
+}

@@ -37,10 +37,6 @@ def dot(img, pos, k):
     cv2.circle(img, p(*load_layout().bubble(pos, k)), int(0.4 * PX), 40, -1)
 
 
-def fill_review(img):
-    cv2.circle(img, p(*load_layout().review_bubble), int(2.0 * PX), 35, -1)
-
-
 def blank_qr(img):
     x, y, s = load_layout().qr_box
     cv2.rectangle(img, p(x - 1, y - 1), p(x + s + 1, y + s + 1), 255, -1)

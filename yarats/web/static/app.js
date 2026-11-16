@@ -35,27 +35,25 @@ function renderSheet(el, s, opts = {}) {
 
   const scanned = s.status !== "not_scanned";
   const status = s.status === "done" ? h("span", { class: "badge ok" }, "Done")
-               : s.status === "needs_ta" ? h("span", { class: "badge warn" }, "Needs TA")
+               : s.status === "needs_ta" ? h("span", { class: "badge warn" }, `Needs TA · ${s.pending.length} open`)
+               : s.status === "to_confirm" ? h("span", { class: "badge info" }, "Ready to confirm")
                : h("span", { class: "badge muted" }, "Not scanned");
+  // The score is for the lecturer (and Canvas), not the TA: it sits in small print at the bottom.
   const header = h("div", { class: "card" },
-    h("div", { class: "head" },
-      h("div", {}, h("h2", {}, s.student.name),
-        h("p", { class: "meta" }, `Team ${s.student.team} · ${s.student.student_no} · ${s.sheet_id_display}`),
-        h("p", { class: "meta" }, status)),
-      scanned ? h("div", { class: "bigscore" }, `${s.points}/${s.max_points}`,
-                  s.pending.length ? h("small", {}, `${s.pending.length} open`) : null) : null));
+    h("h2", {}, s.student.name),
+    h("p", { class: "meta" }, `Team ${s.student.team} · ${s.student.student_no} · ${s.sheet_id_display}`),
+    h("p", { class: "meta" }, status));
 
   const parts = [header];
 
   // Every scan is confirmed by a TA; confirming deletes the sheet's photos.
   // On the scan screen (compact) the confirm buttons sit below the sheet instead.
-  if (s.needs_confirm && (s.review_bubble || !compact)) {
+  if (s.needs_confirm && !compact) {
     const open = s.pending.length;
     parts.push(h("div", { class: "card alert" },
-      h("b", {}, s.review_bubble ? "The student filled “Needs manual review”" : "Not confirmed yet"),
-      h("p", { class: "meta" }, (s.review_bubble ? "Check the photo below and fix any row, then confirm. " : "Check the answers, then confirm. ")
-        + "The photos of this sheet are deleted when you confirm."),
-      compact ? null : h("div", { class: "actions" },
+      h("b", {}, "Not confirmed yet"),
+      h("p", { class: "meta" }, "Check the answers, then confirm. The photos of this sheet are deleted when you confirm."),
+      h("div", { class: "actions" },
         h("button", { class: "btn primary", disabled: open ? true : null,
                       onclick: async () => redraw(await api(`/api/sheet/${s.sheet_id}/confirm`, { method: "POST" })) },
           open ? "Answer the flagged rows first" : "Confirm"))));
@@ -73,7 +71,7 @@ function renderSheet(el, s, opts = {}) {
         h("b", {}, `Question ${r.position}`),
         pending ? h("span", { class: "badge warn" }, r.reason_text || "Choose the intended answer")
         : answered ? h("span", {},
-            h("span", { class: "mark " + (r.correct ? "ok" : "bad") }, r.final === "blank" ? "Blank" : r.final, " ", r.correct ? "✓" : "✗"),
+            h("span", { class: "mark" }, r.final === "blank" ? "Blank" : r.final),
             r.source !== "scan" ? h("span", { class: "tag" }, ` · set by ${r.source === "ta" ? "TA" : "hand"}`) : null)
         : h("span", { class: "tag" }, "—")),
       (pending || opts.showCrops) && r.crop ? h("img", { class: "crop", src: r.crop, alt: `Row ${r.position} as photographed` }) : null,
@@ -90,7 +88,7 @@ function renderSheet(el, s, opts = {}) {
   }
 
   if (s.overlay) {
-    parts.push(h("details", { class: "card", open: !compact || (s.needs_confirm && s.review_bubble) ? true : null },
+    parts.push(h("details", { class: "card", open: !compact ? true : null },
       h("summary", {}, "What the scanner saw"),
       h("p", { class: "meta" }, "Green = filled, orange = unsure, boxed rows went to review."),
       h("img", { class: "overlay", src: s.overlay, alt: "Scanned answer block" })));
@@ -101,6 +99,9 @@ function renderSheet(el, s, opts = {}) {
     compact ? h("summary", {}, "All answers") : h("b", {}, scanned ? "All answers" : "Answers"),
     others.map(rowEl));
   parts.push(allRows);
+  if (scanned && !compact)
+    parts.push(h("p", { class: "fine" }, `iRAT score ${s.points}/${s.max_points}`
+      + (s.pending.length ? ` (${s.pending.length} open)` : "")));
 
   el.replaceChildren(...parts);
 }
@@ -135,19 +136,25 @@ async function shrinkPhoto(file, maxSide = 2400) {
 function initScan() {
   const input = $("#photo"), status = $("#status"), out = $("#result"), progress = $("#progress");
   let photo = null;
+  let waitFor = null;        // a confirm/discard sent as the camera opened; the next upload waits for it
+  let allScanned = false;    // every sheet of this RAT has been scanned: nothing "next" to scan
+  let sending = false;       // a new photo is on its way (the camera wasn't cancelled)
 
   const busy = (text) => { status.className = "status busy"; status.textContent = text; };
   const idle = (text = "") => { status.className = "status"; status.textContent = text; };
   const retake = () => input.click();
 
-  async function refreshProgress() {
-    const p = await api("/api/progress");
-    if (p.expected !== undefined)
-      progress.textContent = `${p.scanned} of ${p.expected} scanned` + (p.needs_ta ? ` · ${p.needs_ta} need a TA` : "");
-  }
+  const showProgress = (p) => {
+    if (!p || p.expected === undefined) return;
+    allScanned = p.missing === 0;
+    progress.textContent = `${p.scanned} of ${p.expected} scanned` + (p.needs_ta ? ` · ${p.needs_ta} need a TA` : "")
+        + (p.to_confirm ? ` · ${p.to_confirm} to confirm` : "");
+  };
+  async function refreshProgress() { showProgress(await api("/api/progress")); }
 
   async function send(extra = {}) {
     busy("Reading the sheet…");
+    if (waitFor) { await waitFor; waitFor = null; }
     const fd = new FormData();
     fd.append("photo", photo, "sheet.jpg");
     for (const [k, v] of Object.entries(extra)) fd.append(k, v);
@@ -156,26 +163,39 @@ function initScan() {
     if (s.ok) {
       if (navigator.vibrate) navigator.vibrate(s.pending.length ? [40, 60, 40] : 40);
       const box = h("div"), actions = h("div");
-      const confirm = async (sid) => {
-        const ns = await api(`/api/sheet/${sid}/confirm`, { method: "POST" });
+      const post = async (sid, what) => {
+        const ns = await api(`/api/sheet/${sid}/${what}`, { method: "POST" });
         if (ns.ok === false) { idle(ns.hint || ns.error); return null; }
-        refreshProgress();
+        showProgress(ns.progress);
         return ns;
       };
+      // A <label for="photo"> opens the camera directly, so the tap stays a user gesture
+      // on iPhone; the confirm/discard request runs alongside and the upload waits for it.
+      // If the camera is cancelled, the screen still follows what was done.
+      const camera = (text, cls, what, st) => h("label", { class: cls, for: "photo",
+        onclick: what ? () => { waitFor = post(st.sheet_id, what).then((ns) => { if (ns && !sending) after(what, ns); return ns; }); } : null }, text);
+      const after = (what, ns) => {
+        if (what === "confirm") { show(ns); return; }
+        out.replaceChildren(h("div", { class: "card" }, h("b", {}, "Photo discarded"),
+          h("p", { class: "meta" }, `${ns.student.name}'s sheet is not scanned now. Take a new photo of it.`)));
+        idle();
+      };
+      const retake = (st) => camera("Retake photo", "btn wide", "discard", st);
       const setActions = (st, note = "") => {
         if (!st.needs_confirm) {
-          actions.replaceChildren(h("label", { class: "btn primary wide", for: "photo" }, "Scan next sheet"));
-          idle(note || "Confirmed. Ready for the next sheet.");
+          actions.replaceChildren(allScanned
+            ? h("a", { class: "btn primary wide", href: "/" }, "All sheets scanned · see sheets")
+            : camera("Scan next sheet", "btn primary wide"));
+          idle(note || (allScanned ? "Confirmed. That was the last sheet." : "Confirmed. Ready for the next sheet."));
         } else if (st.pending.length) {
-          actions.replaceChildren(h("button", { class: "btn wide", disabled: true }, "Answer the flagged rows to confirm"));
+          actions.replaceChildren(h("button", { class: "btn wide", disabled: true }, "Answer the flagged rows to confirm"), retake(st));
           idle(note + (st.pending.length === 1 ? "1 row needs you." : `${st.pending.length} rows need you.`));
         } else {
+          const confirmBtn = h("button", { class: allScanned ? "btn primary wide" : "btn wide",
+            onclick: async () => { const ns = await post(st.sheet_id, "confirm"); if (ns) show(ns); } }, "Confirm");
           actions.replaceChildren(
-            // a <label> opens the camera directly, so the click stays a user gesture on iPhone;
-            // the confirm request runs alongside it
-            h("label", { class: "btn primary wide", for: "photo",
-                         onclick: () => { confirm(st.sheet_id); } }, "Confirm and scan next"),
-            h("button", { class: "btn wide", onclick: async () => { const ns = await confirm(st.sheet_id); if (ns) show(ns); } }, "Confirm"));
+            ...(allScanned ? [] : [camera("Confirm and scan next", "btn primary wide", "confirm", st)]),
+            confirmBtn, retake(st));
           idle(note + "Check the answers, then confirm. The photo is deleted when you confirm.");
         }
       };
@@ -183,9 +203,9 @@ function initScan() {
         renderSheet(box, st, { compact: true, onChange: (ns) => { refreshProgress(); setActions(ns); } });
         setActions(st, note);
       };
+      showProgress(s.progress);
       show(s, s.replaced ? "Replaced with the new photo. " : "");
       out.replaceChildren(box, actions);
-      refreshProgress();
     } else if (s.duplicate) {
       out.replaceChildren(h("div", { class: "card alert" },
         h("b", {}, "Already scanned"), h("p", {}, s.hint),
@@ -208,9 +228,10 @@ function initScan() {
     const file = input.files && input.files[0];
     input.value = "";
     if (!file) return;
+    sending = true;
     out.replaceChildren();
     busy("Preparing the photo…");
     photo = await shrinkPhoto(file);
-    await send();
+    try { await send(); } finally { sending = false; }
   });
 }

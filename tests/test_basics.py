@@ -112,3 +112,15 @@ def test_layout_fits_frame():
             x, y = lay.bubble(pos, k)
             assert lay.mkL < x - r and x + r < lay.mkR + lay.mk        # inside the frame
             assert lay.mkT + lay.mk < y - r and y + r < lay.mkB        # between marker rows
+
+
+def test_layout_versions():
+    import pytest
+    from yarats.layout import load_layout
+    v1, cur = load_layout("v1"), load_layout()
+    assert cur.version == "v2" and v1.version == "v1"
+    assert v1.bubble(5, 0) == cur.bubble(5, 0)                 # rows 1-5 didn't move
+    assert v1.bubble(6, 0)[1] - cur.bubble(6, 0)[1] == 3.0     # v1 had a 3 mm gap after row 5
+    assert v1.bubble(16, 2)[1] - cur.bubble(16, 2)[1] == 3.0
+    with pytest.raises(ValueError):
+        load_layout("v9")

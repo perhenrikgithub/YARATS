@@ -22,6 +22,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from ..grading import LETTERS, grade_sheet
+from ..layout import load_layout
 from ..omr_prototype import REASONS, ScanError, block_overlay, read_photo, review_reason, row_crop
 from ..ratfile import load_rat
 from ..sheet_ids import display, is_valid, normalise
@@ -45,6 +46,8 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
     if key["rat_id"] != rat.id:
         raise SystemExit(f"key is for RAT {key['rat_id']!r}, RAT file is {rat.id!r}")
     sheets = {s["sheet_id"]: s for s in key["sheets"]}
+    layout = key.get("layout", "v1")               # what the sheets were printed with
+    load_layout(layout)                            # unknown layout: fail at startup
     data = Path(data_dir)
     media = data / "scans"
     media.mkdir(parents=True, exist_ok=True)
@@ -114,8 +117,10 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
         needs_confirm = bool(scan and not scan["confirmed"])     # every scan is confirmed by a TA
         if not stored:
             status = "not_scanned"
-        elif grade.pending or needs_confirm:
-            status = "needs_ta"
+        elif grade.pending:
+            status = "needs_ta"         # flagged rows: a TA has to judge them
+        elif needs_confirm:
+            status = "to_confirm"       # read cleanly, waiting for the Confirm tap
         else:
             status = "done"
         st = s["student"]
@@ -123,7 +128,7 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
             "ok": True, "sheet_id": sid, "sheet_id_display": display(sid),
             "student": st, "status": status,
             "points": grade.points, "max_points": grade.max_points, "pending": grade.pending,
-            "review_bubble": bool(scan and scan["review_bubble"]), "needs_confirm": needs_confirm,
+            "needs_confirm": needs_confirm,
             "scanned_at": scan["created"] if scan else None,
             "overlay": f"/media/{scan['image']}_overlay.jpg" if scan and scan["image"] else None,
             "rows": rows,
@@ -134,6 +139,7 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
         return {"expected": len(states),
                 "scanned": sum(s != "not_scanned" for s in states),
                 "needs_ta": states.count("needs_ta"),
+                "to_confirm": states.count("to_confirm"),
                 "done": states.count("done"),
                 "missing": states.count("not_scanned")}
 
@@ -148,7 +154,7 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request):
         rows = [sheet_state(sid) for sid in sheets]
-        order = {"needs_ta": 0, "not_scanned": 1, "done": 2}
+        order = {"needs_ta": 0, "to_confirm": 1, "not_scanned": 2, "done": 3}
         rows.sort(key=lambda r: (order[r["status"]], int(r["student"]["team"] or 0)
                                  if str(r["student"]["team"] or "0").isdigit() else 0,
                                  r["student"]["name"]))
@@ -173,7 +179,7 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
             sid = normalise(q)
             if is_valid(sid) and sid in sheets:
                 return RedirectResponse(f"/sheet/{sid}", status_code=303)
-            error = ("That isn't a valid sheet ID. Check the characters printed beside the QR code."
+            error = ("That isn't a valid sheet ID. Check the characters printed under the QR code (beside it on older sheets)."
                      if not is_valid(sid) else "That sheet ID isn't part of this RAT.")
         missing = [sheet_state(sid) for sid in sheets if not store.has_answers(sid)]
         missing.sort(key=lambda r: r["student"]["name"])
@@ -227,10 +233,10 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
             sheet_id = normalise(sheet_id)
             if not is_valid(sheet_id):
                 return {"ok": False, "error": "invalid sheet id",
-                        "hint": "That sheet ID isn't valid. Check the characters beside the QR code.",
+                        "hint": "That sheet ID isn't valid. Check the characters under the QR code.",
                         "ask_sheet_id": True}
         try:
-            read = read_photo(gray, counts_for, sheet_id)
+            read = read_photo(gray, counts_for, sheet_id, layout)
         except ScanError as e:
             return {"ok": False, "error": str(e), "hint": e.hint,
                     "ask_sheet_id": "QR" in str(e)}
@@ -249,9 +255,9 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
         for row in read.rows:
             cv2.imwrite(str(media / f"{prefix}_row{row.position}.jpg"), row_crop(read, row.position),
                         [cv2.IMWRITE_JPEG_QUALITY, 85])
-        store.save_scan(sid, prefix, read.markers_found, read.review_bubble,
+        store.save_scan(sid, prefix, read.markers_found,
                         [(r.position, r.states, r.result, r.reason) for r in read.rows])
-        return {**sheet_state(sid), "replaced": replace}
+        return {**sheet_state(sid), "replaced": replace, "progress": progress()}
 
     @app.post("/api/sheet/{sid}/answer")
     def api_answer(sid: str, body: AnswerIn):
@@ -280,6 +286,21 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
                     "hint": f"Choose an answer for question{'s' if len(pending) > 1 else ''} {qs} first."}
         store.confirm(sid)
         delete_images(sid)
-        return sheet_state(sid)
+        return {**sheet_state(sid), "progress": progress()}
+
+    @app.post("/api/sheet/{sid}/discard")
+    def api_discard(sid: str):
+        """Retake photo: drop the scan that is waiting for confirmation, so the sheet
+        is not scanned again. A confirmed sheet is replaced by scanning it instead."""
+        sid = normalise(sid)
+        if sid not in sheets:
+            raise HTTPException(404, "Unknown sheet")
+        scan = store.latest_scan(sid)
+        if not scan or scan["confirmed"]:
+            return {"ok": False, "error": "nothing to retake",
+                    "hint": "This sheet has no unconfirmed scan. Scan it again to replace it."}
+        store.discard_scan(sid)
+        delete_images(sid)
+        return {**sheet_state(sid), "progress": progress()}
 
     return app

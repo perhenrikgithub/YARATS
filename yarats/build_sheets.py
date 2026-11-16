@@ -23,10 +23,11 @@ from pathlib import Path
 
 from . import LATEX_DIR
 from .latex_text import to_latex
+from .layout import load_layout
 from .ratfile import Rat, Student, load_rat, load_roster
 from .sheet_ids import display, new_sheet_id, qr_payload
 
-LAYOUT_VERSION = "v1"
+LAYOUT_VERSION = load_layout().version   # recorded in the key; the reader uses it
 
 
 def plan_sheet(rat: Rat, student: Student, sheet_id: str | None = None,

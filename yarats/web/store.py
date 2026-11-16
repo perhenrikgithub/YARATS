@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS scans (
     created TEXT NOT NULL,
     image TEXT,
     markers INTEGER,
-    review_bubble INTEGER NOT NULL DEFAULT 0,
+    review_bubble INTEGER NOT NULL DEFAULT 0,   -- layout v1 only; no longer read
     confirmed INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS answers (
@@ -88,15 +88,15 @@ class Store:
                                 (sheet_id,)).fetchall()
 
     # ---- writes ------------------------------------------------------------
-    def save_scan(self, sheet_id: str, image: str, markers: int, review_bubble: bool,
+    def save_scan(self, sheet_id: str, image: str, markers: int,
                   rows: list[tuple[int, str, str, str]]) -> int:
         """Store a scan and replace the sheet's answers with what it read.
         rows: (position, states, auto, reason) where auto is a letter or "review"."""
         now = _now()
         with self._lock, self._db:
             cur = self._db.execute(
-                "INSERT INTO scans (sheet_id, created, image, markers, review_bubble) VALUES (?,?,?,?,?)",
-                (sheet_id, now, image, markers, int(review_bubble)))
+                "INSERT INTO scans (sheet_id, created, image, markers) VALUES (?,?,?,?)",
+                (sheet_id, now, image, markers))
             old = self.answers(sheet_id)
             for pos, states, auto, reason in rows:
                 final = None if auto == "review" else auto
@@ -139,6 +139,16 @@ class Store:
     def forget_images(self, sheet_id: str) -> None:
         with self._lock, self._db:
             self._db.execute("UPDATE scans SET image=NULL WHERE sheet_id=?", (sheet_id,))
+
+    def discard_scan(self, sheet_id: str) -> None:
+        """Retake: forget the sheet's scans and answers, so it counts as not scanned
+        and the next photo goes in as a first scan. The change log keeps a note."""
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM answers WHERE sheet_id=?", (sheet_id,))
+            self._db.execute("DELETE FROM scans WHERE sheet_id=?", (sheet_id,))
+            self._db.execute(
+                "INSERT INTO changes (sheet_id, position, old, new, source, at) VALUES (?,?,?,?,?,?)",
+                (sheet_id, None, None, "scan discarded (retake)", "ta", _now()))
 
     def confirm(self, sheet_id: str) -> None:
         with self._lock, self._db:

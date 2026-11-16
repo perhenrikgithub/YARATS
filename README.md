@@ -18,6 +18,9 @@ yarats/
   examples/example_sheets.pdf printable sheets for those students
   examples/example_sheets_key.json  the answer key that matches that PDF
   tests/                      pytest suite, incl. a simulated phone-scan round trip
+  tests/images/               real pen-filled phone photos + expected.json; report:
+                              python -m tests.test_real_images
+  docs/ta-app-ux-plan.md      what the TA app does and the planned dashboard
 ```
 
 ## Build sheets
@@ -70,15 +73,16 @@ app the live data (scans, responses, scratches, the edit log, several TAs at
 once) should sit in a database — SQLite is plenty for one course, Postgres if
 hosted — with this file format as the way in and out.
 
-## Sheet layout v1 (front, left column)
+## Sheet layout v2 (front, left column)
 
 - **Scan block**: four ArUco markers (DICT_4X4_50 ids 0–3) frame the ID strip
-  (Needs-manual-review bubble, sheet QR, sheet id, legend) and the answer grid.
-- Grid: up to 20 rows in two columns of 10, up to 5 bubbles (A–E) per row.
-  Bubbles are empty rings; letters only above the columns.
+  (sheet QR, sheet id, legend with a small example row for each rule) and the
+  answer grid.
+- Grid: up to 20 rows in two columns of 10, up to 5 bubbles (A–E) per row, evenly
+  spaced. Bubbles are empty rings; letters only above the columns.
 - Changing an answer: put an X in the new bubble (a filled one can't be crossed
-  out), optionally write its letter beside the row, and fill Needs manual review.
-  Any row with more than one mark goes to the TA anyway.
+  out) and write its letter beside the row. A row with more than one mark always
+  goes to the TA, so no separate "review" bubble is needed.
 - Reading rules: only a row with exactly one clearly filled bubble is scored
   automatically. Every other row goes to the TA with a reason shown in the
   review screen:
@@ -92,6 +96,11 @@ hosted — with this file format as the way in and out.
     set of three of the four corner markers.
 - Questions fill the rest of the left column, the right column and the back.
 - Change geometry only in `yarats-irat.sty`; `layout.py` reads it from there.
+- Layout versions: the answer key records the layout its sheets were printed
+  with, and the scanner reads each one with that geometry. v1 (until 2026-11-16)
+  had a 3 mm gap after row 5 and a Needs-manual-review bubble; v1 sheets still
+  scan. If a change moves anything the scanner reads, raise `\irat@layout` in the
+  .sty and add the old values to `LEGACY` in `layout.py`.
 
 ## Scanning website (prototype)
 
@@ -108,7 +117,7 @@ random, so a rebuilt PDF has new IDs. `examples/example_sheets.pdf` matches
 `examples/example_sheets_key.json`. When you build new sheets, use the
 `out/<rat id>_key.json` written in the same run.
 
-Pages: **Scan** (take a photo, see the score, fix flagged rows), **Sheets**
+Pages: **Scan** (take a photo, fix flagged rows, confirm), **Sheets**
 (progress and every student; tap one to see or change any answer and its change
 log), **Enter by hand** (type a sheet ID for a sheet that won't scan), and a CSV
 download. Data lives in `data/` (database and photos); delete the folder to start over.
@@ -118,7 +127,9 @@ tap **Confirm** (or **Confirm and scan next**), which needs every flagged row
 answered. Confirming deletes all images of that sheet (photo, overlay, row
 crops, and those of any replaced scan); the answers, the bubble readings and
 the change log stay in the database. A sheet that was scanned but never
-confirmed keeps its photos and shows as "Needs TA".
+confirmed keeps its photos. Statuses: **Needs TA** (flagged rows), **Ready to confirm** (read cleanly, only the Confirm
+tap is left), **Done**. The score is for the lecturer: it is in small print at the
+bottom of a sheet's page and in the CSV, not in the lists or on the scan screen.
 
 ### Scanning from a phone
 
