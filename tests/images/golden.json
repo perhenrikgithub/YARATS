@@ -1,0 +1,582 @@
+{
+ "pen2_ane_holm.jpg": {
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.01,
+     0.469,
+     0.0,
+     0.003
+    ],
+    "states": ".F.."
+   },
+   "10": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.443,
+     -0.009,
+     -0.014,
+     0.597
+    ],
+    "states": "F..F"
+   },
+   "2": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.01,
+     0.005,
+     0.005,
+     0.53
+    ],
+    "states": "...F"
+   },
+   "3": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.44,
+     0.002,
+     0.004,
+     -0.001
+    ],
+    "states": "F..."
+   },
+   "4": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.011,
+     0.535,
+     0.513
+    ],
+    "states": "..FF"
+   },
+   "5": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.004,
+     0.001,
+     0.478,
+     0.003
+    ],
+    "states": "..F."
+   },
+   "6": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.487,
+     0.006,
+     0.248,
+     0.001
+    ],
+    "states": "F.F."
+   },
+   "7": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.007,
+     0.003,
+     -0.005,
+     0.502
+    ],
+    "states": "...F"
+   },
+   "8": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     -0.005,
+     0.462,
+     -0.011,
+     -0.008
+    ],
+    "states": ".F.."
+   },
+   "9": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.004,
+     -0.002,
+     0.484,
+     -0.008
+    ],
+    "states": "..F."
+   }
+  },
+  "sheet_id": "2FY4C9G7Z"
+ },
+ "pen2_eirik_solberg.jpg": {
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.022,
+     0.006,
+     0.002,
+     0.323
+    ],
+    "states": "...F"
+   },
+   "10": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.005,
+     0.221,
+     -0.017,
+     0.003
+    ],
+    "states": ".F.."
+   },
+   "2": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.012,
+     0.32,
+     0.022,
+     0.003
+    ],
+    "states": ".F.."
+   },
+   "3": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.146,
+     0.009,
+     0.405,
+     0.024
+    ],
+    "states": "F.F."
+   },
+   "4": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.262,
+     0.026,
+     -0.0,
+     -0.002
+    ],
+    "states": "F..."
+   },
+   "5": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.004,
+     0.021,
+     -0.005,
+     -0.009
+    ],
+    "states": "...."
+   },
+   "6": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.003,
+     0.0,
+     -0.001,
+     0.282
+    ],
+    "states": "...F"
+   },
+   "7": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.004,
+     0.233,
+     0.028,
+     -0.01
+    ],
+    "states": ".F.."
+   },
+   "8": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.023,
+     0.202,
+     0.318,
+     -0.002
+    ],
+    "states": ".FF."
+   },
+   "9": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.012,
+     -0.006,
+     -0.001,
+     0.276
+    ],
+    "states": "...F"
+   }
+  },
+  "sheet_id": "80GBSVS87"
+ },
+ "pen2_mathias_naess.jpg": {
+  "markers": 3,
+  "rows": {
+   "1": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.458,
+     0.171,
+     0.004,
+     -0.004
+    ],
+    "states": "FF.."
+   },
+   "10": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.011,
+     0.543,
+     0.155
+    ],
+    "states": "..FF"
+   },
+   "2": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.549,
+     0.184,
+     -0.002,
+     -0.005
+    ],
+    "states": "FF.."
+   },
+   "3": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.501,
+     0.172,
+     0.005,
+     0.008
+    ],
+    "states": "FF.."
+   },
+   "4": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.479,
+     0.17,
+     -0.001,
+     0.003
+    ],
+    "states": "FF.."
+   },
+   "5": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.537,
+     0.181,
+     -0.002,
+     -0.004
+    ],
+    "states": "FF.."
+   },
+   "6": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.004,
+     0.001,
+     0.583,
+     0.195
+    ],
+    "states": "..FF"
+   },
+   "7": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.007,
+     0.005,
+     0.57,
+     0.167
+    ],
+    "states": "..FF"
+   },
+   "8": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.005,
+     -0.007,
+     0.596,
+     0.147
+    ],
+    "states": "..FF"
+   },
+   "9": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     -0.0,
+     -0.012,
+     0.489,
+     0.122
+    ],
+    "states": "..FF"
+   }
+  },
+  "sheet_id": "4AX95RE7D"
+ },
+ "pen2_sindre_vik.jpg": {
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.841,
+     0.016,
+     0.009,
+     0.007
+    ],
+    "states": "F..."
+   },
+   "10": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.659,
+     -0.012,
+     -0.013,
+     0.776
+    ],
+    "states": "F..F"
+   },
+   "2": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.018,
+     0.01,
+     0.782,
+     0.006
+    ],
+    "states": "..F."
+   },
+   "3": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.017,
+     0.018,
+     0.014,
+     0.793
+    ],
+    "states": "...F"
+   },
+   "4": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.015,
+     0.749,
+     0.011,
+     0.008
+    ],
+    "states": ".F.."
+   },
+   "5": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.028,
+     0.79,
+     0.006,
+     0.015
+    ],
+    "states": ".F.."
+   },
+   "6": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.004,
+     0.011,
+     -0.003,
+     0.741
+    ],
+    "states": "...F"
+   },
+   "7": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.004,
+     0.001,
+     0.757,
+     -0.004
+    ],
+    "states": "..F."
+   },
+   "8": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.649,
+     -0.01,
+     -0.002,
+     -0.013
+    ],
+    "states": "F..."
+   },
+   "9": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.65,
+     -0.003,
+     -0.004,
+     -0.002
+    ],
+    "states": "F..."
+   }
+  },
+  "sheet_id": "DRAZN2V2S"
+ },
+ "pen2_thea_moen.jpg": {
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.034,
+     0.011,
+     0.148,
+     -0.003
+    ],
+    "states": "..F."
+   },
+   "10": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.196,
+     -0.012,
+     -0.016,
+     -0.015
+    ],
+    "states": "F..."
+   },
+   "2": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.021,
+     0.011,
+     0.01,
+     0.005
+    ],
+    "states": "...."
+   },
+   "3": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.02,
+     0.015,
+     0.016,
+     0.216
+    ],
+    "states": "...F"
+   },
+   "4": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.029,
+     0.268,
+     0.019,
+     0.015
+    ],
+    "states": ".F.."
+   },
+   "5": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.021,
+     0.016,
+     0.001,
+     0.21
+    ],
+    "states": "...F"
+   },
+   "6": {
+    "reason": "borderline",
+    "result": "review",
+    "scores": [
+     0.023,
+     0.105,
+     -0.004,
+     -0.0
+    ],
+    "states": ".F.."
+   },
+   "7": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.226,
+     0.006,
+     0.162,
+     -0.002
+    ],
+    "states": "F.F."
+   },
+   "8": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.005,
+     0.004,
+     0.192,
+     -0.002
+    ],
+    "states": "..F."
+   },
+   "9": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.16,
+     -0.005,
+     -0.005
+    ],
+    "states": ".F.."
+   }
+  },
+  "sheet_id": "PE6WD6KPZ"
+ }
+}
