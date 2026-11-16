@@ -143,6 +143,7 @@ class Student:
     name: str
     student_no: str
     team: str | None = None      # team number, kept as text ("3")
+    id_label: str = "Student no."   # printed before student_no ("Username" for Canvas rosters)
 
     @property
     def team_sort_key(self) -> tuple:
@@ -151,9 +152,12 @@ class Student:
 
 
 def load_roster(path: str | Path) -> list[Student]:
-    """Roster JSON: {"students": [{"id", "name", "student_no", "team"}]}, where
-    team is a number (1, 2, ...). In production this comes from Canvas; the file
-    is for tests and offline use."""
+    """A Canvas group roster export (.csv, see canvas.py), or roster JSON:
+    {"students": [{"id", "name", "student_no", "team"}]}, where team is a number
+    (1, 2, ...); the JSON is for tests and offline use."""
+    if str(path).lower().endswith(".csv"):
+        from .canvas import roster_from_groups
+        return roster_from_groups(path)
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     students = [Student(s["id"], s["name"], str(s["student_no"]),

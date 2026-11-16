@@ -37,9 +37,9 @@ In the web form, KaTeX or MathJax renders the same syntax for the live preview.
 
 ## Roster
 
-`{"students": [{"id", "name", "student_no", "team"}]}`; `team` is a number
-(1, 2, …). Sheets are printed sorted by team, then name. In production the
-roster comes from Canvas; the file is for tests and offline use.
+Either the Canvas group roster export (a `.csv`, see [canvas.md](canvas.md)), or
+JSON for tests and offline use: `{"students": [{"id", "name", "student_no", "team"}]}`,
+where `team` is a number (1, 2, …). Sheets are printed sorted by team, then name.
 
 ## Answer key (`yarats/key-v1`)
 

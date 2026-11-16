@@ -15,6 +15,7 @@ yarats/
   yarats/scan/                reader for a photographed sheet (fit, measure, rules, read,
                               images for the TA, calibrate: report on tests/images)
   yarats/grading.py           printed letters -> canonical options -> points
+  yarats/canvas.py            Canvas CSV files: gradebook and group exports in, grade upload out
   yarats/web/                 scanning website (FastAPI): app, access, pages, api, sheets,
                               status, store (SQLite, migrations), media (scan images)
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)
@@ -53,6 +54,8 @@ Unfilled questions give a warning and print empty; `--strict` refuses them.
   (math), rosters, the answer key
 - [docs/sheet-layout.md](docs/sheet-layout.md): the sheet, reading rules, layout
   versions, thresholds and calibration
+- [docs/canvas.md](docs/canvas.md): roster and teams from Canvas exports, scores back by
+  Grades > Import (no API)
 - [docs/scanning.md](docs/scanning.md): the scanning website, statuses, photos,
   scanning from a phone
 - [docs/ta-app-ux-plan.md](docs/ta-app-ux-plan.md): what the TA app does and the
