@@ -1,4 +1,4 @@
-"""SQLite storage for the scanning prototype.
+"""SQLite storage for the scanning website.
 
 Tables
     scans    one row per accepted photo (newest per sheet is the current one).
@@ -12,6 +12,9 @@ Tables
              reason why the reader sent the row to review (see yarats.scan.rules.REASONS)
              source "scan", "ta" or "manual"
     changes  every change to an answer, with who/when (spec FR16)
+
+The schema version is SQLite's user_version; MIGRATIONS bring an older database
+up to date when the store opens it.
 """
 from __future__ import annotations
 
@@ -20,14 +23,14 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA = """
+SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS scans (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     sheet_id TEXT NOT NULL,
     created TEXT NOT NULL,
     image TEXT,
     markers INTEGER,
-    review_bubble INTEGER NOT NULL DEFAULT 0,   -- layout v1 only; no longer read
+    review_bubble INTEGER NOT NULL DEFAULT 0,   -- layout v1 only; no longer read or written
     confirmed INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS answers (
@@ -53,6 +56,27 @@ CREATE TABLE IF NOT EXISTS changes (
 """
 
 
+def _v1_tables(db: sqlite3.Connection) -> None:
+    db.executescript(SCHEMA_V1)
+
+
+def _v2_answer_reason(db: sqlite3.Connection) -> None:
+    """Databases made before answers.reason existed (SCHEMA_V1 now has it)."""
+    if "reason" not in {r[1] for r in db.execute("PRAGMA table_info(answers)")}:
+        db.execute("ALTER TABLE answers ADD COLUMN reason TEXT")
+
+
+MIGRATIONS = [_v1_tables, _v2_answer_reason]     # user_version n -> n + 1 runs MIGRATIONS[n]
+
+
+def migrate(db: sqlite3.Connection) -> None:
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    for n in range(version, len(MIGRATIONS)):
+        with db:
+            MIGRATIONS[n](db)
+            db.execute(f"PRAGMA user_version = {n + 1}")
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -64,16 +88,25 @@ class Store:
         self._lock = threading.Lock()          # several TAs may scan at once
         self._db = sqlite3.connect(self.path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
-        self._db.executescript(SCHEMA)
-        cols = {r["name"] for r in self._db.execute("PRAGMA table_info(answers)")}
-        if "reason" not in cols:                 # databases made before the column existed
-            self._db.execute("ALTER TABLE answers ADD COLUMN reason TEXT")
-            self._db.commit()
+        migrate(self._db)
 
     # ---- reads -------------------------------------------------------------
     def answers(self, sheet_id: str) -> dict[int, sqlite3.Row]:
         rows = self._db.execute("SELECT * FROM answers WHERE sheet_id=?", (sheet_id,)).fetchall()
         return {r["position"]: r for r in rows}
+
+    def all_answers(self) -> dict[str, dict[int, sqlite3.Row]]:
+        """Every sheet's answers in one query: sheet id -> position -> row."""
+        out: dict[str, dict[int, sqlite3.Row]] = {}
+        for r in self._db.execute("SELECT * FROM answers"):
+            out.setdefault(r["sheet_id"], {})[r["position"]] = r
+        return out
+
+    def latest_scans(self) -> dict[str, sqlite3.Row]:
+        """Every sheet's newest scan in one query."""
+        rows = self._db.execute(
+            "SELECT * FROM scans WHERE id IN (SELECT MAX(id) FROM scans GROUP BY sheet_id)")
+        return {r["sheet_id"]: r for r in rows}
 
     def latest_scan(self, sheet_id: str) -> sqlite3.Row | None:
         return self._db.execute("SELECT * FROM scans WHERE sheet_id=? ORDER BY id DESC LIMIT 1",

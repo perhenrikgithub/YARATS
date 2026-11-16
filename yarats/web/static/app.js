@@ -34,10 +34,9 @@ function renderSheet(el, s, opts = {}) {
   const setAnswer = async (pos, value) => redraw(await postJSON(`/api/sheet/${s.sheet_id}/answer`, { position: pos, value }));
 
   const scanned = s.status !== "not_scanned";
-  const status = s.status === "done" ? h("span", { class: "badge ok" }, "Done")
-               : s.status === "needs_ta" ? h("span", { class: "badge warn" }, `Needs TA · ${s.pending.length} open`)
-               : s.status === "to_confirm" ? h("span", { class: "badge info" }, "Ready to confirm")
-               : h("span", { class: "badge muted" }, "Not scanned");
+  // label and badge style come from the server (web/status.py)
+  const status = h("span", { class: `badge ${s.status_badge}` },
+    s.status_label + (s.pending.length && s.status === "needs_ta" ? ` · ${s.pending.length} open` : ""));
   // The score is for the lecturer (and Canvas), not the TA: it sits in small print at the bottom.
   const header = h("div", { class: "card" },
     h("h2", {}, s.student.name),

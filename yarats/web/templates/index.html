@@ -13,10 +13,7 @@
   <li><a href="/sheet/{{ s.sheet_id }}">
     <span class="who"><b>{{ s.student.name }}</b>
       <small>Team {{ s.student.team }} · {{ s.student.student_no }}</small></span>
-    {% if s.status == "not_scanned" %}<span class="badge muted">Not scanned</span>
-    {% elif s.status == "needs_ta" %}<span class="badge warn">Needs TA</span>
-    {% elif s.status == "to_confirm" %}<span class="badge info">Ready to confirm</span>
-    {% else %}<span class="badge ok">Done</span>{% endif %}
+    <span class="badge {{ s.status_badge }}">{{ s.status_label }}</span>
   </a></li>
 {% endfor %}
 </ul>

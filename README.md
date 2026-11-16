@@ -13,7 +13,8 @@ yarats/
   yarats/scan/                reader for a photographed sheet (fit, measure, rules, read,
                               images for the TA, calibrate: report on tests/images)
   yarats/grading.py           printed letters -> canonical options -> points
-  yarats/web/                 scanning website (FastAPI): app, storage, pages
+  yarats/web/                 scanning website (FastAPI): app, access, pages, api, sheets,
+                              status, store (SQLite, migrations), media (scan images)
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)
   examples/test_roster.json   four fictional students (teams are numbers)
   examples/example_sheets.pdf printable sheets for those students
