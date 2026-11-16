@@ -50,8 +50,7 @@ def render_sheet(rat: Rat, sheet: KeySheet) -> str:
     lines = [
         r"\begin{iratsheet}[",
         f"  rat={{{to_latex(rat.title)}}}, date={{{to_latex(rat.date or '')}}},",
-        f"  name={{{to_latex(st.name)}}}, studentno={{{to_latex(st.student_no)}}},"
-        f" idlabel={{{to_latex(st.id_label)}}},",
+        f"  name={{{to_latex(st.name)}}},",              # only name and team are printed
         f"  team={{{to_latex(st.team or '')}}},",
         f"  sheetid={{{display(sheet.sheet_id)}}}, qrdata={{{sheet.qr}}},",
         f"  optioncounts={{{counts}}}]",

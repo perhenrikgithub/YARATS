@@ -143,7 +143,6 @@ class Student:
     name: str
     student_no: str
     team: str | None = None      # team number, kept as text ("3")
-    id_label: str = "Student no."   # printed before student_no ("Username" for Canvas rosters)
 
     @property
     def team_sort_key(self) -> tuple:

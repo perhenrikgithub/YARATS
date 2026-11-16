@@ -162,10 +162,9 @@ def team_of(group: str | None) -> str | None:
 
 def roster_from_groups(path: str | Path) -> list[Student]:
     """Students for printing sheets, from the group roster export. The student's id
-    is the Canvas user id (what the upload is matched on); the sheet prints the
-    login name without the domain."""
-    students = [Student(m.canvas_id, display_name(m.name), m.login.split("@")[0], team_of(m.group),
-                        id_label="Username")
+    is the Canvas user id (what the upload is matched on); student_no holds the
+    login name without the domain, shown to staff in the site but never printed."""
+    students = [Student(m.canvas_id, display_name(m.name), m.login.split("@")[0], team_of(m.group))
                 for m in read_groups(path)]
     ids = [s.id for s in students]
     if len(set(ids)) != len(ids):

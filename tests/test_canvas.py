@@ -35,19 +35,20 @@ def test_gradebook_export_is_read():
 
 def test_group_roster_becomes_the_sheet_roster():
     students = roster_from_groups(FIX / "groups.csv")
-    assert [(s.id, s.name, s.student_no, s.team, s.id_label) for s in students] == [
-        ("501", "Kari Nordmann", "karinor", "2", "Username"),
-        ("502", "Øystein Ås", "oysteas", "2", "Username"),
-        ("503", "Ingrid Bakke", "ingribak", "10", "Username"),
-        ("504", "Jonas Lie", "jonaslie", None, "Username")]     # no group
+    assert [(s.id, s.name, s.student_no, s.team) for s in students] == [
+        ("501", "Kari Nordmann", "karinor", "2"),
+        ("502", "Øystein Ås", "oysteas", "2"),
+        ("503", "Ingrid Bakke", "ingribak", "10"),
+        ("504", "Jonas Lie", "jonaslie", None)]                 # no group
     assert load_roster(FIX / "groups.csv") == students          # .csv rosters go through canvas.py
     assert display_name("Prince") == "Prince" and team_of("Blue whales") == "Blue whales"
 
 
-def test_sheet_prints_the_username(tmp_path):
+def test_sheet_prints_only_name_and_team():
     rat = load_rat(Path(__file__).parent.parent / "examples" / "test_example.json")
     tex = render_sheet(rat, plan_sheet(rat, roster_from_groups(FIX / "groups.csv")[0]))
-    assert "studentno={karinor}, idlabel={Username}" in tex
+    assert "name={Kari Nordmann}" in tex and "team={2}" in tex
+    assert "karinor" not in tex and "studentno" not in tex
 
 
 def test_upload_has_only_scored_students_and_round_trips(tmp_path):

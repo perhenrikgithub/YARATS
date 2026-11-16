@@ -18,7 +18,6 @@
 %       rat       = {RAT 7 · Membrane transport},
 %       date      = {19 Nov 2026},
 %       name      = {Kari Nordmann},
-%       studentno = {512384},
 %       team      = {Fjord},
 %       sheetid   = {7K3F-9QX2-M},          % printed beside the QR
 %       qrdata    = {Y1:7K3F9QX2M},         % encoded in the QR (default: sheetid)
@@ -104,8 +103,6 @@
   rat/.store in=\irat@rat,               rat={},
   date/.store in=\irat@date,             date={},
   name/.store in=\irat@name,             name={},
-  studentno/.store in=\irat@studentno,   studentno={},
-  idlabel/.store in=\irat@idlabel,       idlabel={Student no.},
   team/.store in=\irat@team,             team={},
   sheetid/.store in=\irat@sheetid,       sheetid={},
   qrdata/.store in=\irat@qrdata,         qrdata={},
@@ -153,7 +150,7 @@
   % --- student header (for humans; above the scan block, left column only)
   \node[anchor=base west,font=\fontsize{16}{18}\selectfont\bfseries] at (12,18) {\irat@name};
   \node[anchor=base west,font=\fontsize{11}{13}\selectfont] at (12,24)
-     {\irat@idlabel\ \irat@studentno\ifx\irat@team\empty\else\quad Team \irat@team\fi};
+     {\ifx\irat@team\empty\else Team \irat@team\fi};   % no student number or username on the sheet
   \node[anchor=base west,font=\fontsize{9.5}{11}\selectfont,text=black!70] at (12,29.5)
      {\irat@rat\ifx\irat@date\empty\else\ \textperiodcentered\ \irat@date\fi};
   % --- frame markers
@@ -233,8 +230,6 @@
     \noexpand\def\noexpand\irat@rat{\unexpanded\expandafter{\irat@rat}}%
     \noexpand\def\noexpand\irat@date{\unexpanded\expandafter{\irat@date}}%
     \noexpand\def\noexpand\irat@name{\unexpanded\expandafter{\irat@name}}%
-    \noexpand\def\noexpand\irat@studentno{\unexpanded\expandafter{\irat@studentno}}%
-    \noexpand\def\noexpand\irat@idlabel{\unexpanded\expandafter{\irat@idlabel}}%
     \noexpand\def\noexpand\irat@team{\unexpanded\expandafter{\irat@team}}%
     \noexpand\def\noexpand\irat@sheetid{\unexpanded\expandafter{\irat@sheetid}}%
     \noexpand\def\noexpand\irat@qrdata{\unexpanded\expandafter{\irat@qrdata}}}%

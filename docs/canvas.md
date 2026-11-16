@@ -17,8 +17,9 @@ Use it directly as the roster when building sheets:
 yarats-build examples/test_example.json roster_from_canvas.csv -o out
 ```
 
-- The sheet shows the name as "First Last" (Canvas exports "Last, First") and
-  the login name, without `@ntnu.no`, labelled *Username*.
+- The sheet shows only the name, as "First Last" (Canvas exports "Last, First"),
+  and the team. No username or student number is printed. The site keeps the
+  login name (without `@ntnu.no`) to help staff find a student.
 - "Team 3" becomes team 3, so sheets sort by team number; other group names are
   printed as they are.
 - The answer key stores the Canvas user id for each sheet, which is what the
@@ -49,8 +50,8 @@ python -m yarats.canvas upload --gradebook grades_export.csv \
 - keeps the gradebook's own identity columns (`Student, ID, SIS Login ID, Section`)
   and adds the chosen assignment column with its id, so Canvas fills the existing
   assignment instead of creating a new one;
-- has a `Points Possible` row, and scores scaled to it (7/10 on a 100-point
-  assignment is 70.00);
+- has a `Points Possible` row, and scores as a percentage of it (7/10 on a
+  100-point assignment is 70.00; on a 20-point assignment, 14.00);
 - has a row only for students with a **confirmed** sheet. Everyone else is left
   out rather than given an empty cell, so an import can never clear a grade.
 
@@ -63,6 +64,18 @@ recognised by the id in parentheses; a column without an id creates a new
 assignment, unless the course uses grading periods; grades in a closed grading
 period can't be changed; posting policy and comments can't be changed by import.
 Files with special characters should be UTF-8, which is what YARATS writes.
+
+## Weighting
+
+The final grade is computed in Canvas, not in YARATS. Put the *Individual Quiz*
+columns in one assignment group and the *Team Quiz* columns in another, and turn
+on "Weight final grade based on assignment groups" (e.g. 70% and 30%). YARATS
+exports the two columns per RAT and never a weighted total, which Canvas would
+count as one more assignment.
+
+- A student who missed the iRAT gets no tRAT score from YARATS (spec, section 7).
+- A cancelled tRAT is not exported; set that week's *Team Quiz* to not count
+  towards the final grade. Its 30% is then carried by the other weeks' tRATs.
 
 ## Later
 
