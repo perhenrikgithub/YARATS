@@ -1,0 +1,51 @@
+# Sheet layout (v2) and how it is read
+
+## Front of the sheet (left column)
+
+- **Scan block**: four ArUco markers (DICT_4X4_50 ids 0–3) frame the ID strip
+  (sheet QR, sheet id, legend with a small example row for each rule) and the
+  answer grid.
+- Grid: up to 20 rows in two columns of 10, up to 5 bubbles (A–E) per row, evenly
+  spaced. Bubbles are empty rings; letters only above the columns.
+- Changing an answer: put an X in the new bubble (a filled one can't be crossed
+  out) and write its letter beside the row. A row with more than one mark always
+  goes to the TA, so no separate "review" bubble is needed.
+- Reading rules: only a row with exactly one clearly filled bubble is scored
+  automatically. Every other row goes to the TA with a reason shown in the
+  review screen:
+  - `multiple`: more than one mark.
+  - `faint`: only a weak mark.
+  - `empty`: nothing found. Every question should be answered, so this is
+    usually a mark too faint to read. The scanner never scores a blank on its
+    own; the TA taps Blank.
+  - `borderline`: a bubble's darkness is within the margin of a cut-off.
+  - `unstable`: the row read differently when the sheet was fitted from each
+    set of three of the four corner markers.
+- Questions fill the rest of the left column, the right column and the back.
+- Change geometry only in `yarats-irat.sty`; `layout.py` reads it from there.
+- Layout versions: the answer key records the layout its sheets were printed
+  with, and the scanner reads each one with that geometry. v1 (until 2026-11-16)
+  had a 3 mm gap after row 5 and a Needs-manual-review bubble; v1 sheets still
+  scan. If a change moves anything the scanner reads, raise `\irat@layout` in the
+  .sty and add the old values to `LEGACY` in `layout.py`.
+
+## Thresholds and calibration
+
+A bubble's darkness is measured on its inner disk, relative to the sheet's empty
+level (the 25th percentile of all its bubbles). Above `filled` (0.10) it is a
+mark, above `uncertain` (0.06) something is there, and within `margin` (0.02) of
+either cut-off the row goes to the TA as borderline. The values are
+`yarats.scan.rules.Thresholds`, calibrated on ballpoint photos (2026-11-16).
+
+To check or tune them, put photos in `tests/images`, describe what was marked in
+`tests/images/expected.json` (format in `yarats/scan/calibrate.py`), and run
+
+```
+python -m yarats.scan.calibrate
+```
+
+It prints every row (expected, read, darkness) and the darkness range per kind
+of mark (strong, normal, faint, very faint, X, empty). `tests/test_real_images.py`
+checks the rules on those photos; `tests/test_golden.py` pins every number, so a
+restructuring of the reader can't change a reading unnoticed (regenerate with
+`YARATS_UPDATE_GOLDEN=1` when a change is meant to).
