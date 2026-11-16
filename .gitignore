@@ -9,3 +9,5 @@ __pycache__/
 data/
 *.egg-info/
 build/
+tests/js/node_modules/
+tests/js/package-lock.json

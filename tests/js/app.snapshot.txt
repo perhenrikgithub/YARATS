@@ -1,0 +1,643 @@
+### sheet page: flagged row
+#sheet
+div.card
+  h2 "Ane Holm"
+  p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+  p.meta
+    span.badge warn "Needs TA · 1 open"
+div.card alert
+  b "Not confirmed yet"
+  p.meta "Check the answers, then confirm. The photos of this sheet are deleted when you confirm."
+  div.actions
+    button.btn primary[disabled] "Answer the flagged rows first"
+div.card
+  b "1 row needs you"
+  p.meta "Judge by intent: an X marks the new answer, and a letter may be written beside the row. Every question should be answered, so a row that looks empty may hold a faint mark; tap Blank only if there is really nothing."
+  div.qrow pending
+    div.qhead
+      b "Question 2"
+      span.badge warn "More than one mark"
+    img.crop[src=/media/S1-00000000_row2.jpg]
+    div.choices
+      button "A"
+      button "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+details.card[open]
+  summary "What the scanner saw"
+  p.meta "Green = filled, orange = unsure, boxed rows went to review."
+  img.overlay[src=/media/S1-00000000_overlay.jpg]
+div.card
+  b "All answers"
+  div.qrow
+    div.qhead
+      b "Question 1"
+      span
+        span.mark "B"
+    div.choices
+      button "A"
+      button.on "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+  div.qrow
+    div.qhead
+      b "Question 3"
+      span
+        span.mark "B"
+    div.choices
+      button "A"
+      button.on "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+p.fine "iRAT score 2/3 (1 open)"
+calls: GET /api/sheet/S1 
+
+### sheet page: answered
+#sheet
+div.card
+  h2 "Ane Holm"
+  p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+  p.meta
+    span.badge info "Ready to confirm"
+div.card alert
+  b "Not confirmed yet"
+  p.meta "Check the answers, then confirm. The photos of this sheet are deleted when you confirm."
+  div.actions
+    button.btn primary "Confirm"
+details.card[open]
+  summary "What the scanner saw"
+  p.meta "Green = filled, orange = unsure, boxed rows went to review."
+  img.overlay[src=/media/S1-00000000_overlay.jpg]
+div.card
+  b "All answers"
+  div.qrow
+    div.qhead
+      b "Question 1"
+      span
+        span.mark "B"
+    div.choices
+      button "A"
+      button.on "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+  div.qrow
+    div.qhead
+      b "Question 2"
+      span
+        span.mark "B"
+    div.choices
+      button "A"
+      button.on "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+  div.qrow
+    div.qhead
+      b "Question 3"
+      span
+        span.mark "B"
+    div.choices
+      button "A"
+      button.on "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+p.fine "iRAT score 2/3"
+calls: POST /api/sheet/S1/answer {"position":2,"value":"C"}
+
+### sheet page: confirmed
+#sheet
+div.card
+  h2 "Ane Holm"
+  p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+  p.meta
+    span.badge ok "Done"
+div.card
+  b "All answers"
+  div.qrow
+    div.qhead
+      b "Question 1"
+      span
+        span.mark "B"
+    div.choices
+      button "A"
+      button.on "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+  div.qrow
+    div.qhead
+      b "Question 2"
+      span
+        span.mark "B"
+    div.choices
+      button "A"
+      button.on "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+  div.qrow
+    div.qhead
+      b "Question 3"
+      span
+        span.mark "B"
+    div.choices
+      button "A"
+      button.on "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+p.fine "iRAT score 2/3"
+calls: POST /api/sheet/S1/confirm 
+
+### sheet page: not scanned (enter by hand)
+#sheet
+div.card
+  h2 "Ane Holm"
+  p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+  p.meta
+    span.badge muted "Not scanned"
+div.card
+  b "Answers"
+  div.qrow
+    div.qhead
+      b "Question 1"
+      span.tag "—"
+    div.choices
+      button "A"
+      button "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+  div.qrow
+    div.qhead
+      b "Question 2"
+      span.tag "—"
+    div.choices
+      button "A"
+      button "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+  div.qrow
+    div.qhead
+      b "Question 3"
+      span.tag "—"
+    div.choices
+      button "A"
+      button "B"
+      button "C"
+      button "D"
+      button.blank "Blank"
+calls: GET /api/sheet/S1 
+
+### scan: flagged row
+#progress
+"2 of 3 scanned · 1 to confirm"
+#status
+"1 row needs you."
+(class status)
+#result
+div
+  div.card
+    h2 "Ane Holm"
+    p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+    p.meta
+      span.badge warn "Needs TA · 1 open"
+  div.card
+    b "1 row needs you"
+    p.meta "Judge by intent: an X marks the new answer, and a letter may be written beside the row. Every question should be answered, so a row that looks empty may hold a faint mark; tap Blank only if there is really nothing."
+    div.qrow pending
+      div.qhead
+        b "Question 2"
+        span.badge warn "More than one mark"
+      img.crop[src=/media/S1-00000000_row2.jpg]
+      div.choices
+        button "A"
+        button "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+  details.card
+    summary "What the scanner saw"
+    p.meta "Green = filled, orange = unsure, boxed rows went to review."
+    img.overlay[src=/media/S1-00000000_overlay.jpg]
+  details.card
+    summary "All answers"
+    div.qrow
+      div.qhead
+        b "Question 1"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 3"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+div
+  button.btn wide[disabled] "Answer the flagged rows to confirm"
+  label.btn wide[for=photo] "Retake photo"
+calls: POST /api/scan [form photo]
+
+### scan: flagged row answered
+#progress
+"2 of 3 scanned · 1 to confirm"
+#status
+"Check the answers, then confirm. The photo is deleted when you confirm."
+(class status)
+#result
+div
+  div.card
+    h2 "Ane Holm"
+    p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+    p.meta
+      span.badge info "Ready to confirm"
+  details.card
+    summary "What the scanner saw"
+    p.meta "Green = filled, orange = unsure, boxed rows went to review."
+    img.overlay[src=/media/S1-00000000_overlay.jpg]
+  details.card
+    summary "All answers"
+    div.qrow
+      div.qhead
+        b "Question 1"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 2"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 3"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+div
+  label.btn primary wide[for=photo] "Confirm and scan next"
+  button.btn wide "Confirm"
+  label.btn wide[for=photo] "Retake photo"
+calls: POST /api/sheet/S1/answer {"position":2,"value":"blank"} | GET /api/progress 
+
+### scan: confirmed
+#progress
+"2 of 3 scanned · 1 to confirm"
+#status
+"Confirmed. Ready for the next sheet."
+(class status)
+#result
+div
+  div.card
+    h2 "Ane Holm"
+    p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+    p.meta
+      span.badge ok "Done"
+  details.card
+    summary "What the scanner saw"
+    p.meta "Green = filled, orange = unsure, boxed rows went to review."
+    img.overlay[src=/media/S1-00000000_overlay.jpg]
+  details.card
+    summary "All answers"
+    div.qrow
+      div.qhead
+        b "Question 1"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 2"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 3"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+div
+  label.btn primary wide[for=photo] "Scan next sheet"
+calls: POST /api/sheet/S1/confirm 
+
+### scan: last sheet, ready to confirm
+#progress
+"3 of 3 scanned · 1 to confirm"
+#status
+"Check the answers, then confirm. The photo is deleted when you confirm."
+(class status)
+#result
+div
+  div.card
+    h2 "Ane Holm"
+    p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+    p.meta
+      span.badge info "Ready to confirm"
+  details.card
+    summary "What the scanner saw"
+    p.meta "Green = filled, orange = unsure, boxed rows went to review."
+    img.overlay[src=/media/S1-00000000_overlay.jpg]
+  details.card
+    summary "All answers"
+    div.qrow
+      div.qhead
+        b "Question 1"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 2"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 3"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+div
+  button.btn primary wide "Confirm"
+  label.btn wide[for=photo] "Retake photo"
+calls: POST /api/scan [form photo]
+
+### scan: retake, camera cancelled
+#progress
+"2 of 3 scanned · 1 to confirm"
+#status
+(class status)
+#result
+div.card
+  b "Photo discarded"
+  p.meta "Ane Holm's sheet is not scanned now. Take a new photo of it."
+calls: POST /api/sheet/S1/discard 
+
+### scan: confirm and scan next, camera cancelled
+#progress
+"2 of 3 scanned · 1 to confirm"
+#status
+"Confirmed. Ready for the next sheet."
+(class status)
+#result
+div
+  div.card
+    h2 "Ane Holm"
+    p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+    p.meta
+      span.badge ok "Done"
+  details.card
+    summary "What the scanner saw"
+    p.meta "Green = filled, orange = unsure, boxed rows went to review."
+    img.overlay[src=/media/S1-00000000_overlay.jpg]
+  details.card
+    summary "All answers"
+    div.qrow
+      div.qhead
+        b "Question 1"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 2"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 3"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+div
+  label.btn primary wide[for=photo] "Scan next sheet"
+calls: POST /api/scan [form photo] | POST /api/sheet/S1/confirm 
+
+### scan: confirm and scan next, then the next photo
+#progress
+"2 of 3 scanned · 1 to confirm"
+#status
+"1 row needs you."
+(class status)
+#result
+div
+  div.card
+    h2 "Ane Holm"
+    p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+    p.meta
+      span.badge warn "Needs TA · 1 open"
+  div.card
+    b "1 row needs you"
+    p.meta "Judge by intent: an X marks the new answer, and a letter may be written beside the row. Every question should be answered, so a row that looks empty may hold a faint mark; tap Blank only if there is really nothing."
+    div.qrow pending
+      div.qhead
+        b "Question 2"
+        span.badge warn "More than one mark"
+      img.crop[src=/media/S1-00000000_row2.jpg]
+      div.choices
+        button "A"
+        button "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+  details.card
+    summary "What the scanner saw"
+    p.meta "Green = filled, orange = unsure, boxed rows went to review."
+    img.overlay[src=/media/S1-00000000_overlay.jpg]
+  details.card
+    summary "All answers"
+    div.qrow
+      div.qhead
+        b "Question 1"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 3"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+div
+  button.btn wide[disabled] "Answer the flagged rows to confirm"
+  label.btn wide[for=photo] "Retake photo"
+calls: POST /api/scan [form photo] | POST /api/sheet/S1/confirm  | POST /api/scan [form photo]
+
+### scan: duplicate
+#progress
+"2 of 3 scanned · 1 to confirm"
+#status
+(class status)
+#result
+div.card alert
+  b "Already scanned"
+  p "Ane Holm's sheet is already in. Replace it with this photo?"
+  div.actions
+    button.btn primary "Replace"
+    a.btn[href=/sheet/S1] "Open sheet"
+    button.btn "Scan another"
+calls: POST /api/scan [form photo]
+
+### scan: replaced
+#progress
+"2 of 3 scanned · 1 to confirm"
+#status
+"Replaced with the new photo. Check the answers, then confirm. The photo is deleted when you confirm."
+(class status)
+#result
+div
+  div.card
+    h2 "Ane Holm"
+    p.meta "Team 1 · 515102 · S1S1-S1S1-S"
+    p.meta
+      span.badge info "Ready to confirm"
+  details.card
+    summary "What the scanner saw"
+    p.meta "Green = filled, orange = unsure, boxed rows went to review."
+    img.overlay[src=/media/S1-00000000_overlay.jpg]
+  details.card
+    summary "All answers"
+    div.qrow
+      div.qhead
+        b "Question 1"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 2"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+    div.qrow
+      div.qhead
+        b "Question 3"
+        span
+          span.mark "B"
+      div.choices
+        button "A"
+        button.on "B"
+        button "C"
+        button "D"
+        button.blank "Blank"
+div
+  label.btn primary wide[for=photo] "Confirm and scan next"
+  button.btn wide "Confirm"
+  label.btn wide[for=photo] "Retake photo"
+calls: POST /api/scan [form photo,replace]
+
+### scan: QR unreadable
+#progress
+"2 of 3 scanned · 1 to confirm"
+#status
+(class status)
+#result
+div.card error
+  b "Couldn't read this photo"
+  p "Hold the phone steady."
+  form.row
+    input
+    button.btn primary "Use ID"
+  div.actions
+    button.btn primary "Retake photo"
+calls: POST /api/scan [form photo]
