@@ -16,6 +16,10 @@ def _q(qid, stem, options, correct):
 @pytest.fixture
 def filled_rat(tmp_path) -> Path:
     """A small filled-in RAT for tests: 14 questions, 3-5 options, math and odd characters."""
+    return write_filled_rat(tmp_path)
+
+
+def write_filled_rat(folder: Path) -> Path:
     qs = [
         _q("m1", "Shannon: $C = B\\log_2(1+\\mathrm{SNR})$. With $B = 1$ MHz and SNR $= 15$, $C$ is",
            ["$4$ Mbit/s", "$15$ Mbit/s", "$1$ Mbit/s", "$16$ Mbit/s"], "a"),
@@ -28,7 +32,7 @@ def filled_rat(tmp_path) -> Path:
                     "irat": {"questions": [q["id"] for q in qs]}, "trat": {"questions": None},
                     "weighting": {"irat": 0.7, "trat": 0.3}},
             "questions": qs}
-    p = tmp_path / "rat.json"
+    p = folder / "rat.json"
     p.write_text(json.dumps(data), encoding="utf-8")
     return p
 

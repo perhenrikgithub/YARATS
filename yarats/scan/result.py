@@ -9,9 +9,10 @@ import numpy as np
 class ScanError(RuntimeError):
     """A photo that can't be read. `hint` is a short instruction for the person scanning."""
 
-    def __init__(self, message: str, hint: str = ""):
+    def __init__(self, message: str, hint: str = "", markers: int | None = None):
         super().__init__(message)
         self.hint = hint
+        self.markers = markers        # corner markers found, when the fit is what failed
 
 
 @dataclass
@@ -30,6 +31,7 @@ class SheetRead:
     markers_found: int = 4
     layout: str | None = None     # sheet layout ("v1", "v2"); None = current
     flat: np.ndarray | None = field(default=None, repr=False)   # flattened, corrected scan block
+    blank: bool = False           # no mark anywhere on the sheet (rules.is_blank): scores 0
 
     @property
     def needs_ta(self) -> list[int]:

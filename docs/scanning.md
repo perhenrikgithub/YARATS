@@ -57,3 +57,21 @@ that way. Use one of these:
 
 "Take photo" opens the phone's own camera, which works over plain http. The page
 shrinks the photo before sending it and handles iPhone HEIC photos.
+
+## Scanned PDFs (command line for now)
+
+A stack of sheets scanned on a printer comes as one PDF. Until the website
+takes uploads ([pdf-scanning-plan.md](pdf-scanning-plan.md), phase 1), read it
+from the command line:
+
+```
+yarats-scan-pdf scans.pdf --key out/<rat id>_key.json [--json summary.json]
+```
+
+It prints the sheets as **Flagged** (rows for a TA), **Clean** and **Blank** (no
+mark anywhere: scores 0), then pages it couldn't read, sheets that aren't in the
+key, pages without a sheet (back sides), sheets scanned more than once, and
+students whose sheet wasn't in the PDF. Page order and orientation don't matter.
+Scan at 300 dpi in grayscale; black-and-white modes erase faint marks. Reading
+takes about 0.2 s a page. The blank cut-off and the thresholds are still those
+calibrated on phone photos until real scans have been checked (phase 4).

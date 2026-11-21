@@ -1,6 +1,6 @@
 """Build a real PDF, simulate a student's marks and a phone photo, read it back.
 
-Needs pdflatex and pdftoppm (poppler) and opencv-contrib; skipped otherwise."""
+Needs pdflatex, pypdfium2 and opencv-contrib; skipped otherwise."""
 import json
 import shutil
 
@@ -10,8 +10,8 @@ import pytest
 cv2 = pytest.importorskip("cv2")
 if not hasattr(cv2, "aruco"):
     pytest.skip("opencv without aruco", allow_module_level=True)
-if not (shutil.which("pdflatex") and shutil.which("pdftoppm")):
-    pytest.skip("pdflatex/pdftoppm not installed", allow_module_level=True)
+if not shutil.which("pdflatex"):
+    pytest.skip("pdflatex not installed", allow_module_level=True)
 
 from yarats.build_sheets import build
 from yarats.layout import load_layout

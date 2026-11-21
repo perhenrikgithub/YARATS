@@ -1,5 +1,5 @@
-"""Simulated pen marks and phone photos for tests."""
-import subprocess
+"""Simulated pen marks, phone photos and scanner PDFs for tests."""
+import io
 from pathlib import Path
 
 import cv2
@@ -15,11 +15,15 @@ def p(x, y):
     return int(round(x * PX)), int(round(y * PX))
 
 
-def render_page(pdf: Path, page: int, out_dir: Path) -> np.ndarray:
-    stem = out_dir / f"pg{page}"
-    subprocess.run(["pdftoppm", "-r", str(DPI), "-f", str(page), "-l", str(page), "-gray",
-                    "-png", "-singlefile", str(pdf), str(stem)], check=True)
-    return cv2.imread(str(stem) + ".png", cv2.IMREAD_GRAYSCALE)
+def render_page(pdf: Path, page: int, out_dir: Path | None = None) -> np.ndarray:
+    """One page (1-based) of a built sheets PDF, grayscale at DPI. `out_dir` is unused
+    (pages used to go through pdftoppm and a file)."""
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        return doc[page - 1].render(scale=DPI / 72, grayscale=True).to_numpy().copy()
+    finally:
+        doc.close()
 
 
 def fill(img, pos, k):
@@ -60,3 +64,57 @@ def phone(img, seed=1) -> bytes:
     out = phone_image(img, np.random.default_rng(seed))
     ok, jpg = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 88])
     return jpg.tobytes()
+
+
+def scanner_image(img, rng, angle=0.8, shift_mm=(1.5, -1.0), upside_down=False, noise=3.0) -> np.ndarray:
+    """A page as a sheet feeder scans it: slightly turned and shifted, possibly upside
+    down, a little soft and noisy, evenly lit. Same size and resolution as `img`."""
+    h, w = img.shape
+    M = cv2.getRotationMatrix2D((w / 2, h / 2), angle + (180 if upside_down else 0), 1.0)
+    M[:, 2] += (shift_mm[0] * PX, shift_mm[1] * PX)
+    out = cv2.warpAffine(img, M, (w, h), flags=cv2.INTER_LINEAR, borderValue=245)
+    out = cv2.GaussianBlur(out, (3, 3), 0)
+    return np.clip(out * 0.96 + 6 + rng.normal(0, noise, out.shape), 0, 255).astype(np.uint8)
+
+
+def scanner_pdf(pages, dpi=DPI, quality=80) -> bytes:
+    """Grayscale pages bound into one PDF of JPEG pages, as a scanner writes it."""
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument.new()
+    for img in pages:
+        ok, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
+        h, w = img.shape
+        pw, ph = w / dpi * 72, h / dpi * 72                    # page size in points
+        image = pdfium.PdfImage.new(doc)
+        image.load_jpeg(io.BytesIO(jpg.tobytes()), inline=True)
+        image.set_matrix(pdfium.PdfMatrix().scale(pw, ph))
+        page = doc.new_page(pw, ph)
+        page.insert_obj(image)
+        page.gen_content()
+    buf = io.BytesIO()
+    doc.save(buf)
+    doc.close()
+    return buf.getvalue()
+
+
+def answer_sheet(img, counts, rng, change_rows=(), skip_rows=()) -> dict:
+    """Fill one sheet front like a student: one bubble per row; in `change_rows` the
+    student changed their mind (old bubble filled, X in the new one, its letter beside
+    the row); `skip_rows` are left empty. Returns the expected reading per row
+    ("A".."E", or "review" for rows the TA must see)."""
+    lay = load_layout()
+    expected = {}
+    for pos, n in enumerate(counts, start=1):
+        if pos in skip_rows:
+            expected[pos] = "review"
+            continue
+        k = int(rng.integers(n))
+        fill(img, pos, k)
+        expected[pos] = "ABCDE"[k]
+        if pos in change_rows:
+            new = (k + 1) % n
+            cross(img, pos, new)
+            x, y = lay.bubble(pos, n - 1)
+            cv2.putText(img, "ABCDE"[new], p(x + 4.5, y + 1.8), cv2.FONT_HERSHEY_SIMPLEX, 0.8, 30, 2)
+            expected[pos] = "review"
+    return expected

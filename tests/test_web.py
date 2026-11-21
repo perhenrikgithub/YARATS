@@ -6,8 +6,8 @@ import pytest
 
 cv2 = pytest.importorskip("cv2")
 pytest.importorskip("fastapi")
-if not (shutil.which("pdflatex") and shutil.which("pdftoppm")):
-    pytest.skip("pdflatex/pdftoppm not installed", allow_module_level=True)
+if not shutil.which("pdflatex"):
+    pytest.skip("pdflatex not installed", allow_module_level=True)
 
 from fastapi.testclient import TestClient
 

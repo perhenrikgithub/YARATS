@@ -12,15 +12,16 @@ yarats/
   yarats/sheet_ids.py         random sheet ids with a check character
   yarats/layout.py            scan block geometry, read from the .sty (and older layouts)
   yarats/build_sheets.py      build sheets PDF + answer key
-  yarats/scan/                reader for a photographed sheet (fit, measure, rules, read,
-                              images for the TA, calibrate: report on tests/images)
+  yarats/scan/                reader for a photographed or scanned sheet (fit, measure, rules,
+                              read, pdf: a scanned stack, images for the TA, calibrate: report
+                              on tests/images)
   yarats/grading.py           printed letters -> canonical options -> points
   yarats/canvas.py            Canvas CSV files: gradebook and group exports in, grade upload out
   yarats/web/                 scanning website (FastAPI): app, access, pages, api, sheets,
                               status, store (SQLite, migrations), media (scan images)
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)
   examples/test_roster.json   four fictional students (teams are numbers)
-  tests/                      pytest suite, incl. a simulated phone-scan round trip
+  tests/                      pytest suite, incl. simulated phone photos and scanned PDFs
   tests/images/               real pen-filled phone photos + expected.json + golden.json
   tests/js/                   the front end in jsdom (needs Node: cd tests/js && npm install)
   docs/                       formats, sheet layout, scanning, plans
@@ -29,11 +30,13 @@ yarats/
 ## Quick start
 
 Needs Python 3.10+ and a TeX installation with `pdflatex` (TeX Live or MacTeX).
+PDFs are read and rendered with pypdfium2 (no poppler needed).
 
 ```
 pip install -e ".[dev]"      # or just "." to build sheets, ".[web]" for the scanner
 yarats-build examples/test_example.json examples/test_roster.json -o out
 yarats-web --rat examples/test_example.json --key out/ttm4100-2027v-rat03_key.json
+yarats-scan-pdf scans.pdf --key out/ttm4100-2027v-rat03_key.json   # read a scanned stack
 python -m pytest
 ruff check yarats tests      # lint (no auto-formatting: aligned comments are kept)
 ```
@@ -60,4 +63,6 @@ Unfilled questions give a warning and print empty; `--strict` refuses them.
   planned dashboard
 - [docs/architecture-plan.md](docs/architecture-plan.md): the website (FastAPI, SQLite, Canvas
   by CSV) around the library, running it on campus, phased plan
+- [docs/pdf-scanning-plan.md](docs/pdf-scanning-plan.md): scanned PDFs from the campus
+  printers as the main TA flow (PC), the RAT editor, front-end options, phases
 - [docs/code-cleanup-plan.md](docs/code-cleanup-plan.md): the cleanup of 2026-11-16

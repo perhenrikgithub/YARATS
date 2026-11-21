@@ -12,7 +12,7 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
-scan = ["opencv-contrib-python>=4.8", "numpy>=1.24"]
+scan = ["opencv-contrib-python>=4.8", "numpy>=1.24", "pypdfium2>=4.30"]
 web = ["yarats[scan]", "fastapi>=0.110", "uvicorn[standard]>=0.27",
        "python-multipart>=0.0.9", "jinja2>=3.1"]
 dev = ["yarats[web]", "pytest>=8", "httpx>=0.27", "ruff>=0.6"]
@@ -20,6 +20,7 @@ dev = ["yarats[web]", "pytest>=8", "httpx>=0.27", "ruff>=0.6"]
 [project.scripts]
 yarats-build = "yarats.build_sheets:main"
 yarats-web = "yarats.web.__main__:main"
+yarats-scan-pdf = "yarats.scan.pdf:main"
 
 [tool.setuptools.packages.find]
 include = ["yarats*"]

@@ -86,6 +86,13 @@ def confidence(darkness: list[float], t: Thresholds = DEFAULT) -> float:
     return round(min(min(abs(v - t.filled), abs(v - t.uncertain)) for v in darkness), 3)
 
 
+def is_blank(darkness: list[list[float]], t: Thresholds = DEFAULT) -> bool:
+    """A sheet with no mark anywhere: every bubble stays clearly below the
+    `uncertain` cut-off (by the margin). Such a sheet scores 0 without a TA; a sheet
+    with only some empty rows still sends each of them to the TA."""
+    return all(v < t.uncertain - t.margin for row in darkness for v in row)
+
+
 def classify_row(position: int, darkness: list[float], other_readings: list[str] = (),
                  t: Thresholds = DEFAULT) -> RowRead:
     """Classify one row from each bubble's darkness above the empty level.

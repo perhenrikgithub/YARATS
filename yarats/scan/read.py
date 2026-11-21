@@ -8,10 +8,10 @@ import numpy as np
 
 from ..layout import Layout, load_layout
 from ..sheet_ids import is_valid, normalise
-from .fit import PX_PER_MM, alternative_maps, flatten
+from .fit import PX_PER_MM, Fit, alternative_maps, flatten
 from .measure import Sampler
 from .result import ScanError, SheetRead
-from .rules import DEFAULT, Thresholds, bubble_states, classify_row, fit_letter
+from .rules import DEFAULT, Thresholds, bubble_states, classify_row, fit_letter, is_blank
 
 
 def read_qr(flat: np.ndarray, lay: Layout) -> str:
@@ -42,19 +42,28 @@ def read_photo(gray: np.ndarray, option_counts_for: Callable[[str], list[int] | 
     """Read one photographed sheet. `option_counts_for(sheet_id)` returns the bubbles
     per printed row for that sheet (from the answer key), or None if it is unknown.
     `layout` is the layout the sheets were printed with (the key's "layout")."""
-    lay = load_layout(layout)
-    fit = flatten(gray, lay)
-    sid = normalise(sheet_id) if sheet_id else read_qr(fit.flat, lay)
+    fit = flatten(gray, load_layout(layout))
+    sid = normalise(sheet_id) if sheet_id else read_qr(fit.flat, load_layout(layout))
     counts = option_counts_for(sid)
     if counts is None:
         raise ScanError(f"sheet {sid} is not in the answer key",
                         "This sheet belongs to another RAT or was printed from a different key.")
+    return read_rows(fit, sid, counts, layout, thresholds)
+
+
+def read_rows(fit: Fit, sheet_id: str, counts: list[int], layout: str | None = None,
+              thresholds: Thresholds = DEFAULT) -> SheetRead:
+    """Measure and classify every answer row of a sheet that has been found
+    (`flatten`) and identified. The markers and the QR code are in the same place in
+    every layout, so a sheet can be found first and its layout looked up after."""
+    lay = load_layout(layout)
     sampler = Sampler(fit.flat, lay)
     main = sampler.rows(counts)
     refits = [{p: fit_letter(bubble_states(d, thresholds)) for p, d in sampler.rows(counts, M).items()}
               for M in alternative_maps(fit)]            # same rows, sheet fitted differently
     rows = [classify_row(p, main[p], [o[p] for o in refits], thresholds) for p in main]
-    return SheetRead(sid, rows, fit.markers, layout, fit.flat)
+    return SheetRead(sheet_id, rows, fit.markers, layout, fit.flat,
+                     blank=is_blank(list(main.values()), thresholds))
 
 
 def read_sheet(gray: np.ndarray, option_counts: list[int], sheet_id: str | None = None,

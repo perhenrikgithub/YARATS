@@ -42,7 +42,8 @@ def flatten(gray: np.ndarray, lay: Layout) -> Fit:
             corr[int(i)][1].append(dst[-1])
     if len(found) < 3:
         raise ScanError(f"found {len(found)} of 4 corner markers",
-                        "Get all four black corner squares in the photo, sheet flat, good light.")
+                        "Get all four black corner squares in the photo, sheet flat, good light.",
+                        markers=len(found))
     H, _ = cv2.findHomography(np.float32(src), np.float32(dst), cv2.RANSAC, 5.0)
     w = int((lay.mkR + lay.mk + 2) * PX_PER_MM)
     h = int((lay.mkB + lay.mk + 2) * PX_PER_MM)
