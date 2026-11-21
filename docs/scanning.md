@@ -1,7 +1,8 @@
 # Scanning website
 
 ```
-yarats-web --rat examples/test_example.json --key examples/example_sheets_key.json
+yarats-build examples/test_example.json examples/test_roster.json -o out
+yarats-web --rat examples/test_example.json --key out/ttm4100-2027v-rat03_key.json
 ```
 
 The terminal prints the links to open, each ending in `?t=<access code>`. Open one
@@ -9,9 +10,8 @@ once and that phone stays signed in for a week. The code is kept in
 `data/access_code.txt`, so it survives restarts.
 
 The key must be the one built together with the sheets you printed: sheet IDs are
-random, so a rebuilt PDF has new IDs. `examples/example_sheets.pdf` matches
-`examples/example_sheets_key.json`. When you build new sheets, use the
-`out/<rat id>_key.json` written in the same run.
+random, so a rebuilt PDF has new IDs: use the `out/<rat id>_key.json` written
+in the same run as the PDF.
 
 Pages: **Scan** (take a photo, fix flagged rows, confirm), **Sheets**
 (progress and every student; tap one to see or change any answer and its change

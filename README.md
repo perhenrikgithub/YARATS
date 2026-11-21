@@ -20,8 +20,6 @@ yarats/
                               status, store (SQLite, migrations), media (scan images)
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)
   examples/test_roster.json   four fictional students (teams are numbers)
-  examples/example_sheets.pdf printable sheets for those students (layout v2)
-  examples/example_sheets_key.json  the answer key that matches that PDF
   tests/                      pytest suite, incl. a simulated phone-scan round trip
   tests/images/               real pen-filled phone photos + expected.json + golden.json
   tests/js/                   the front end in jsdom (needs Node: cd tests/js && npm install)

@@ -73,7 +73,7 @@ It is no longer a prototype, and it mixes four jobs.
 | 5.2 | _done: shrunk to 2400 px on the long side (no reading changed, largest darkness shift 0.020); golden.json regenerated. The 17 MB originals are still in git history._ **Photo size in git**: `tests/images` is 17 MB for 5 photos (3.4 MB each, already committed). Decide before more are added: shrink to 2400 px on the long side (what the site itself sends to the server), or use Git LFS. Removing them from history later is painful. |
 | 5.3 | _done._ **Examples**: `examples/example_sheets.pdf` and its key are layout v1; rebuild as v2 (the README points to them). |
 | 5.4 | _done._ **README**: split the formats into `docs/` (`rat-file-format.md`, `sheet-layout.md`, `scanning.md`); the README keeps the quick start. |
-| 5.5 | _partly: scratch files removed; out/ builds and data/ left alone._ **Local housekeeping** (not in git): `out/` holds old builds and `_to_delete` folders; `data/` holds a test database with sheets from earlier keys. |
+| 5.5 | _done (2026-11-21): out/, data/ and the pen-test rosters and example PDF removed._ **Local housekeeping** (not in git): `out/` holds old builds and `_to_delete` folders; `data/` holds a test database with sheets from earlier keys. |
 
 ## Suggested order
 

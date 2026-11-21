@@ -1,5 +1,5 @@
 {
-  "about": "Real phone photos of filled-in sheet fronts, and what the scanner must read from them. Put each photo in this folder under its 'file' name; entries whose photo isn't here yet are skipped. Edit 'expected' to match what you actually marked. Row numbers are the printed question numbers and letters the printed letters (A = leftmost bubble). Sheets: out/pen_test2 (layout v2).",
+  "about": "Real phone photos of filled-in sheet fronts, and what the scanner must read from them. Put each photo in this folder under its 'file' name; entries whose photo isn't here yet are skipped. Edit 'expected' to match what you actually marked. Row numbers are the printed question numbers and letters the printed letters (A = leftmost bubble). Sheets: the pen_test2 build (layout v2), no longer kept.",
   "rules": {
     "single": "one bubble marked, e.g. {\"letter\": \"B\", \"type\": \"normal\"}; the type says how hard it was marked (next four rules)",
     "strong": "fully blacked in: must be read automatically as this letter",
