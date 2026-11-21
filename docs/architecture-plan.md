@@ -141,6 +141,11 @@ tests. Use test data only while a tunnel is open.
 
 ## Plan
 
+> **2026-11-21:** scanned PDFs from the campus printers become the main TA flow,
+> at a PC, with the phone as a second way in. [pdf-scanning-plan.md](pdf-scanning-plan.md)
+> has the new phase order; the table below still describes the content of
+> accounts, course data, Canvas and the tRAT.
+
 Each phase ends with something usable in class, and today's scanning keeps
 working throughout. **Deploying to the campus server** is a separate step, done
 whenever the server is ready (the same Compose file, plus the certificate and a
