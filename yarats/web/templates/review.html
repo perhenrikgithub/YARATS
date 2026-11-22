@@ -1,0 +1,14 @@
+{% extends "desk.html" %}{% set active = "sheets" %}
+{% block title %}Review{% endblock %}
+{% block content %}
+<div class="reviewbar">
+  <div class="grow">{% include "_progress.html" %}</div>
+  <div class="nav">
+    {% if prev %}<a class="btn small" href="/review/{{ prev }}" id="prev">◀ Previous</a>{% endif %}
+    {% if index %}<span class="meta">Flagged sheet {{ index }} of {{ total }}</span>{% endif %}
+    {% if next %}<a class="btn small" href="/review/{{ next }}" id="skip">Skip ▶</a>{% endif %}
+  </div>
+</div>
+<div id="review" data-sid="{{ sid }}" data-flagged="{{ 1 if index else 0 }}" data-left="{{ progress.flagged_left }}"></div>
+{% endblock %}
+{% block script %}<script>initReview(document.getElementById("review"));</script>{% endblock %}

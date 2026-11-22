@@ -1,7 +1,8 @@
 # YARATS — Yet Another RAT System
 
-Printable, scannable iRAT sheets, a phone scanner for TAs, and grading
-(later: tRAT, Canvas).
+Printable, scannable iRAT sheets; a website where TAs upload a scanned stack (or
+scan single sheets with a phone) and review what the scanner wasn't sure of; and
+grading (later: tRAT, Canvas).
 
 ```
 yarats/
@@ -17,11 +18,13 @@ yarats/
                               on tests/images)
   yarats/grading.py           printed letters -> canonical options -> points
   yarats/canvas.py            Canvas CSV files: gradebook and group exports in, grade upload out
-  yarats/web/                 scanning website (FastAPI): app, access, pages, api, sheets,
-                              status, store (SQLite, migrations), media (scan images)
+  yarats/web/                 website (FastAPI): app, access, pages, api, uploads (PDFs read
+                              in the background), sheets, status, store (SQLite, migrations),
+                              media (scan images); static/desk.js is the PC review screen
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)
   examples/test_roster.json   four fictional students (teams are numbers)
-  tests/                      pytest suite, incl. simulated phone photos and scanned PDFs
+  tests/                      pytest suite, incl. simulated phone photos and scanned PDFs;
+                              tests/demo.py builds a fictional class and its scanned stack
   tests/images/               real pen-filled phone photos + expected.json + golden.json
   tests/js/                   the front end in jsdom (needs Node: cd tests/js && npm install)
   docs/                       formats, sheet layout, scanning, plans
@@ -57,8 +60,8 @@ Unfilled questions give a warning and print empty; `--strict` refuses them.
   versions, thresholds and calibration
 - [docs/canvas.md](docs/canvas.md): roster and teams from Canvas exports, scores back by
   Grades > Import (no API)
-- [docs/scanning.md](docs/scanning.md): the scanning website, statuses, photos,
-  scanning from a phone
+- [docs/scanning.md](docs/scanning.md): the website: scanned PDFs at a PC, review,
+  statuses, scanning from a phone, a demo class
 - [docs/ta-app-ux-plan.md](docs/ta-app-ux-plan.md): what the TA app does and the
   planned dashboard
 - [docs/architecture-plan.md](docs/architecture-plan.md): the website (FastAPI, SQLite, Canvas

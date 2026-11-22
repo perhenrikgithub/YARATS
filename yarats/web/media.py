@@ -1,8 +1,10 @@
-"""Scan images on disk: the photo, the overlay and one crop per row.
+"""Scan images on disk: the photo (or scanned page), the overlay and one crop per row.
 
 Names are <sheet id>-<8 hex>[_overlay|_row<n>].jpg; the part before the suffix is
-the scan's "prefix", stored with the scan. Images are only kept while a sheet is
-in review: confirming (or retaking) a sheet deletes all of them.
+the scan's "prefix", stored with the scan. A phone photo's images are only kept
+while the sheet is in review: confirming (or retaking) it deletes all of them. A
+scanned page's images stay until the RAT is closed. A page of an upload that holds
+no readable sheet is saved alone as page-<upload>-<page>-<8 hex>.jpg.
 """
 from __future__ import annotations
 
@@ -14,7 +16,8 @@ import cv2
 
 from ..scan import SheetRead, block_overlay, row_crop
 
-NAME = re.compile(r"^[0-9A-Z]{9}-[0-9a-f]{8}(_overlay|_row\d{1,2})?\.jpg$")
+NAME = re.compile(r"^([0-9A-Z]{9}-[0-9a-f]{8}(_overlay|_row\d{1,2})?|page-\d+-\d+-[0-9a-f]{8})\.jpg$")
+PAGE_WIDTH = 1240             # px for a stored A4 page (150 dpi): enough to read a name or a mark
 
 
 class Media:
@@ -38,6 +41,12 @@ class Media:
                         [cv2.IMWRITE_JPEG_QUALITY, 85])
         return prefix
 
+    def save_page(self, upload_id: int, page: int, gray) -> str:
+        """A page that holds no readable sheet; returns its prefix."""
+        prefix = f"page-{upload_id}-{page}-{uuid4().hex[:8]}"
+        (self.folder / f"{prefix}.jpg").write_bytes(page_jpeg(gray))
+        return prefix
+
     def path(self, name: str) -> Path | None:
         """The file for a /media/<name> request, or None (bad name or no such file)."""
         p = self.folder / name
@@ -49,3 +58,11 @@ class Media:
 
     def files_of(self, sheet_id: str) -> list[Path]:
         return sorted(self.folder.glob(f"{sheet_id}-*.jpg"))
+
+
+def page_jpeg(gray) -> bytes:
+    """A scanned page, shrunk to PAGE_WIDTH, as JPEG bytes."""
+    h, w = gray.shape[:2]
+    if w > PAGE_WIDTH:
+        gray = cv2.resize(gray, (PAGE_WIDTH, round(h * PAGE_WIDTH / w)), interpolation=cv2.INTER_AREA)
+    return cv2.imencode(".jpg", gray, [cv2.IMWRITE_JPEG_QUALITY, 75])[1].tobytes()

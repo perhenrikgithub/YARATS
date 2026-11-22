@@ -1,0 +1,176 @@
+"use strict";
+/* YARATS at a PC: uploading scanned PDFs and reviewing flagged sheets.
+   Uses h, api, postJSON and post from app.js (loaded first).
+     initUploadForm   drop zone and file picker on the start page
+     initUploads      the Reading scans page: polls until every upload is read
+     Review           one sheet: what the scanner saw on the left, the rows on the right;
+                      keyboard: A-E answer, 0 blank, up/down move, Enter accept, left/right previous/skip */
+
+function initUploadForm(form) {
+  const input = $("#files", form), chosen = $("#chosen", form), send = $("#send", form), drop = $(".drop", form);
+  const show = () => {
+    const n = input.files.length;
+    chosen.textContent = n ? [...input.files].map((f) => f.name).join(", ") : "";
+    send.disabled = !n;
+  };
+  input.addEventListener("change", show);
+  for (const ev of ["dragenter", "dragover"]) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); });
+  for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const pdfs = [...e.dataTransfer.files].filter((f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf");
+    if (!pdfs.length) { chosen.textContent = "Only PDF files can be uploaded."; return; }
+    const dt = new DataTransfer();
+    pdfs.forEach((f) => dt.items.add(f));
+    input.files = dt.files;
+    show();
+  });
+  form.addEventListener("submit", () => { send.disabled = true; send.textContent = "Uploading…"; });
+}
+
+function initUploads(el) {
+  const ids = el.dataset.ids;
+  const tick = async () => {
+    const list = await api("/api/uploads" + (ids ? `?ids=${ids}` : ""));
+    if (!Array.isArray(list)) return setTimeout(tick, 3000);
+    for (const u of list) {
+      const card = el.querySelector(`[data-upload="${u.id}"]`);
+      if (!card) continue;
+      $(".bar span", card).style.width = `${u.pages ? (100 * u.done) / u.pages : 0}%`;
+      $(".count", card).textContent = `${u.done} of ${u.pages} pages read`;
+      $(".state", card).textContent = u.state === "reading" ? "reading…" : u.state;
+    }
+    const reading = list.some((u) => u.state === "reading");
+    if (reading) setTimeout(tick, 800);
+    else if (list.length && list.every((u) => u.state === "done")) location.href = "/sheets";
+  };
+  tick();
+}
+
+/* ---------- review ---------- */
+class Review {
+  constructor(el) {
+    this.el = el;
+    this.sid = el.dataset.sid;
+    this.inQueue = el.dataset.flagged === "1";      // a flagged sheet: accepting moves on to the next one
+    this.left = Number(el.dataset.left || 0);       // flagged sheets not finished (when the page loaded)
+    this.cur = null;            // position of the row the keyboard acts on
+    this.view = "block";        // left side: "block" (what the scanner saw) or "page"
+    document.addEventListener("keydown", (e) => this.key(e));
+    this.load();
+  }
+
+  async load() {
+    const s = await api(`/api/sheet/${this.sid}`);
+    if (s.ok === false) { this.el.replaceChildren(h("div", { class: "card error" }, s.hint || s.error)); return; }
+    this.show(s);
+  }
+
+  // Rows the TA has to look at: those the scanner flagged (also once answered), or
+  // every row of a sheet entered by hand.
+  flagged(s) { return s.rows.filter((r) => r.auto === "review" || r.auto === null); }
+  open(s) { return s.rows.filter((r) => r.final === null); }
+
+  show(s) {
+    this.s = s;
+    const flagged = this.flagged(s);
+    if (this.cur === null || !s.rows.some((r) => r.position === this.cur)) {
+      const first = this.open(s)[0] || flagged[0] || s.rows[0];
+      this.cur = first ? first.position : null;
+    }
+    this.el.replaceChildren(h("div", { class: "review" }, this.picture(s), this.side(s)));
+    const cur = this.el.querySelector(".rrow.cur");
+    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
+  }
+
+  picture(s) {
+    const src = this.view === "page" || !s.overlay ? s.image : s.overlay;
+    const tab = (v, label, ok) => h("button", { class: "tab" + (this.view === v ? " on" : ""), disabled: ok ? null : true,
+      onclick: () => { this.view = v; this.show(this.s); } }, label);
+    return h("div", { class: "picture" },
+      h("div", { class: "tabs2" }, tab("block", "What the scanner saw", !!s.overlay), tab("page", "Whole page", !!s.image)),
+      src ? h("a", { href: src, target: "_blank" }, h("img", { src, alt: "Scanned sheet" }))
+        : h("p", { class: "meta" }, "No image of this sheet: enter the answers from the paper."),
+      this.view === "block" && s.overlay ? h("p", { class: "fine" }, "Green = filled, orange = unsure, boxed rows are flagged.") : null);
+  }
+
+  side(s) {
+    const open = this.open(s);
+    const others = this.left - (this.inQueue && s.status !== "done" ? 1 : 0);   // flagged sheets after this one
+    const label = !this.inQueue ? "Back to the sheets"
+      : s.status === "done" ? (others > 0 ? "Next sheet" : "Back to the sheets")
+      : others > 0 ? "Accept and next sheet" : "Accept";
+    return h("div", { class: "side" },
+      h("div", { class: "head" },
+        h("div", {}, h("h2", {}, s.student.name), h("p", { class: "meta" }, `Team ${s.student.team} · ${s.sheet_id_display}`)),
+        h("span", { class: `badge ${s.status_badge}` }, s.status_label)),
+      s.blank ? h("p", { class: "note" }, "Blank sheet: no mark found anywhere, so it scores 0. Change a row if you see a mark.") : null,
+      h("div", { class: "rrows" }, s.rows.map((r) => this.row(s, r))),
+      h("div", { class: "accept" },
+        h("button", { class: "btn primary", id: "accept", disabled: open.length ? true : null, onclick: () => this.accept() },
+          open.length ? `Answer ${open.length === 1 ? "the open row" : `${open.length} open rows`} first` : label),
+        h("p", { class: "keys" }, "Keys: A–E answer · 0 blank · ↑ ↓ move · Enter accept · ← previous · → skip")));
+  }
+
+  row(s, r) {
+    const flagged = r.auto === "review";
+    const cls = "rrow" + (flagged ? " flagged" : "") + (r.final === null ? " open" : "") + (r.position === this.cur ? " cur" : "");
+    const answer = r.final === null ? "?" : r.final === "blank" ? "Blank" : r.final;
+    return h("div", { class: cls, onclick: () => { this.cur = r.position; this.show(this.s); } },
+      h("div", { class: "rhead" },
+        h("b", {}, r.position),
+        h("span", { class: "ans" }, answer),
+        flagged ? h("span", { class: "reason" }, r.reason_text || "Check this row") : null,
+        r.source === "ta" || r.source === "manual" ? h("span", { class: "tag" }, "set by TA") : null),
+      flagged && r.crop ? h("img", { class: "crop", src: r.crop, alt: `Row ${r.position} as scanned` }) : null,
+      h("div", { class: "choices" },
+        [...r.options].map((L) => h("button", { class: r.final === L ? "on" : null,
+          onclick: (e) => { e.stopPropagation(); this.answer(r.position, L); } }, L)),
+        h("button", { class: "blank" + (r.final === "blank" ? " on" : ""),
+          onclick: (e) => { e.stopPropagation(); this.answer(r.position, "blank"); } }, "Blank")));
+  }
+
+  async answer(position, value) {
+    const ns = await postJSON(`/api/sheet/${this.sid}/answer`, { position, value });
+    if (ns.ok === false) { alert(ns.hint || ns.error); return; }
+    const next = this.open(ns).find((r) => r.position > position) || this.open(ns)[0];
+    this.cur = next ? next.position : position;
+    this.show(ns);
+  }
+
+  async accept() {
+    if (this.open(this.s).length) return;
+    if (this.s.needs_confirm) {
+      const ns = await post(`/api/sheet/${this.sid}/confirm`);
+      if (ns.ok === false) { alert(ns.hint || ns.error); return; }
+    }
+    this.go(this.inQueue ? `/review?after=${this.sid}` : "/sheets");
+  }
+
+  go(url) { location.href = url; }
+
+  move(step) {
+    const list = this.flagged(this.s).length ? this.flagged(this.s) : this.s.rows;
+    const i = list.findIndex((r) => r.position === this.cur);
+    const next = list[Math.min(list.length - 1, Math.max(0, (i < 0 ? 0 : i + step)))];
+    if (next) { this.cur = next.position; this.show(this.s); }
+  }
+
+  key(e) {
+    if (!this.s || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    const k = e.key;
+    const row = this.s.rows.find((r) => r.position === this.cur);
+    if (/^[a-eA-E]$/.test(k) && row && row.options.includes(k.toUpperCase())) this.answer(row.position, k.toUpperCase());
+    else if (k === "0" && row) this.answer(row.position, "blank");
+    else if (k === "ArrowDown") this.move(1);
+    else if (k === "ArrowUp") this.move(-1);
+    else if (k === "Enter") this.accept();
+    else if (k === "ArrowLeft" && document.getElementById("prev")) this.go(document.getElementById("prev").href);
+    else if (k === "ArrowRight" && document.getElementById("skip")) this.go(document.getElementById("skip").href);
+    else return;
+    e.preventDefault();
+  }
+}
+
+function initReview(el) { return new Review(el); }

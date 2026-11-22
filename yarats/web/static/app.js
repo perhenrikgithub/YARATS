@@ -179,7 +179,7 @@ class ScanScreen {
     if (!p || p.expected === undefined) return;
     this.allScanned = p.missing === 0;
     this.progressEl.textContent = `${p.scanned} of ${p.expected} scanned`
-      + (p.needs_ta ? ` · ${p.needs_ta} need a TA` : "") + (p.to_confirm ? ` · ${p.to_confirm} to confirm` : "");
+      + (p.needs_ta ? ` · ${p.needs_ta} flagged` : "") + (p.to_confirm ? ` · ${p.to_confirm} to confirm` : "");
   }
   async refreshProgress() { this.showProgress(await api("/api/progress")); }
 
@@ -251,7 +251,7 @@ class ScanScreen {
     const retake = this.cameraButton("Retake photo", "btn wide", "discard", st);
     if (!st.needs_confirm) {                                     // confirmed
       this.actionsEl.replaceChildren(this.allScanned
-        ? h("a", { class: "btn primary wide", href: "/" }, "All sheets scanned · see sheets")
+        ? h("a", { class: "btn primary wide", href: "/sheets" }, "All sheets scanned · see sheets")
         : this.cameraButton("Scan next sheet", "btn primary wide"));
       this.idle(note || (this.allScanned ? "Confirmed. That was the last sheet." : "Confirmed. Ready for the next sheet."));
     } else if (st.pending.length) {                              // flagged rows left

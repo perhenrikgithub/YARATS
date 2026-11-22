@@ -1,8 +1,9 @@
-"""FastAPI app: scan iRAT sheets from a phone, review flagged rows, confirm.
+"""FastAPI app: upload scanned PDFs or scan with a phone, review flagged sheets.
 
     access.py   the access code (link with ?t=<code>, then a cookie)
-    pages.py    HTML pages, CSV export, scan images
-    api.py      JSON API for app.js
+    pages.py    HTML pages (start, uploads, sheets, review, phone pages), CSV, images
+    api.py      JSON API for app.js and desk.js
+    uploads.py  uploaded PDFs, read page by page in the background
     sheets.py   each sheet's state (status, rows, pending, score)
     status.py   statuses with their labels
     store.py    SQLite: scans, answers, change log
@@ -26,6 +27,7 @@ from .context import Context
 from .media import Media
 from .sheets import Sheets
 from .store import Store
+from .uploads import Uploads
 
 HERE = Path(__file__).resolve().parent
 
@@ -46,7 +48,8 @@ def create_app(rat_path: str | Path, key_path: str | Path, data_dir: str | Path,
     token = token or secrets.token_urlsafe(9)
 
     app = FastAPI(title="YARATS scanner", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.yarats = Context(rat, key.layout, store, media, sheets, templates)
+    uploads = Uploads(sheets, store, media, data / "uploads", key.layout)
+    app.state.yarats = Context(rat, key.layout, store, media, sheets, templates, uploads)
     app.state.token, app.state.store, app.state.rat = token, store, rat
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     require_access(app, token, templates)

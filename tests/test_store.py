@@ -62,4 +62,4 @@ def test_status():
     assert Status.of(True, [], True) is Status.DONE
     assert [s.value for s in sorted(Status, key=lambda s: s.order)] == \
         ["needs_ta", "to_confirm", "not_scanned", "done"]
-    assert {s.label for s in Status} == {"Needs TA", "Ready to confirm", "Not scanned", "Done"}
+    assert {s.label for s in Status} == {"Flagged", "Ready to confirm", "Not scanned", "Done"}

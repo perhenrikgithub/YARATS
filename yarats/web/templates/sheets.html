@@ -1,0 +1,105 @@
+{% extends "desk.html" %}{% set active = "sheets" %}
+{% block title %}Sheets{% endblock %}
+{% macro who(s) %}<span class="who"><b>{{ s.student.name }}</b><small>Team {{ s.student.team }}</small></span>{% endmacro %}
+{% block content %}
+{% if reviewed %}<div class="card ok"><b>All flagged sheets are done.</b>
+  {% if progress.missing %} {{ progress.missing }} student{{ 's' if progress.missing != 1 }} still without a sheet, below.{% endif %}</div>{% endif %}
+
+<section class="summary">
+  {% include "_progress.html" %}
+  {% if progress.flagged_left %}
+    <a class="btn primary cta" href="/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>
+  {% elif progress.flagged %}<p class="meta">All {{ progress.flagged }} flagged sheets reviewed.</p>{% endif %}
+</section>
+
+{% if unreadable %}
+<section id="unreadable">
+  <h2>Couldn't read <span class="count">{{ unreadable|length }}</span></h2>
+  <p class="meta">A page with a sheet on it, but its QR code or corner squares couldn't be read. Look at the name on the
+    page and pick the student; the page is then read again, or opened for entering by hand.</p>
+  <div class="pages">
+  {% for p in unreadable %}
+    <form class="card pagecard" method="post" action="/pages/{{ p.id }}/assign">
+      <a href="/media/{{ p.image }}.jpg" target="_blank"><img src="/media/{{ p.image }}.jpg" alt="Page {{ p.page }}"></a>
+      <small>Page {{ p.page }} · {{ p.message }}</small>
+      <select name="sheet_id" required>
+        <option value="">Whose sheet is this?</option>
+        {% for s in not_scanned %}<option value="{{ s.sheet_id }}">{{ s.student.name }} (team {{ s.student.team }})</option>{% endfor %}
+      </select>
+      <button class="btn" type="submit">Assign</button>
+    </form>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% for key in ["flagged", "clean", "blank"] %}{% set items = sections[key] %}
+{% if items %}
+<section id="{{ key }}">
+  <h2>{{ titles[key] }} <span class="count">{{ items|length }}</span></h2>
+  {% if key == "blank" %}<p class="meta">No mark anywhere on the sheet: scores 0. Open one if the thumbnail shows a faint mark.</p>{% endif %}
+  <ul class="list cols">
+  {% for s in items %}
+    <li><a href="/review/{{ s.sheet_id }}">
+      {% if key == "blank" and s.image %}<img class="thumb" src="{{ s.overlay or s.image }}" alt="">{% endif %}
+      {{ who(s) }}<span class="badge {{ s.status_badge }}">{{ s.status_label }}</span></a></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endfor %}
+
+{% if sections.not_scanned %}
+<section id="not_scanned">
+  <h2>Not scanned <span class="count">{{ sections.not_scanned|length }}</span></h2>
+  <p class="meta">No sheet for these students in any upload. Upload the missing pages, or decide here:
+    <b>Mark as 0</b>, or <b>Sheet missing</b> to enter the score by hand.</p>
+  <ul class="list cols actionlist">
+  {% for s in sections.not_scanned %}
+    <li>
+      {{ who(s) }}
+      <span class="rowactions">
+        <form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet"><input type="hidden" name="kind" value="zero">
+          <button class="btn small" type="submit">Mark as 0</button></form>
+        <details class="inline"><summary class="btn small">Sheet missing</summary>
+          <form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet" class="scoreform">
+            <input type="hidden" name="kind" value="score">
+            <label>Score <input name="points" type="number" min="0" max="{{ s.max_points }}" required> of {{ s.max_points }}</label>
+            <button class="btn small primary" type="submit">Save</button>
+            <a class="fine" href="/sheet/{{ s.sheet_id }}">or enter the answers</a>
+          </form></details>
+      </span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if sections.no_sheet %}
+<section id="no_sheet">
+  <h2>No sheet <span class="count">{{ sections.no_sheet|length }}</span></h2>
+  <ul class="list cols actionlist">
+  {% for s in sections.no_sheet %}
+    <li>{{ who(s) }}
+      <span class="rowactions"><span class="badge {{ s.status_badge }}">{{ s.status_label }}{% if s.no_sheet and s.no_sheet.kind == "score" %}: {{ s.points }}/{{ s.max_points }}{% endif %}</span>
+      {% if s.no_sheet %}<form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet/undo"><button class="btn small" type="submit">Undo</button></form>
+      {% else %}<a class="btn small" href="/sheet/{{ s.sheet_id }}">Open</a>{% endif %}</span></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="pagenotes">
+  {% if backs %}<details><summary>{{ backs|length }} page{{ 's' if backs|length != 1 }} without a sheet (back sides)</summary>
+    <p class="meta">Pages with no corner squares: usually the back of a sheet. A front too damaged to find would also land here.</p>
+    <div class="thumbs">{% for p in backs %}<a href="/media/{{ p.image }}.jpg" target="_blank" title="Page {{ p.page }}"><img src="/media/{{ p.image }}.jpg" alt="Page {{ p.page }}"></a>{% endfor %}</div></details>{% endif %}
+  {% if duplicates %}<details><summary>{{ duplicates|length }} sheet{{ 's' if duplicates|length != 1 }} scanned again, read the same</summary>
+    <p class="meta">Nothing changed for these. (A sheet that reads differently the second time is flagged.)</p></details>{% endif %}
+  {% if unknown %}<details><summary>{{ unknown|length }} page{{ 's' if unknown|length != 1 }} from another RAT</summary>
+    <div class="thumbs">{% for p in unknown %}<a href="/media/{{ p.image }}.jpg" target="_blank" title="Page {{ p.page }}: {{ p.message }}"><img src="/media/{{ p.image }}.jpg" alt="Page {{ p.page }}"></a>{% endfor %}</div></details>{% endif %}
+  {% if uploads %}<details><summary>Uploads ({{ uploads|length }})</summary><ul>
+    {% for u in uploads %}<li>{{ u.filename }} · {{ u.pages }} pages · {{ u.created[:16]|replace("T", " ") }}{% if u.state != "done" %} · {{ u.state }}{% endif %}</li>{% endfor %}
+  </ul></details>{% endif %}
+  <p class="foot"><a href="/export.csv">Download results (CSV)</a></p>
+</section>
+{% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% set active = "scan" %}
 {% block title %}Scan{% endblock %}
 {% block content %}
-<p id="progress" class="progress">{{ progress.scanned }} of {{ progress.expected }} scanned{% if progress.needs_ta %} · {{ progress.needs_ta }} need a TA{% endif %}{% if progress.to_confirm %} · {{ progress.to_confirm }} to confirm{% endif %}</p>
+<p id="progress" class="progress">{{ progress.scanned }} of {{ progress.expected }} scanned{% if progress.needs_ta %} · {{ progress.needs_ta }} flagged{% endif %}{% if progress.to_confirm %} · {{ progress.to_confirm }} to confirm{% endif %}</p>
 <label class="btn primary camera" for="photo">
   <span class="big">Take photo</span>
   <small>Whole top-left block in view, sheet flat, good light</small>

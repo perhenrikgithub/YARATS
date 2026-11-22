@@ -13,10 +13,10 @@ The key must be the one built together with the sheets you printed: sheet IDs ar
 random, so a rebuilt PDF has new IDs: use the `out/<rat id>_key.json` written
 in the same run as the PDF.
 
-Pages: **Scan** (take a photo, fix flagged rows, confirm), **Sheets**
-(progress and every student; tap one to see or change any answer and its change
-log), **Enter by hand** (type a sheet ID for a sheet that won't scan), and a CSV
-download. Data lives in `data/` (database and photos); delete the folder to start over.
+At a PC: **Start** (upload scanned PDFs), **Sheets** and **Review** (see
+"Scanned PDFs" below). On a phone: **Scan** (take a photo, fix flagged rows,
+confirm), one sheet's page (see or change any answer and its change log),
+**Enter by hand** (type a sheet ID for a sheet that won't scan). And a CSV download. Data lives in `data/` (database and photos); delete the folder to start over.
 
 Photos are kept only while a sheet is in review. Every scan waits for a TA to
 tap **Confirm** (or **Confirm and scan next**), which needs every flagged row
@@ -26,7 +26,7 @@ the change log stay in the database. A sheet that was scanned but never
 confirmed keeps its photos. **Retake photo** (on the scan result, before
 confirming) drops that scan: the sheet is not scanned again and the camera opens.
 
-Statuses (`yarats/web/status.py`): **Needs TA** (flagged rows), **Ready to
+Statuses (`yarats/web/status.py`): **Flagged** (rows for a TA), **Ready to
 confirm** (read cleanly, only the Confirm tap is left), **Not scanned**, **Done**.
 Once every sheet is scanned the scan screen offers **Confirm** instead of
 **Confirm and scan next**.
@@ -58,20 +58,49 @@ that way. Use one of these:
 "Take photo" opens the phone's own camera, which works over plain http. The page
 shrinks the photo before sending it and handles iPhone HEIC photos.
 
-## Scanned PDFs (command line for now)
+## Scanned PDFs (at a PC)
 
-A stack of sheets scanned on a printer comes as one PDF. Until the website
-takes uploads ([pdf-scanning-plan.md](pdf-scanning-plan.md), phase 1), read it
-from the command line:
+A stack of sheets scanned on a printer comes as one PDF. The start page (`/`)
+takes one or more PDFs; they are read in the background (about 0.2 s a page) and
+the page shows progress. **Sheets** (`/sheets`) then lists every student, by
+surname, in sections:
+
+| Section | Meaning | TA work |
+| --- | --- | --- |
+| Flagged | rows the reader wasn't sure of (also once answered: *Accepted*) | **Review**: one sheet at a time, then *Accept* |
+| Clean | every row read automatically | none: finished as it is read |
+| Blank | no mark anywhere | none: scores 0 |
+| Couldn't read | a page with a sheet, but no readable QR code | pick the student; the page is read again |
+| Not scanned | no sheet in any upload | upload it, **Mark as 0**, or **Sheet missing** (score by hand) |
+| No sheet | marked 0, a score by hand, or answers entered by hand | undo if the sheet turns up (a scan replaces it anyway) |
+
+The review screen shows what the scanner saw (or the whole page) beside the
+rows; flagged rows are open with their reason and a zoomed crop. Keys: `A`–`E`
+answer the current row, `0` is Blank, `↑`/`↓` move, `Enter` accepts and opens the
+next flagged sheet, `←`/`→` previous and skip.
+
+Page order and orientation don't matter. Back sides are skipped (listed at the
+bottom). A sheet scanned again that reads the same changes nothing; one that
+reads differently flags only the rows that differ. Images of scanned pages are
+kept (closing a RAT, which will delete them, comes with several RATs in the
+site). Scan at 300 dpi in grayscale; black-and-white modes erase faint marks.
+The blank cut-off and the thresholds are still those calibrated on phone photos
+until real scans have been checked.
+
+From the command line, without the site:
 
 ```
 yarats-scan-pdf scans.pdf --key out/<rat id>_key.json [--json summary.json]
 ```
 
-It prints the sheets as **Flagged** (rows for a TA), **Clean** and **Blank** (no
-mark anywhere: scores 0), then pages it couldn't read, sheets that aren't in the
-key, pages without a sheet (back sides), sheets scanned more than once, and
-students whose sheet wasn't in the PDF. Page order and orientation don't matter.
-Scan at 300 dpi in grayscale; black-and-white modes erase faint marks. Reading
-takes about 0.2 s a page. The blank cut-off and the thresholds are still those
-calibrated on phone photos until real scans have been checked (phase 4).
+### Trying it without a printer
+
+```
+python -m tests.demo out/demo --students 60
+python -m yarats.web --rat examples/test_example.json \
+    --key out/demo/ttm4100-2027v-rat03_key.json --data out/demo/data
+```
+
+then upload `out/demo/scans.pdf` on the start page. The demo is a fictional class:
+a shuffled two-sided scan with some pages upside down, a few flagged, blank and
+missing sheets, and one scuffed QR code.

@@ -269,6 +269,14 @@ until phase 3.
 | 5 | Server | Docker Compose and the campus VM (architecture plan, "Running it") | The site runs on campus with real data |
 | later | | Markdown import; Canvas; tRAT; phone dashboard with the same statuses | |
 
+**Phase 1, status 2026-11-21:** done, apart from what needs other phases:
+holding a sheet for one TA while another reviews (needs logins, phase 2), closing
+a RAT to delete its images (needs several RATs, phase 2), and moving the phone
+flow to the new rules (no Confirm for clean photos, photos kept until the RAT is
+closed), which goes with the phone dashboard. Until phase 2 there are no
+accounts: anyone with the access link can upload and review, and forms have no
+CSRF protection. Use test data only.
+
 Phase 4 can move up as soon as a printer is available. It changes thresholds,
 not code, so it fits between any two phases. It must come before the first real
 class is scanned, and phase 5 before real student data leaves a development machine.

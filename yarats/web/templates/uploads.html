@@ -1,0 +1,19 @@
+{% extends "desk.html" %}{% set active = "start" %}
+{% block title %}Reading scans{% endblock %}
+{% block content %}
+<h1>Reading scans</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div id="uploads" data-ids="{{ ids }}">
+{% for u in uploads %}
+  <div class="card" data-upload="{{ u.id }}">
+    <div class="head"><b>{{ u.filename }}</b><span class="meta state">{{ u.state }}</span></div>
+    <div class="bar"><span style="width: {{ (100 * u.done / u.pages) if u.pages else 0 }}%"></span></div>
+    <p class="barlabel count">{{ u.done }} of {{ u.pages }} pages read</p>
+    {% if u.error %}<p class="error">{{ u.error }}</p>{% endif %}
+  </div>
+{% else %}<p class="meta">No uploads yet. <a href="/">Upload scans</a>.</p>{% endfor %}
+</div>
+<p class="meta">You can leave this page: reading carries on, and the sheets appear as they are read.</p>
+<p><a class="btn" href="/sheets">See the sheets now</a></p>
+{% endblock %}
+{% block script %}<script>initUploads(document.getElementById("uploads"));</script>{% endblock %}

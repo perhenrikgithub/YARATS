@@ -50,6 +50,7 @@ REASONS = {
     "multiple": "More than one mark",
     "borderline": "Mark close to the limit. Check it",
     "unstable": "Scanner gave different readings for this row. Check it",
+    "rescan": "Read differently when the sheet was scanned again. Check it",
 }
 
 

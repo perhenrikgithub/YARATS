@@ -1,0 +1,4 @@
+<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ progress.expected }}" aria-valuenow="{{ progress.finished }}">
+  <span style="width: {{ (100 * progress.finished / progress.expected) if progress.expected else 0 }}%"></span>
+</div>
+<p class="barlabel"><b>{{ progress.finished }} of {{ progress.expected }}</b> sheets finished</p>

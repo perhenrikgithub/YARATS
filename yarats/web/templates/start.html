@@ -1,0 +1,44 @@
+{% extends "desk.html" %}{% set active = "start" %}
+{% block title %}Start{% endblock %}
+{% block content %}
+<div class="startgrid">
+  <form class="card upload" method="post" action="/uploads" enctype="multipart/form-data" id="upload">
+    <h2>Upload scans</h2>
+    <p class="meta">PDFs from the printer's scanner, one or several. Pages can be in any order and any way up;
+      the sheets say whose they are.</p>
+    <label class="drop" for="files">
+      <span class="big">Drop PDFs here</span>
+      <span>or click to choose files</span>
+      <span class="chosen" id="chosen"></span>
+    </label>
+    <input id="files" name="files" type="file" accept="application/pdf,.pdf" multiple hidden>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <div class="actions"><button class="btn primary" type="submit" id="send" disabled>Upload and read</button></div>
+    <p class="fine">Scanning on a campus printer for the first time? <a href="/help/scanning">How to scan</a>.</p>
+  </form>
+
+  <div class="stack">
+  <div class="card">
+    <h2>{{ rat.title }}</h2>
+    <p class="meta">{{ course.code }}{% if rat.date %} · {{ rat.date }}{% endif %}</p>
+    {% include "_progress.html" %}
+    {% if reading %}<p><a href="/uploads?ids={{ reading|map(attribute='id')|join(',') }}">Reading {{ reading|length }} upload{{ 's' if reading|length > 1 }}…</a></p>{% endif %}
+    <div class="actions">
+      {% if progress.flagged_left %}<a class="btn primary" href="/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>{% endif %}
+      <a class="btn" href="/sheets">See all sheets</a>
+    </div>
+  </div>
+
+  <div class="card muted">
+    <h2>Make a RAT</h2>
+    <p class="meta">Write questions and options here, with math and an image, and build the sheets.
+      Coming soon; for now RATs come from a file.</p>
+    <div class="actions">
+      <button class="btn" disabled>Make a RAT</button>
+      <button class="btn" disabled title="Later, once the format is known">Import from Markdown</button>
+    </div>
+  </div>
+  </div>
+</div>
+{% endblock %}
+{% block script %}<script>initUploadForm(document.getElementById("upload"));</script>{% endblock %}

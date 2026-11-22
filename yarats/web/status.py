@@ -7,7 +7,7 @@ from enum import Enum
 
 class Status(str, Enum):
     NEEDS_TA = "needs_ta"          # flagged rows: a TA has to judge them
-    TO_CONFIRM = "to_confirm"      # read cleanly, waiting for the Confirm tap
+    TO_CONFIRM = "to_confirm"      # nothing open, waiting for Confirm (phone) or Accept (PDF)
     NOT_SCANNED = "not_scanned"
     DONE = "done"
 
@@ -34,7 +34,21 @@ class Status(str, Enum):
         return cls.DONE if confirmed else cls.TO_CONFIRM
 
 
-_LABELS = {Status.NEEDS_TA: "Needs TA", Status.TO_CONFIRM: "Ready to confirm",
+_LABELS = {Status.NEEDS_TA: "Flagged", Status.TO_CONFIRM: "Ready to confirm",
            Status.NOT_SCANNED: "Not scanned", Status.DONE: "Done"}
 _BADGES = {Status.NEEDS_TA: "warn", Status.TO_CONFIRM: "info",
            Status.NOT_SCANNED: "muted", Status.DONE: "ok"}
+
+
+class Section(str, Enum):
+    """Where a sheet is listed on the Sheets page (a scanned PDF's view of a RAT)."""
+    FLAGGED = "flagged"            # its scan sent rows to a TA (also once they are answered)
+    CLEAN = "clean"                # every row read automatically
+    BLANK = "blank"                # no mark anywhere: scores 0
+    NO_SHEET = "no_sheet"          # never scanned, but finished by a TA: marked 0, score or answers by hand
+    NOT_SCANNED = "not_scanned"
+
+    @property
+    def title(self) -> str:
+        return {"flagged": "Flagged", "clean": "Clean", "blank": "Blank", "no_sheet": "No sheet",
+                "not_scanned": "Not scanned"}[self.value]

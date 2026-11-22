@@ -27,3 +27,14 @@ def test_front_end_snapshot():
         diff = "".join(difflib.unified_diff(want.splitlines(True), run.stdout.splitlines(True),
                                             "app.snapshot.txt", "now", n=2))
         pytest.fail("front end changed:\n" + diff[:4000])
+
+
+def test_review_screen():
+    """desk.js: the review screen and its keyboard (tests/js/desk.test.mjs asserts)."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js not installed")
+    if not (JS / "node_modules" / "jsdom").is_dir():
+        pytest.skip("jsdom not installed: cd tests/js && npm install")
+    run = subprocess.run([node, str(JS / "desk.test.mjs")], capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr

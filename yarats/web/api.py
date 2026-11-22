@@ -1,5 +1,5 @@
-"""JSON API used by app.js: progress, one sheet, scan a photo, set an answer,
-confirm, retake (discard)."""
+"""JSON API used by app.js and desk.js: progress, one sheet, scan a photo, set an
+answer, confirm (accept), retake (discard), uploads in progress."""
 from __future__ import annotations
 
 import cv2
@@ -94,8 +94,10 @@ def confirm(request: Request, sid: str):
         qs = ", ".join(map(str, pending))
         return {"ok": False, "error": "rows still open", "pending": pending,
                 "hint": f"Choose an answer for question{'s' if len(pending) > 1 else ''} {qs} first."}
+    scan = c.store.latest_scan(sid)
     c.store.confirm(sid)
-    c.sheets.drop_images(sid)
+    if scan and not scan["page_id"]:          # a phone photo goes; a scanned page stays until the RAT closes
+        c.sheets.drop_images(sid)
     return _with_progress(c, sid)
 
 
@@ -112,3 +114,13 @@ def discard(request: Request, sid: str):
     c.store.discard_scan(sid)
     c.sheets.drop_images(sid)
     return _with_progress(c, sid)
+
+
+@router.get("/uploads")
+def uploads(request: Request, ids: str = ""):
+    """Uploads and how far they are read (all, or those in `ids`, comma-separated)."""
+    c = ctx(request)
+    wanted = {int(i) for i in ids.split(",") if i.strip().isdigit()}
+    return [{"id": u["id"], "filename": u["filename"], "pages": u["pages"], "done": u["done"],
+             "state": u["state"], "error": u["error"]}
+            for u in c.store.uploads() if not wanted or u["id"] in wanted]

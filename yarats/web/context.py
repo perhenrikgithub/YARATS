@@ -11,6 +11,7 @@ from ..sheet_ids import normalise
 from .media import Media
 from .sheets import Sheets
 from .store import Store
+from .uploads import Uploads
 
 
 @dataclass
@@ -21,6 +22,7 @@ class Context:
     media: Media
     sheets: Sheets
     templates: Jinja2Templates
+    uploads: Uploads
 
     def known(self, sid: str) -> str:
         """The normalised sheet id, or 404 if it isn't in the answer key."""

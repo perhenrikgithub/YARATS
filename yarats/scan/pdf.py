@@ -61,12 +61,14 @@ def page_count(pdf: bytes | str | Path) -> int:
         doc.close()
 
 
-def render_pages(pdf: bytes | str | Path, dpi: int = DPI) -> Iterator[np.ndarray]:
-    """Each page as a grayscale image, one at a time (a 300 dpi page is ~9 MB)."""
+def render_pages(pdf: bytes | str | Path, dpi: int = DPI, start: int = 0) -> Iterator[np.ndarray]:
+    """Each page from index `start` on, as a grayscale image, one at a time (a 300 dpi
+    page is ~9 MB)."""
     import pypdfium2 as pdfium
     doc = pdfium.PdfDocument(pdf)
     try:
-        for page in doc:
+        for i in range(start, len(doc)):
+            page = doc[i]
             bitmap = page.render(scale=dpi / 72, grayscale=True)
             yield bitmap.to_numpy().copy()
             bitmap.close()
@@ -98,9 +100,10 @@ def read_page(gray: np.ndarray, lookup: Lookup, page: int = 1,
 
 
 def read_pdf(pdf: bytes | str | Path, lookup: Lookup, dpi: int = DPI,
-             thresholds: Thresholds = DEFAULT) -> Iterator[PageRead]:
-    """Read every page, in order, one at a time (so a caller can show progress)."""
-    for n, gray in enumerate(render_pages(pdf, dpi), start=1):
+             thresholds: Thresholds = DEFAULT, start: int = 0) -> Iterator[PageRead]:
+    """Read every page from index `start` on, in order, one at a time (so a caller
+    can show progress, or carry on after a restart)."""
+    for n, gray in enumerate(render_pages(pdf, dpi, start), start=start + 1):
         yield read_page(gray, lookup, n, thresholds)
 
 
