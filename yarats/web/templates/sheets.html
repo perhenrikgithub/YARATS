@@ -2,6 +2,12 @@
 {% block title %}Sheets{% endblock %}
 {% macro who(s) %}<span class="who"><b>{{ s.student.name }}</b><small>Team {{ s.student.team }}</small></span>{% endmacro %}
 {% block content %}
+{% if view.state == "draft" %}
+<h1>{{ rat.title }}</h1>
+{% if rat.warnings %}<div class="card alert"><b>The RAT file has things to look at</b><ul>
+  {% for w in rat.warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
+{% include "_build.html" %}
+{% else %}
 {% if view.state == "closed" %}<div class="card"><b>This RAT is closed.</b> Its scores are final and its scan images
   have been deleted. Answers can still be changed; every change is logged.</div>{% endif %}
 {% if reviewed %}<div class="card ok"><b>All flagged sheets are done.</b>
@@ -91,6 +97,8 @@
 </section>
 {% endif %}
 
+{% include "_build.html" %}
+
 <section class="pagenotes">
   {% if backs %}<details><summary>{{ backs|length }} page{{ 's' if backs|length != 1 }} without a sheet (back sides)</summary>
     <p class="meta">Pages with no corner squares: usually the back of a sheet. A front too damaged to find would also land here.</p>
@@ -108,4 +116,6 @@
   </form>
   {% endif %}
 </section>
+{% endif %}
 {% endblock %}
+{% block script %}{% if building %}<script>setTimeout(() => location.reload(), 3000);</script>{% endif %}{% endblock %}

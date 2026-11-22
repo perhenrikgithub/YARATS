@@ -43,16 +43,23 @@
       comes from its file.</p>
     <div class="actions">
       <a class="btn" href="/courses/{{ course.id }}/rats/new">Add a RAT</a>
+      <a class="btn" href="/courses/{{ course.id }}/students">Students</a>
       <a class="btn" href="/courses/{{ course.id }}/staff">Staff</a>
       <button class="btn" disabled title="Later, once the format is known">Import from Markdown</button>
     </div>
   </div>
   {% endif %}
 
-  {% if drafts or closed %}
-  <details class="card older"><summary>Other RATs ({{ drafts|length + closed|length }})</summary>
+  {% for v in drafts %}
+    <div class="card">
+      <h2><a class="plain" href="/rats/{{ v.id }}">{{ v.rat.title }}</a></h2>
+      <p class="meta">No sheets yet.</p>
+      <div class="actions"><a class="btn" href="/rats/{{ v.id }}">{{ 'Build its sheets' if role == 'admin' else 'Open' }}</a></div>
+    </div>
+  {% endfor %}
+  {% if closed %}
+  <details class="card older"><summary>Closed RATs ({{ closed|length }})</summary>
     <ul>
-    {% for v in drafts %}<li>{{ v.rat.title }} <small class="meta">draft: no sheets yet</small></li>{% endfor %}
     {% for v in closed %}<li><a href="/rats/{{ v.id }}">{{ v.rat.title }}</a> <small class="meta">closed {{ v.row.closed_at[:10] }}</small></li>{% endfor %}
     </ul>
   </details>

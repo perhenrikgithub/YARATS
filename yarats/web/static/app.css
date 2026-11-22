@@ -191,3 +191,11 @@ details.inline[open] > summary { background: var(--bg); }
 .actionlist select { min-height: 32px; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; }
 .list .pad { padding: 14px 16px; color: var(--muted); }
 code { font-size: .92em; background: var(--bg); padding: 1px 4px; border-radius: 4px; }
+.changes { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
+.list li.left { opacity: .55; }
+.builds { margin: 8px 0; padding-left: 20px; }
+.busy::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px;
+       border: 2px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+pre.log { white-space: pre-wrap; font-size: 12px; max-height: 200px; overflow: auto; background: var(--bg); padding: 8px; border-radius: 6px; }
+#sheets .actions form { margin: 0; }

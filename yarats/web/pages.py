@@ -113,7 +113,12 @@ def rat_page(request: Request, rat_id: str, reviewed: int = 0):
     states = view.sheets.states()
     sections = view.sheets.sections(states)
     pages = c.store.pages(rat_id=view.id, course_id=view.course_id)
+    builds = c.store.builds(view.id)
     return page(request, c, "sheets.html", view=view, rat=view.rat, progress=view.sheets.progress(states),
+                builds=builds, building=any(b["state"] == "building" for b in builds),
+                active=len(c.builds.students(view.id)),
+                missing=len(c.builds.students(view.id, missing=True)) if view.state == "printed" else 0,
+                answered=c.store.rat_has_answers(view.id),
                 course=c.store.course(view.course_id), sections=sections,
                 titles={s.value: s.title for s in Section}, reviewed=reviewed,
                 role=role_in(c.store, require_user(request), view.course_id),
@@ -126,15 +131,19 @@ def rat_page(request: Request, rat_id: str, reviewed: int = 0):
 
 @router.get("/rats/{rat_id}/review")
 def review_next(request: Request, rat_id: str, after: str = ""):
-    """The next flagged sheet that isn't finished (by surname, after `after`)."""
-    view = ctx(request).rat_for(request, rat_id)
+    """The next flagged sheet that isn't finished (by surname, after `after`) and that
+    no other TA has open. If the only ones left are open elsewhere, the first of them."""
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    me = require_user(request)["id"]
     states = view.sheets.states()
     order = view.sheets.flagged_order(states)
     done = {st["sheet_id"] for st in states if st["status"] == Status.DONE.value}
+    held = {sid for sid, h in c.store.holds().items() if h["user_id"] != me}
     start = order.index(after) + 1 if after in order else 0
-    for sid in order[start:] + order[:start]:
-        if sid not in done:
-            return back(f"/review/{sid}")
+    left = [sid for sid in order[start:] + order[:start] if sid not in done]
+    for sid in [s for s in left if s not in held] + left:
+        return back(f"/review/{sid}")
     return back(f"/rats/{view.id}?reviewed=1")
 
 
@@ -175,10 +184,18 @@ def review_page(request: Request, sid: str):
     place in the review queue; for a sheet never scanned, for entering by hand."""
     c = ctx(request)
     view, sid = c.sheet_for(request, sid)
+    me = require_user(request)["id"]
     states = view.sheets.states()
     order = view.sheets.flagged_order(states)
     i = order.index(sid) if sid in order else None
-    return page(request, c, "review.html", sid=sid, view=view, rat=view.rat,
+    open_elsewhere = None
+    if i is not None and next(st for st in states if st["sheet_id"] == sid)["status"] != Status.DONE.value:
+        hold = c.store.holds().get(sid)
+        if hold and hold["user_id"] != me:
+            open_elsewhere = hold["name"]               # say so; working on it anyway is allowed
+        else:
+            c.store.hold(sid, me)                       # others' "next sheet" skips it for 10 minutes
+    return page(request, c, "review.html", sid=sid, view=view, rat=view.rat, open_elsewhere=open_elsewhere,
                 course=c.store.course(view.course_id),
                 progress=view.sheets.progress(states), changes=c.store.changes(sid),
                 index=None if i is None else i + 1, total=len(order),

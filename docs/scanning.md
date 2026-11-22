@@ -40,6 +40,25 @@ Someone who isn't on a course gets "not found" for its pages, scans and images.
 Every form and API call carries a CSRF token, and five wrong passwords for one
 e-mail address block signing in with it for a quarter of an hour.
 
+## Students and sheets
+
+**Students** (course page, admins): upload the Canvas group roster (People ›
+Groups › the group set › Import › *Download Course Roster CSV*, or a roster
+.json). The page shows what would change (new students, team changes, students no
+longer in the file, students without a team) before anything is saved. Students
+are matched on their Canvas id; "Team 3" becomes team 3. A student missing from a
+new file is marked as having left: their sheets and scores stay, they get no new
+sheets.
+
+**Building sheets** (a RAT's page, admins): *Build sheets* gives every active
+student a personal sheet (name and team, questions and options in their own
+order, a new sheet id) and stores the answer key; the PDF is built with pdflatex
+in the background and can be downloaded by the course's staff. Print it two-sided.
+Students who join later get *Build sheets for N students without one*: only their
+sheets are added. *Build all again* is possible until the first answer is in
+(printed sheets then stop scanning: new ids). A RAT whose sheets were built with
+`yarats-build` comes in with its answer key instead (*Add a RAT*).
+
 ## Uploading and reviewing
 
 A stack of sheets scanned on a printer comes as one PDF. The course page
@@ -64,7 +83,9 @@ The review screen (`/review/<sheet id>`) shows what the scanner saw (or the
 whole page) beside the rows; flagged rows are open with their reason and a
 zoomed crop. Keys: `A`–`E` answer the current row, `0` is Blank, `↑`/`↓` move,
 `Enter` accepts and opens the next flagged sheet, `←`/`→` previous and skip. A
-sheet's change log is under it.
+sheet's change log is under it. A flagged sheet open in one TA's review screen
+is held for them for 10 minutes (renewed while they answer, ended by *Accept*):
+another TA's *next sheet* skips it, and opening it anyway shows who has it.
 
 Back sides are skipped (listed at the bottom of the sheet list). A sheet scanned
 again that reads the same changes nothing; one that reads differently flags only

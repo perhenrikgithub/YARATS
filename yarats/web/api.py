@@ -35,6 +35,9 @@ def answer(request: Request, sid: str, body: AnswerIn):
     user = require_user(request)
     c.store.set_answer(sid, body.position, body.value, "ta" if c.store.latest_scan(sid) else "manual",
                        user["id"])
+    hold = c.store.holds().get(sid)
+    if hold and hold["user_id"] == user["id"]:
+        c.store.hold(sid, user["id"])                   # still working on it: ten more minutes
     return view.sheets.state(sid)
 
 

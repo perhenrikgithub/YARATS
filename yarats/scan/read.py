@@ -20,10 +20,16 @@ def read_qr(flat: np.ndarray, lay: Layout) -> str:
     m = 3  # quiet zone in mm
     crop = flat[int((y - m) * PX_PER_MM):int((y + s + m) * PX_PER_MM),
                 int((x - m) * PX_PER_MM):int((x + s + m) * PX_PER_MM)]
-    det = cv2.QRCodeDetector()
     text = ""
-    for img in (crop, cv2.resize(crop, None, fx=0.5, fy=0.5), cv2.GaussianBlur(crop, (3, 3), 0)):
-        text, _, _ = det.detectAndDecode(img)
+    # OpenCV's ArUco-based QR detector finds codes the classic one misses (about 1 in
+    # 300 simulated scans failed with the classic one alone); the classic one stays as
+    # a fallback. Each tries the crop, half size and slightly blurred.
+    variants = (crop, cv2.resize(crop, None, fx=0.5, fy=0.5), cv2.GaussianBlur(crop, (3, 3), 0))
+    for det in (cv2.QRCodeDetectorAruco(), cv2.QRCodeDetector()):
+        for img in variants:
+            text, _, _ = det.detectAndDecode(img)
+            if text:
+                break
         if text:
             break
     if not text:

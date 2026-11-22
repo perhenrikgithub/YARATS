@@ -1,8 +1,11 @@
 """Running a course: its staff and its RATs (course admins), and courses (site admins).
 
     /courses/<id>/staff       add a TA or admin, change a role, remove, new password link
-    /courses/<id>/rats/new    add a RAT from its file (and, until sheets are built in the
-                              site, the answer key of sheets built with yarats-build)
+    /courses/<id>/students    the roster: upload the Canvas group roster, see what changes,
+                              confirm (teams change, new students join, others leave)
+    /courses/<id>/rats/new    add a RAT from its file (and, for sheets built outside the
+                              site with yarats-build, their answer key)
+    /rats/<id>/build          build the RAT's sheets (all, or only students without one)
     /admin/courses            create a course and its first admin (site admins)
 
 Adding someone who has no account creates one and gives a one-time link (shown
@@ -13,15 +16,19 @@ account that reaches further than their own courses.
 from __future__ import annotations
 
 import json
+import secrets
+import tempfile
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from ..key import AnswerKey
-from ..ratfile import RatFileError, parse_rat
-from .auth import ROLES, csrf_protect, new_invite, require_site_admin, role_in
+from ..ratfile import RatFileError, Student, load_roster, parse_rat
+from .auth import ROLES, csrf_protect, new_invite, require_site_admin, require_user, role_in
 from .context import ctx
 from .rats import course_slug
+from .sheets import surname_key
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 MAX_FILE = 5 * 1024 * 1024
@@ -100,6 +107,83 @@ def password_link(request: Request, course_id: str, user_id: int):
                             "Their old password works until they use it.")
 
 
+# ---- students ------------------------------------------------------------------------
+def _students_page(request: Request, course_id: str, status: int = 200, **values) -> HTMLResponse:
+    c = ctx(request)
+    course, _user = c.course(request, course_id, need="admin")
+    students = sorted(c.store.enrollments(course_id).values(),
+                      key=lambda r: (not r["active"], Student("", "", "", r["team"]).team_sort_key,
+                                     surname_key(r["name"])))
+    return c.templates.TemplateResponse(request, "students.html", {
+        "course": course, "students": students, "preview": None, "error": "", **values}, status_code=status)
+
+
+@router.get("/courses/{course_id}/students", response_class=HTMLResponse)
+def students_page(request: Request, course_id: str):
+    return _students_page(request, course_id)
+
+
+def _pending(c, token: str) -> Path:
+    if not token.replace("-", "").replace("_", "").isalnum():
+        raise HTTPException(404, "Not found")
+    return c.data / "tmp" / f"roster-{token}.json"
+
+
+@router.post("/courses/{course_id}/students/preview", response_class=HTMLResponse)
+def roster_preview(request: Request, course_id: str, roster: UploadFile = File(...)):
+    """What the roster file would change, before anything is saved."""
+    c = ctx(request)
+    c.course(request, course_id, need="admin")
+    suffix = ".csv" if (roster.filename or "").lower().endswith(".csv") else ".json"
+    raw = roster.file.read(MAX_FILE + 1)
+    try:
+        if len(raw) > MAX_FILE:
+            raise RatFileError("the file is too large")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / f"roster{suffix}"
+            path.write_bytes(raw)
+            students = load_roster(path)
+    except (RatFileError, KeyError, ValueError, UnicodeDecodeError) as e:
+        return _students_page(request, course_id, 422, error=f"{roster.filename}: {e}")
+    if not students:
+        return _students_page(request, course_id, 422, error=f"{roster.filename} lists no students.")
+    now = c.store.enrollments(course_id)
+    ids = {s.id for s in students}
+    preview = {
+        "new": [s for s in students if s.id not in now or not now[s.id]["active"]],
+        "moved": [(s, now[s.id]["team"]) for s in students
+                  if s.id in now and now[s.id]["active"] and now[s.id]["team"] != s.team],
+        "left": [r for r in now.values() if r["active"] and r["id"] not in ids],
+        "same": sum(1 for s in students
+                    if s.id in now and now[s.id]["active"] and now[s.id]["team"] == s.team),
+        "teams": len({s.team for s in students if s.team}), "count": len(students),
+        "no_team": [s for s in students if not s.team], "file": roster.filename,
+    }
+    token = secrets.token_urlsafe(12)
+    pending = _pending(c, token)
+    pending.parent.mkdir(parents=True, exist_ok=True)
+    pending.write_text(json.dumps({"course": course_id, "students": [s.__dict__ for s in students]}))
+    return _students_page(request, course_id, preview=preview, token=token)
+
+
+@router.post("/courses/{course_id}/students/apply")
+def roster_apply(request: Request, course_id: str, token: str = Form(...)):
+    c = ctx(request)
+    c.course(request, course_id, need="admin")
+    pending = _pending(c, token)
+    if not pending.is_file():
+        return _students_page(request, course_id, 410,
+                              error="That preview has expired. Upload the file again.")
+    data = json.loads(pending.read_text())
+    pending.unlink()
+    if data["course"] != course_id:
+        raise HTTPException(404, "Not found")
+    c.store.save_students(course_id, [Student(**s) for s in data["students"]], deactivate_others=True)
+    for view in c.rats.all(course_id):
+        c.rats.changed(view.id)                     # teams in the sheet lists
+    return RedirectResponse(f"/courses/{course_id}/students", status_code=303)
+
+
 # ---- RATs --------------------------------------------------------------------------
 def _rat_page(request: Request, course_id: str, status: int = 200, error: str = "") -> HTMLResponse:
     c = ctx(request)
@@ -141,7 +225,7 @@ def add_rat(request: Request, course_id: str, rat_file: UploadFile = File(...),
             c.rats.import_key(key)
     except (RatFileError, KeyError, TypeError) as e:
         return _rat_page(request, course_id, 422, error=str(e))
-    return RedirectResponse(f"/rats/{rat.id}" if key else f"/courses/{course_id}", status_code=303)
+    return RedirectResponse(f"/rats/{rat.id}", status_code=303)       # with no key: build its sheets there
 
 
 # ---- courses (site admins) -----------------------------------------------------------
@@ -179,3 +263,30 @@ def create_course(request: Request, code: str = Form(""), semester: str = Form("
             note += f" {person['name']} is its admin."
         c.store.set_role(cid, uid, "admin")
     return courses_page(request, link=link, note=note)
+
+
+# ---- building sheets -------------------------------------------------------------------
+@router.post("/rats/{rat_id}/build")
+def build_sheets(request: Request, rat_id: str, missing: int = Form(0)):
+    """Build the RAT's sheets: all (no answers yet), or only students without one."""
+    c = ctx(request)
+    view = c.rat_for(request, rat_id, need="admin")
+    try:
+        c.builds.start(view.id, require_user(request)["id"], missing=bool(missing))
+    except RatFileError as e:
+        raise HTTPException(409, str(e)) from e
+    return RedirectResponse(f"/rats/{view.id}#sheets", status_code=303)
+
+
+@router.get("/builds/{build_id}/sheets.pdf")
+def build_pdf(request: Request, build_id: int):
+    """A build's PDF, for the course's staff (TAs print too)."""
+    c = ctx(request)
+    b = c.store.build(build_id)
+    if b is None:
+        raise HTTPException(404, "Not found")
+    view = c.rat_for(request, b["rat_id"])
+    path = c.builds.pdf(build_id)
+    if path is None:
+        raise HTTPException(404, "Not found")
+    return FileResponse(path, media_type="application/pdf", filename=f"{view.id}_sheets_{build_id}.pdf")

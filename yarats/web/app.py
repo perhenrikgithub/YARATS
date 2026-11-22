@@ -7,6 +7,7 @@ reader flagged; course admins add staff and RATs.
     api.py      JSON API for desk.js
     rats.py     the RATs with their answer keys and sheet states
     uploads.py  uploaded PDFs, read page by page in the background
+    builds.py   a RAT's sheets built with pdflatex in the background
     sheets.py   each sheet's state (status, section, rows, score)
     status.py   statuses and sections
     store.py    reads and writes; db.py: the tables and migrations
@@ -24,6 +25,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import admin, api, auth, pages
+from .builds import Builds
 from .context import Context
 from .media import Media
 from .rats import Rats
@@ -56,12 +58,13 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
     if rat_path and key_path:
         rats.import_files(rat_path, key_path)
     uploads = Uploads(rats, store, media, data / "uploads")
+    builds = Builds(rats, store, data / "builds")
     templates = Jinja2Templates(directory=HERE / "templates", context_processors=[auth.template_context])
     if https is None:
         https = os.environ.get("YARATS_HTTPS") == "1"
 
     app = FastAPI(title="YARATS", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.yarats = Context(store, media, rats, uploads, templates)
+    app.state.yarats = Context(store, media, rats, uploads, builds, templates, data)
     app.add_middleware(SessionMiddleware, secret_key=secret_key(data), session_cookie="yarats_session",
                        max_age=auth.SESSION_HOURS * 3600, same_site="lax", https_only=https)
     app.add_exception_handler(auth.NotSignedIn, auth.not_signed_in)

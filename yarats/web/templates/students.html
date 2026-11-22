@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<h1>Students of {{ course.code }} {{ course.semester }}</h1>
+{% if error %}<div class="card error">{{ error }}</div>{% endif %}
+
+{% if preview %}
+<form class="card alert" method="post" action="/courses/{{ course.id }}/students/apply">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token }}">
+  <h2>{{ preview.file }}: {{ preview.count }} students in {{ preview.teams }} teams</h2>
+  <p class="meta">Nothing is saved yet. This is what the file would change:</p>
+  <ul class="changes">
+    <li><b>{{ preview.new|length }} new</b>{% if preview.new %}: {% for s in preview.new %}{{ s.name }}{{ ", " if not loop.last }}{% endfor %}{% endif %}</li>
+    <li><b>{{ preview.moved|length }} change team</b>{% if preview.moved %}: {% for s, old in preview.moved %}{{ s.name }} ({{ old or "no team" }} → {{ s.team or "no team" }}){{ ", " if not loop.last }}{% endfor %}{% endif %}</li>
+    <li><b>{{ preview.left|length }} not in the file</b>{% if preview.left %}: {% for r in preview.left %}{{ r.name }}{{ ", " if not loop.last }}{% endfor %}.
+      They are marked as having left; their sheets and scores stay, and they get no new sheets{% endif %}</li>
+    <li>{{ preview.same }} unchanged</li>
+    {% if preview.no_team %}<li class="error">{{ preview.no_team|length }} without a team: {% for s in preview.no_team %}{{ s.name }}{{ ", " if not loop.last }}{% endfor %}</li>{% endif %}
+  </ul>
+  <div class="actions"><button class="btn primary" type="submit">Save these changes</button>
+    <a class="btn" href="/courses/{{ course.id }}/students">Cancel</a></div>
+  <p class="fine">Sheets already built keep the team printed on them; new sheets use the new teams.</p>
+</form>
+{% endif %}
+
+<form class="card" method="post" action="/courses/{{ course.id }}/students/preview" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ 'Update' if students else 'Add' }} the roster</h2>
+  <p class="meta">In Canvas: People › Groups › the group set with the teams › Import › <i>Download Course Roster
+    CSV</i>. Students are matched on their Canvas id; teams named "Team 3" (or Group, Gruppe, Lag) become 3.
+    You see what changes before anything is saved.</p>
+  <label>Roster file <small>the Canvas group roster (.csv), or a roster .json</small>
+    <input name="roster" type="file" accept=".csv,.json,text/csv,application/json" required></label>
+  <div class="actions"><button class="btn primary" type="submit">Show what changes</button></div>
+</form>
+
+{% if students %}
+<h2>{{ students|selectattr("active")|list|length }} students</h2>
+<ul class="list cols">
+{% for s in students %}
+  <li class="pad{{ ' left' if not s.active }}"><span class="who"><b>{{ s.name }}</b>
+    <small>{% if s.team %}Team {{ s.team }}{% else %}no team{% endif %} · {{ s.login }}{% if not s.active %} · left the course{% endif %}</small></span></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

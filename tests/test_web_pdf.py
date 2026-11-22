@@ -225,3 +225,31 @@ def test_two_rats_in_one_upload_and_closing(env, tmp_path, roster):
 
     c.post("/rats/test-rat/close")
     assert not pdf.exists()                                   # nothing open left in the first upload
+
+
+def test_two_tas_review_different_sheets(env):
+    """A flagged sheet open in one TA's review screen is skipped by the other's
+    "next sheet"; opening it anyway shows who has it."""
+    ta1 = env["make_app"]()
+    ta2 = TestClient(ta1.app)
+    sign_in(ta2, "second.ta@example.com", course=COURSE)
+    sids = [s["sheet_id"] for s in env["key"]["sheets"]]
+    upload(ta1, env["pdf"](env["front"](0, change_rows=(2,))[0], env["front"](1, change_rows=(3,))[0]))
+    first, second = (ta1.app.state.yarats.rats.get(env["rat"]).sheets.flagged_order(
+        ta1.app.state.yarats.rats.get(env["rat"]).sheets.states()))
+    assert {first, second} == set(sids[:2])
+
+    r1 = ta1.get(f"/rats/{env['rat']}/review", follow_redirects=False)
+    assert r1.headers["location"] == f"/review/{first}"
+    assert "has this sheet open" not in ta1.get(r1.headers["location"]).text      # ta1 now holds it
+    r2 = ta2.get(f"/rats/{env['rat']}/review", follow_redirects=False)
+    assert r2.headers["location"] == f"/review/{second}"                          # skips ta1's sheet
+    page = ta2.get(f"/review/{first}").text
+    assert "Ta has this sheet open" in page
+
+    ta1.post(f"/api/sheet/{first}/answer", json={"position": 2, "value": "A"})
+    assert ta1.post(f"/api/sheet/{first}/accept").json()["status"] == "done"
+    assert first not in ta1.app.state.yarats.store.holds()                         # accepting ends the hold
+    ta2.get(f"/review/{second}")
+    r1 = ta1.get(f"/rats/{env['rat']}/review?after={first}", follow_redirects=False)
+    assert r1.headers["location"] == f"/review/{second}"          # only one left: offered even though held

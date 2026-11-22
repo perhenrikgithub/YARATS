@@ -3,12 +3,14 @@ lookups that also check that the signed-in user may see what they asked for."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from fastapi import HTTPException, Request
 from fastapi.templating import Jinja2Templates
 
 from ..sheet_ids import normalise
 from .auth import require_course
+from .builds import Builds
 from .media import Media
 from .rats import Rats, RatView
 from .store import Row, Store
@@ -21,7 +23,9 @@ class Context:
     media: Media
     rats: Rats
     uploads: Uploads
+    builds: Builds
     templates: Jinja2Templates
+    data: Path                    # the data folder
 
     def course(self, request: Request, course_id: str, need: str = "ta") -> tuple[Row, Row]:
         """(course, user) for someone who may work on the course as `need`; else 404/403."""

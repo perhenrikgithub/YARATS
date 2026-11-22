@@ -178,13 +178,25 @@ class Store:
             c.execute(update(BU).where(BU.c.id == build_id).values(state=state, pdf=pdf, error=error))
 
     def builds(self, rat_id: str) -> list[Row]:
+        """A RAT's builds, newest first."""
         return self._all(select(BU).where(BU.c.rat_id == rat_id).order_by(BU.c.id.desc()))
 
-    def save_key(self, key: AnswerKey, build_id: int | None = None) -> None:
-        """The answer key of a RAT's sheets: replaces any earlier key of that RAT
-        (only allowed while none of its sheets has answers; the caller checks)."""
+    def build(self, build_id: int) -> Row | None:
+        return self._one(select(BU).where(BU.c.id == build_id))
+
+    def fail_unfinished_builds(self) -> None:
+        """Builds that were running when the server stopped."""
         with self._write() as c:
-            c.execute(delete(SH).where(SH.c.rat_id == key.rat_id))
+            c.execute(update(BU).where(BU.c.state == "building")
+                      .values(state="failed", error="The server stopped during the build. Build again."))
+
+    def save_key(self, key: AnswerKey, build_id: int | None = None, add: bool = False) -> None:
+        """The answer key of a RAT's sheets: replaces any earlier key of that RAT
+        (only allowed while none of its sheets has answers; the caller checks), or
+        with `add`, adds sheets to it (students who joined after the build)."""
+        with self._write() as c:
+            if not add:
+                c.execute(delete(SH).where(SH.c.rat_id == key.rat_id))
             for s in key.sheets:
                 c.execute(insert(SH).values(
                     sheet_id=s.sheet_id, rat_id=key.rat_id, build_id=build_id, student_id=s.student.id,

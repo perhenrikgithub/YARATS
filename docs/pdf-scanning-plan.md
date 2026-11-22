@@ -282,8 +282,10 @@ deleted). Later the same day: accounts and courses. Each RAT belongs to a course
 people have a role per course (admin: course responsible; TA), admins add staff
 (by one-time password links) and add RATs from their files, site admins create
 courses. Sign-in with sessions and CSRF protection replaces the access code.
-Still to come in phase 2: the roster from Canvas, building a RAT's sheets in the
-site, review holds.
+Then the rest of phase 2: the course roster from the Canvas group export (with a
+preview of what changes), building a RAT's sheets in the site (and late joiners'
+sheets on their own), and review holds so two TAs don't review the same sheet.
+**Phase 2 is done.** Next: phase 3, the RAT editor.
 
 Phase 4 can move up as soon as a printer is available. It changes thresholds,
 not code, so it fits between any two phases. It must come before the first real

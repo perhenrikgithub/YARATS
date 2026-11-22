@@ -1,0 +1,43 @@
+{# The sheets card of a RAT: build, download, late joiners. Needs view, builds, building, active, missing, answered, role. #}
+<section id="sheets" class="card">
+  <h2>Sheets</h2>
+  {% set done = builds|selectattr("state", "equalto", "done")|list %}
+  {% if building %}
+    <p class="busy">Building the sheets… this page reloads by itself.</p>
+  {% endif %}
+  {% for b in builds if b.state == "failed" %}{% if loop.first and not building %}
+    <div class="error"><b>The last build failed.</b> <pre class="log">{{ b.error }}</pre></div>
+  {% endif %}{% endfor %}
+  {% if done %}
+    <ul class="builds">
+    {% for b in done %}
+      <li><a href="/builds/{{ b.id }}/sheets.pdf">Sheets PDF</a>
+        <small class="meta">built {{ b.created[:16]|replace("T", " ") }}{% if not loop.last %} · added students{% endif %}</small></li>
+    {% endfor %}
+    </ul>
+    <p class="fine">Print two-sided. Each sheet is personal (name and team on it) with its own order of questions and options.</p>
+  {% elif view.state == "draft" and not building %}
+    <p class="meta">No sheets yet. {% if active %}{{ active }} active students in the course get one each.
+      {% else %}The course has no students yet: <a href="/courses/{{ view.course_id }}/students">add the roster</a>.{% endif %}</p>
+  {% endif %}
+  {% if role == "admin" and not building and view.state != "closed" %}
+  <div class="actions">
+    {% if view.state == "draft" and active %}
+      <form method="post" action="/rats/{{ view.id }}/build"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn primary" type="submit">Build sheets for {{ active }} students</button></form>
+    {% endif %}
+    {% if view.state == "printed" and missing %}
+      <form method="post" action="/rats/{{ view.id }}/build"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="missing" value="1">
+        <button class="btn primary" type="submit">Build sheets for {{ missing }} student{{ 's' if missing != 1 }} without one</button></form>
+    {% endif %}
+    {% if view.state == "printed" and not answered %}
+      <form method="post" action="/rats/{{ view.id }}/build"
+            onsubmit="return confirm('Build every sheet again? Sheets already printed stop working: they get new sheet ids.')">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn" type="submit">Build all again</button></form>
+    {% endif %}
+  </div>
+  {% if view.state == "printed" and missing %}<p class="fine">{{ missing }} active student{{ 's' if missing != 1 }} joined after the sheets were built.</p>{% endif %}
+  {% endif %}
+</section>

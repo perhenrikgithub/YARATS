@@ -110,11 +110,18 @@ class Rats:
         self.store.save_rat(rat.id, course_id, rat.title, rat.date, data)
         self.changed(rat.id)
 
-    def import_key(self, key: AnswerKey, build_id: int | None = None) -> None:
-        """Store a RAT's answer key (and the students on it): the RAT is printed."""
+    def import_key(self, key: AnswerKey, build_id: int | None = None, add: bool = False) -> None:
+        """Store a RAT's answer key (and the students on it): the RAT is printed.
+        With `add`, the key's sheets are added to the RAT's (late joiners)."""
         row = self.store.rat(key.rat_id)
         if row is None:
             raise RatFileError(f"answer key for RAT {key.rat_id!r}, which isn't in the site")
+        if add:
+            if row["state"] != "printed":
+                raise RatFileError(f"RAT {key.rat_id} has no sheets to add to")
+            self.store.save_key(key, build_id, add=True)
+            self.changed(key.rat_id)
+            return
         if self.store.rat_has_answers(key.rat_id):
             raise RatFileError(f"RAT {key.rat_id} already has scanned or entered answers; "
                                "its sheets can't be replaced")
