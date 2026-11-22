@@ -22,10 +22,11 @@ def key(rat_id, *sheet_ids):
 @pytest.fixture
 def store(tmp_path):
     s = Store(tmp_path / "s.db")
+    s.add_course("c1", "C1")
     for rat_id, sheets in (("rat1", ("AAAAAAAAA", "BBBBBBBBB")), ("rat2", ("CCCCCCCCC",))):
-        s.save_rat(rat_id, rat_id.upper(), None, {"format": "yarats/rat-v1"})
+        s.save_rat(rat_id, "c1", rat_id.upper(), None, {"format": "yarats/rat-v1"})
         k = key(rat_id, *sheets)
-        s.save_students(sh.student for sh in k.sheets)
+        s.save_students("c1", (sh.student for sh in k.sheets))
         s.save_key(k)
     return s
 

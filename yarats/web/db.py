@@ -6,10 +6,18 @@ description of the schema; store.py queries them with SQLAlchemy Core and gets
 rows that read like dicts (row["field"]).
 
 Tables
-    users         staff accounts: email, name, role (lecturer or ta), password hash
-    students      the class: id (Canvas user id, or the roster's id), name, login,
-                  section, team; `active` is false for a student who left
-    rats          one per RAT: the RAT file (JSON, format yarats/rat-v1) and its state
+    courses       one per course offering (TTM4100 in 2027V): id is its slug,
+                  "ttm4100-2027v", used in addresses
+    users         staff accounts: email, name, password hash; `site_admin` may
+                  create courses
+    course_staff  who works on which course, as "admin" (course responsible: adds
+                  staff and RATs) or "ta" (uploads and reviews)
+    invites       one-time links for setting a password (a new account, or a reset)
+    students      people on a roster: id (Canvas user id, or the roster's id), name,
+                  login
+    enrollments   a student in a course: team, section; `active` is false for a
+                  student who left
+    rats          one per RAT, in a course: the RAT file (JSON, yarats/rat-v1) and its state
                   (draft: no sheets yet; printed: sheets built; closed: scores final,
                   scan images deleted)
     builds        each time a RAT's sheets were built: layout, PDF file, state
@@ -25,7 +33,8 @@ Tables
                   reason why the reader sent the row to review (scan.rules.REASONS)
                   source "scan", "ta" or "manual"
     changes       every change to an answer or a sheet, with who and when (FR16)
-    uploads       one per uploaded PDF: file name, pages, how many are read, state
+    uploads       one per uploaded PDF, in a course: file name, pages, how many are
+                  read, state
     pages         one per page of an upload: its outcome (yarats.scan.pdf), sheet id,
                   RAT, page image, and for an unreadable page the sheet a TA assigned
     no_sheet      a student without a scanned sheet whom a TA marked 0 ("zero") or
@@ -66,15 +75,41 @@ class Base(DeclarativeBase):
         "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s", "pk": "pk_%(table_name)s"})
 
 
+class Course(Base):
+    __tablename__ = "courses"
+    id = Column(String, primary_key=True)                 # slug: ttm4100-2027v
+    code = Column(String, nullable=False)
+    semester = Column(String, nullable=False, default="")
+    name = Column(String, nullable=False, default="")
+    institution = Column(String, nullable=False, default="")
+    programme = Column(String, nullable=False, default="")
+    created = Column(String, nullable=False, default=now)
+
+
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True)
     email = Column(String, nullable=False, unique=True)
     name = Column(String, nullable=False)
-    role = Column(String, nullable=False)                 # lecturer, ta
-    password_hash = Column(String, nullable=False)
+    password_hash = Column(String)                        # none until set through an invite link
+    site_admin = Column(Boolean, nullable=False, default=False)
     active = Column(Boolean, nullable=False, default=True)
     created = Column(String, nullable=False, default=now)
+
+
+class CourseStaff(Base):
+    __tablename__ = "course_staff"
+    course_id = Column(String, ForeignKey("courses.id"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    role = Column(String, nullable=False)                 # admin, ta
+
+
+class Invite(Base):
+    __tablename__ = "invites"
+    token_hash = Column(String, primary_key=True)         # sha256 of the token in the link
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    expires = Column(String, nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id"))
 
 
 class Student(Base):
@@ -82,8 +117,15 @@ class Student(Base):
     id = Column(String, primary_key=True)
     name = Column(String, nullable=False)
     login = Column(String, nullable=False, default="")    # username / student number; never printed
-    section = Column(String, nullable=False, default="")
+    updated = Column(String, nullable=False, default=now)
+
+
+class Enrollment(Base):
+    __tablename__ = "enrollments"
+    course_id = Column(String, ForeignKey("courses.id"), primary_key=True)
+    student_id = Column(String, ForeignKey("students.id"), primary_key=True)
     team = Column(String)
+    section = Column(String, nullable=False, default="")
     active = Column(Boolean, nullable=False, default=True)
     updated = Column(String, nullable=False, default=now)
 
@@ -91,6 +133,7 @@ class Student(Base):
 class Rat(Base):
     __tablename__ = "rats"
     id = Column(String, primary_key=True)
+    course_id = Column(String, ForeignKey("courses.id"), index=True)
     title = Column(String, nullable=False)
     date = Column(String)
     data = Column(Text, nullable=False)                   # the RAT file (JSON)
@@ -164,6 +207,7 @@ class Change(Base):
 class Upload(Base):
     __tablename__ = "uploads"
     id = Column(Integer, primary_key=True)
+    course_id = Column(String, ForeignKey("courses.id"), index=True)
     filename = Column(String, nullable=False)
     created = Column(String, nullable=False)
     pages = Column(Integer, nullable=False, default=0)
@@ -234,10 +278,23 @@ def connect(path: str | Path) -> Engine:
 
 
 def upgrade(engine: Engine) -> None:
+    """Run the migrations. SQLite changes most columns by copying the table, which
+    foreign keys would block, so they are off while migrating (SQLite only switches
+    them outside a transaction) and checked afterwards."""
     from alembic import command
     from alembic.config import Config
     cfg = Config()
     cfg.set_main_option("script_location", str(MIGRATIONS))
-    with engine.begin() as conn:
-        cfg.attributes["connection"] = conn
-        command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        conn.commit()
+        try:
+            with conn.begin():
+                cfg.attributes["connection"] = conn
+                command.upgrade(cfg, "head")
+            broken = conn.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+            if broken:
+                raise RuntimeError(f"migration left broken references: {broken[:5]}")
+        finally:
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+            conn.commit()

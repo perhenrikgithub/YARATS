@@ -278,8 +278,12 @@ Phase 2 has started: the database is SQLAlchemy with Alembic migrations, RATs an
 their answer keys are in it, each RAT has its own sheet list and review queue, an
 upload is sorted into RATs by the sheets' QR codes, and a RAT can be closed
 (its scan images and, once nothing open is in them, its uploaded PDFs are
-deleted). Still to come in phase 2: accounts, the roster from Canvas, importing a
-RAT and building its sheets in the site, review holds.
+deleted). Later the same day: accounts and courses. Each RAT belongs to a course,
+people have a role per course (admin: course responsible; TA), admins add staff
+(by one-time password links) and add RATs from their files, site admins create
+courses. Sign-in with sessions and CSRF protection replaces the access code.
+Still to come in phase 2: the roster from Canvas, building a RAT's sheets in the
+site, review holds.
 
 Phase 4 can move up as soon as a printer is available. It changes thresholds,
 not code, so it fits between any two phases. It must come before the first real

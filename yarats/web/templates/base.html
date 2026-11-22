@@ -3,16 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}YARATS{% endblock %}{% if rat %} · {{ rat.title }}{% endif %}</title>
+  <meta name="csrf" content="{{ csrf }}">
+  <title>{% block title %}YARATS{% endblock %}{% if rat %} · {{ rat.title }}{% elif course %} · {{ course.code }} {{ course.semester }}{% endif %}</title>
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="desk">
   <header class="top">
     <a class="brand" href="/">YARATS</a>
-    {% if rat %}<a class="rat" href="/rats/{{ rat.id }}">{{ rat.course.code }} · {{ rat.title }}</a>{% endif %}
+    {% if course %}<a class="rat" href="/courses/{{ course.id }}">{{ course.code }} {{ course.semester }}</a>{% endif %}
+    {% if rat %}<span class="rat sep">›</span><a class="rat" href="/rats/{{ rat.id }}">{{ rat.title }}</a>{% endif %}
     <nav class="desknav">
-      <a href="/" class="{{ 'on' if active == 'start' }}">Start</a>
+      {% if user %}
       <a href="/help/scanning" class="{{ 'on' if active == 'help' }}">How to scan</a>
+      {% if user.site_admin %}<a href="/admin/courses" class="{{ 'on' if active == 'admin' }}">Courses</a>{% endif %}
+      <form method="post" action="/logout" class="signout"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <span class="who-am-i">{{ user.name }}</span><button type="submit">Sign out</button></form>
+      {% endif %}
     </nav>
   </header>
   <main>{% block content %}{% endblock %}</main>

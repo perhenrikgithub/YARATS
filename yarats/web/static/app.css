@@ -166,3 +166,28 @@ details.inline[open] > summary { background: var(--bg); }
   .summary { grid-template-columns: 1fr; }
   .summary .cta, .summary > .meta { grid-column: 1; grid-row: auto; }
 }
+
+/* ---------- accounts and admin ---------- */
+.top .sep { opacity: .5; }
+.signout { display: flex; align-items: center; gap: 10px; margin: 0 0 0 12px; }
+.signout .who-am-i { opacity: .8; font-size: 14px; }
+.signout button { font: inherit; font-size: 14px; font-weight: 600; color: inherit; background: rgba(255,255,255,.12);
+                  border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.signout button:hover { background: rgba(255,255,255,.22); }
+.card.narrow { max-width: 420px; margin: 40px auto; }
+.card.narrow.wide-ish { max-width: 640px; }
+.card label:not(.drop) { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 0; }
+.card label:not(.drop) small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.card input[type=email], .card input[type=password], .card input:not([type]), .card select {
+  display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 15px;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.card input[type=file]:not([hidden]) { display: block; margin-top: 6px; font: inherit; font-size: 14px; }
+.formrow { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.formrow label { flex: 1 1 160px; }
+.formrow label.grow { flex: 2 1 240px; }
+.formrow .btn { flex: 0 0 auto; }
+.linkbox { width: 100%; min-height: 40px; padding: 0 10px; font-family: ui-monospace, Menlo, monospace; font-size: 13px;
+           border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.actionlist select { min-height: 32px; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.list .pad { padding: 14px 16px; color: var(--muted); }
+code { font-size: .92em; background: var(--bg); padding: 1px 4px; border-radius: 4px; }

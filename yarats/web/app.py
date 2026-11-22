@@ -1,9 +1,11 @@
-"""FastAPI app: upload scanned iRAT sheets (PDF), review what the reader flagged.
+"""FastAPI app: course staff upload scanned iRAT sheets (PDF) and review what the
+reader flagged; course admins add staff and RATs.
 
-    access.py   the access code (link with ?t=<code>, then a cookie)
-    pages.py    HTML pages (start, uploads, a RAT's sheets, review, how to scan), CSV, images
+    auth.py     accounts, sign-in, roles per course, CSRF, password links
+    pages.py    courses, uploads, a RAT's sheets, review, how to scan, CSV, images
+    admin.py    staff and RATs of a course; courses (site admins)
     api.py      JSON API for desk.js
-    rats.py     the course's RATs with their answer keys and sheet states
+    rats.py     the RATs with their answer keys and sheet states
     uploads.py  uploaded PDFs, read page by page in the background
     sheets.py   each sheet's state (status, section, rows, score)
     status.py   statuses and sections
@@ -12,15 +14,16 @@
 """
 from __future__ import annotations
 
+import os
 import secrets
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
 
-from . import api, pages
-from .access import require_access
+from . import admin, api, auth, pages
 from .context import Context
 from .media import Media
 from .rats import Rats
@@ -30,10 +33,22 @@ from .uploads import Uploads
 HERE = Path(__file__).resolve().parent
 
 
-def create_app(data_dir: str | Path, token: str | None = None, rat_path: str | Path | None = None,
-               key_path: str | Path | None = None) -> FastAPI:
+def secret_key(data: Path) -> str:
+    """Signs the session cookies; kept in the data folder so sign-ins survive a restart."""
+    f = data / "secret_key"
+    if not f.exists():
+        data.mkdir(parents=True, exist_ok=True)
+        f.write_text(secrets.token_urlsafe(48))
+        f.chmod(0o600)
+    return f.read_text().strip()
+
+
+def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_path: str | Path | None = None,
+               https: bool | None = None) -> FastAPI:
     """The site on a data folder (database, uploads, images). With a RAT file and the
-    answer key of its printed sheets, that RAT is added if it isn't there yet."""
+    answer key of its printed sheets, that RAT is added (to the course its file
+    names) if it isn't there yet. `https` (default: environment YARATS_HTTPS=1) marks
+    the session cookie Secure."""
     data = Path(data_dir)
     store = Store(data / "yarats.db")
     media = Media(data / "scans")
@@ -41,14 +56,16 @@ def create_app(data_dir: str | Path, token: str | None = None, rat_path: str | P
     if rat_path and key_path:
         rats.import_files(rat_path, key_path)
     uploads = Uploads(rats, store, media, data / "uploads")
-    templates = Jinja2Templates(directory=HERE / "templates")
-    token = token or secrets.token_urlsafe(9)
+    templates = Jinja2Templates(directory=HERE / "templates", context_processors=[auth.template_context])
+    if https is None:
+        https = os.environ.get("YARATS_HTTPS") == "1"
 
     app = FastAPI(title="YARATS", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.yarats = Context(store, media, rats, uploads, templates)
-    app.state.token = token
+    app.add_middleware(SessionMiddleware, secret_key=secret_key(data), session_cookie="yarats_session",
+                       max_age=auth.SESSION_HOURS * 3600, same_site="lax", https_only=https)
+    app.add_exception_handler(auth.NotSignedIn, auth.not_signed_in)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-    require_access(app, token, templates)
-    app.include_router(pages.router)
-    app.include_router(api.router)
+    for r in (auth.router, pages.router, admin.router, api.router):
+        app.include_router(r)
     return app

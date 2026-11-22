@@ -50,12 +50,14 @@ FastAPI leaves accounts, forms and admin to the application. Each is kept small:
 - **Database: SQLAlchemy 2 + Alembic, SQLite in WAL mode.** Replaces the
   hand-written SQL and migrations in `web/store.py`; the first Alembic migration
   takes over today's schema so existing data stays. One file to back up.
-- **Accounts (`auth/`)**: a `users` table (email, name, role lecturer or TA,
-  password hash with argon2), signed session cookies (Starlette
-  `SessionMiddleware`), a CSRF token checked on every form and API write. The
-  lecturer creates TA accounts and can reset their passwords. A dependency
-  `require(role)` guards each route. About 200 lines; no auth framework needed.
-  Feide can be added later through OIDC without changing the tables.
+- **Accounts (`auth.py`)**, as built on 2026-11-22: a `users` table (email, name,
+  password hash with argon2, site admin flag) and roles *per course*
+  (`course_staff`: admin = course responsible, or TA); signed session cookies
+  (Starlette `SessionMiddleware`), a CSRF token checked on every form and API
+  write. Course admins add staff through one-time password links (no e-mail
+  sending) and add RATs; site admins create courses. `require_course(course,
+  role)` guards each route. No auth framework needed. Feide can be added later
+  through OIDC without changing the tables.
 - **Editing any data (FR16)**: the pages for normal work (scan, results, RATs,
   teams), plus a plain "data" section for the lecturer (sqladmin, an admin
   interface for SQLAlchemy models) for the rare correction that has no page.

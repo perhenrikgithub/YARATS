@@ -17,7 +17,8 @@ yarats/
                               scanned stack, images for the TA, calibrate: report on tests/images)
   yarats/grading.py           printed letters -> canonical options -> points
   yarats/canvas.py            Canvas CSV files: gradebook and group exports in, grade upload out
-  yarats/web/                 website (FastAPI): app, access, pages, api, rats (the RATs and
+  yarats/web/                 website (FastAPI): app, auth (accounts, roles per course), pages,
+                              admin (staff, RATs, courses), api, rats (the RATs and
                               their keys), uploads (PDFs read in the background), sheets, status,
                               db (SQLAlchemy models) + migrations (Alembic), store, media;
                               static/desk.js is the review screen
@@ -39,6 +40,7 @@ PDFs are read and rendered with pypdfium2 (no poppler needed).
 ```
 pip install -e ".[dev]"      # or just "." to build sheets, ".[web]" for the website
 yarats-build examples/test_example.json examples/test_roster.json -o out
+yarats-web adduser you@example.com --name "Your Name" --site-admin    # the first account
 yarats-web --rat examples/test_example.json --key out/ttm4100-2027v-rat03_key.json
 yarats-scan-pdf scans.pdf --key out/ttm4100-2027v-rat03_key.json   # read a scanned stack
 python -m pytest
@@ -61,8 +63,8 @@ Unfilled questions give a warning and print empty; `--strict` refuses them.
   versions, thresholds and calibration
 - [docs/canvas.md](docs/canvas.md): roster and teams from Canvas exports, scores back by
   Grades > Import (no API)
-- [docs/scanning.md](docs/scanning.md): the website: uploading scanned PDFs, review,
-  sections, closing a RAT, a demo class, the database
+- [docs/scanning.md](docs/scanning.md): the website: accounts and courses, uploading
+  scanned PDFs, review, sections, closing a RAT, a demo class, the database
 - [docs/architecture-plan.md](docs/architecture-plan.md): the website (FastAPI, SQLite, Canvas
   by CSV) around the library, running it on campus, phased plan
 - [docs/pdf-scanning-plan.md](docs/pdf-scanning-plan.md): scanned PDFs from the campus

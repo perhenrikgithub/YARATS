@@ -1,60 +1,99 @@
-"""Start the website:
+"""The website.
 
-    python -m yarats.web [--data data] [--rat RAT.json --key KEY.json]
+    python -m yarats.web [serve] [--data data] [--rat RAT.json --key KEY.json]
+    python -m yarats.web adduser EMAIL --name "Full Name" [--site-admin] [--course ID --role admin|ta]
 
-With --rat and --key, that RAT and the answer key of its printed sheets are added
-to the site (once; later starts find them in the database). Then open the printed
-link in a browser.
+serve: with --rat and --key, that RAT and the answer key of its printed sheets are
+added (once) to the course the RAT file names. adduser: creates an account, or
+changes an existing one, and asks for its password here. The first account must
+be made this way, as a site admin, who then creates courses in the site.
 """
 from __future__ import annotations
 
 import argparse
-import secrets
+import getpass
+import sys
 from pathlib import Path
 
-import uvicorn
-
-from .app import create_app
+from .auth import MIN_PASSWORD, ROLES, hash_password, password_problem
 from .db import OldDatabase
 
 
-def access_code(data_dir: Path, given: str | None) -> str:
-    """Reuse the code across restarts so browsers stay signed in."""
-    if given:
-        return given
-    f = data_dir / "access_code.txt"
-    if f.exists():
-        return f.read_text().strip()
-    data_dir.mkdir(parents=True, exist_ok=True)
-    code = secrets.token_urlsafe(9)
-    f.write_text(code + "\n")
-    return code
+def serve(a) -> None:
+    import uvicorn
 
-
-def main() -> None:
-    p = argparse.ArgumentParser(description="YARATS website")
-    p.add_argument("--data", default="data",
-                   help="folder for the database, uploads and images (default: data)")
-    p.add_argument("--rat", help="add this RAT file (yarats/rat-v1 JSON) ...")
-    p.add_argument("--key", help="... with the answer key built together with its printed sheets")
-    p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8000)
-    p.add_argument("--code", help="access code (default: saved in <data>/access_code.txt)")
-    a = p.parse_args()
+    from .app import create_app
     if bool(a.rat) != bool(a.key):
-        p.error("--rat and --key go together")
-
-    data = Path(a.data)
-    code = access_code(data, a.code)
+        raise SystemExit("--rat and --key go together")
     try:
-        app = create_app(data, token=code, rat_path=a.rat, key_path=a.key)
+        app = create_app(Path(a.data), rat_path=a.rat, key_path=a.key)
     except OldDatabase as e:
         raise SystemExit(str(e)) from None
-    rats = app.state.yarats.rats.all()
-    print("\n  YARATS · " + (", ".join(v.rat.title for v in rats) if rats else "no RATs yet"))
+    store = app.state.yarats.store
+    print(f"\n  YARATS · {len(store.courses())} course(s), {len(store.rats())} RAT(s)")
+    if not store.users():
+        print("  No accounts yet. Make the first:  python -m yarats.web adduser you@example.com "
+              "--name 'Your Name' --site-admin")
     host = "localhost" if a.host in ("127.0.0.1", "0.0.0.0") else a.host
-    print(f"\n  Open  http://{host}:{a.port}/?t={code}\n")
+    print(f"\n  Open  http://{host}:{a.port}/\n")
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+
+
+def adduser(a) -> None:
+    from .store import Store
+    store = Store(Path(a.data) / "yarats.db")
+    if a.course and store.course(a.course) is None:
+        known = ", ".join(c["id"] for c in store.courses()) or "none"
+        raise SystemExit(f"no course {a.course!r} (courses: {known})")
+    password = a.password
+    while password is None:
+        first = getpass.getpass(f"Password for {a.email} (at least {MIN_PASSWORD} characters): ")
+        problem = password_problem(first, getpass.getpass("Once more: "))
+        if problem:
+            print(problem, file=sys.stderr)
+        else:
+            password = first
+    user = store.user_by_email(a.email)
+    if user is None:
+        uid = store.add_user(a.email, a.name or a.email, hash_password(password), site_admin=a.site_admin)
+    else:
+        uid = user["id"]
+        changes = {"password_hash": hash_password(password)}
+        if a.site_admin:
+            changes["site_admin"] = True
+        if a.name:
+            changes["name"] = a.name
+        store.update_user(uid, **changes)
+    if a.course:
+        store.set_role(a.course, uid, a.role)
+    print(f"{a.email}: {'site admin' if a.site_admin else 'account'} ready"
+          + (f", {a.role} on {a.course}" if a.course else ""))
+
+
+def main(argv: list[str] | None = None) -> None:
+    argv = sys.argv[1:] if argv is None else argv
+    if not {"serve", "adduser", "-h", "--help"} & set(argv):      # no command given: serve
+        argv = ["serve", *argv]
+    p = argparse.ArgumentParser(prog="yarats-web", description="YARATS website")
+    p.add_argument("--data", default="data",
+                   help="folder for the database, uploads and images (default: data)")
+    sub = p.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("serve", help="run the website (the default)")
+    s.add_argument("--data", default=argparse.SUPPRESS)
+    s.add_argument("--rat", help="add this RAT file (yarats/rat-v1 JSON) ...")
+    s.add_argument("--key", help="... with the answer key built together with its printed sheets")
+    s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--port", type=int, default=8000)
+    u = sub.add_parser("adduser", help="create or update an account (asks for the password)")
+    u.add_argument("--data", default=argparse.SUPPRESS)
+    u.add_argument("email")
+    u.add_argument("--name")
+    u.add_argument("--site-admin", action="store_true", help="may create courses; admin on every course")
+    u.add_argument("--course", help="put the account on this course (its id, e.g. ttm4100-2027v) ...")
+    u.add_argument("--role", choices=ROLES, default="ta", help="... with this role (default: ta)")
+    u.add_argument("--password", help=argparse.SUPPRESS)          # for scripts and tests
+    a = p.parse_args(argv)
+    {"serve": serve, "adduser": adduser}[a.command](a)
 
 
 if __name__ == "__main__":

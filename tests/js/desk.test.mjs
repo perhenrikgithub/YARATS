@@ -18,13 +18,14 @@ const sheet = (over = {}) => ({ ok: true, sheet_id: "S1", sheet_id_display: "S1S
     row(4, { auto: "review", final: null, states: "....", reason: "empty", reason_text: "No answer found" })], ...over });
 
 function setup(page, { flagged = "1", left = "3", skip = true } = {}) {
-  const dom = new JSDOM(`<!doctype html><body>${skip ? '<a id="skip" href="/review/S2">Skip</a>' : ""}
+  const dom = new JSDOM(`<!doctype html><head><meta name="csrf" content="T0KEN"></head><body>${skip ? '<a id="skip" href="/review/S2">Skip</a>' : ""}
     <div id="review" data-sid="S1" data-rat="R1" data-flagged="${flagged}" data-left="${left}"></div></body>`,
   { runScripts: "outside-only", url: "http://x/review/S1" });
   const w = dom.window, calls = [];
   let state = page;
   w.fetch = async (url, opts = {}) => {
     calls.push(`${opts.method || "GET"} ${url}${opts.body ? " " + opts.body : ""}`);
+    if (opts.method === "POST") assert.equal(opts.headers["X-CSRF-Token"], "T0KEN");     // every POST carries it
     if (url.endsWith("/answer")) {
       const { position, value } = JSON.parse(opts.body);
       const rows = state.rows.map((r) => (r.position === position ? { ...r, final: value, source: "ta" } : r));

@@ -40,3 +40,29 @@ def write_filled_rat(folder: Path) -> Path:
 @pytest.fixture
 def roster() -> Path:
     return EXAMPLES / "test_roster.json"
+
+
+PASSWORD = "correct horse battery"
+
+
+def sign_in(client, email: str, *, course: str | None = None, role: str = "ta", site_admin: bool = False,
+            password: str = PASSWORD) -> int:
+    """Create (or reuse) an account, put it on a course, and sign the test client in
+    through the sign-in form. Later requests carry the CSRF token as a header."""
+    import re
+
+    from yarats.web.auth import hash_password
+    store = client.app.state.yarats.store
+    user = store.user_by_email(email)
+    uid = user["id"] if user else store.add_user(email, email.split("@")[0].title(), hash_password(password),
+                                                 site_admin=site_admin)
+    if course:
+        store.set_role(course, uid, role)
+    client.headers.pop("X-CSRF-Token", None)
+    token = re.search(r'name="csrf" value="([^"]+)"', client.get("/login").text).group(1)
+    r = client.post("/login", data={"email": email, "password": password, "csrf": token, "next": "/"},
+                    follow_redirects=False)
+    assert r.status_code == 303, r.text
+    page = client.get("/help/scanning").text
+    client.headers["X-CSRF-Token"] = re.search(r'<meta name="csrf" content="([^"]+)"', page).group(1)
+    return uid

@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% set active = "admin" %}
+{% block title %}Courses{% endblock %}
+{% block content %}
+<h1>Courses</h1>
+{% if note %}<div class="card ok"><b>{{ note }}</b>{% if link %}<p><input class="linkbox" readonly value="{{ link }}" onclick="this.select()"></p>{% endif %}</div>{% endif %}
+{% if error %}<div class="card error">{{ error }}</div>{% endif %}
+<ul class="list">
+{% for co in courses %}<li><a href="/courses/{{ co.id }}"><span class="who"><b>{{ co.code }} {{ co.semester }}</b><small>{{ co.name }}</small></span>
+  <span class="meta">{{ co.id }}</span></a></li>
+{% else %}<li class="pad">No courses yet.</li>{% endfor %}
+</ul>
+<form class="card" method="post" action="/admin/courses" style="margin-top: 20px">
+  <h2>Create a course</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="formrow">
+    <label>Code <input name="code" placeholder="TTM4100" required></label>
+    <label>Semester <input name="semester" placeholder="2027V" required></label>
+    <label class="grow">Name <input name="name" placeholder="Kommunikasjon - tjenester og nett"></label>
+  </div>
+  <div class="formrow">
+    <label class="grow">Institution <input name="institution" value="NTNU"></label>
+    <label class="grow">Programme <input name="programme"></label>
+  </div>
+  <div class="formrow">
+    <label class="grow">Its first admin: e-mail <input name="admin_email" type="email"></label>
+    <label class="grow">Name <input name="admin_name"></label>
+    <button class="btn primary" type="submit">Create</button>
+  </div>
+</form>
+{% endblock %}

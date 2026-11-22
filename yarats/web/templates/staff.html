@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Staff{% endblock %}
+{% block content %}
+<h1>Staff of {{ course.code }} {{ course.semester }}</h1>
+{% if note %}<div class="card ok"><b>{{ note }}</b>{% if link %}<p><input class="linkbox" readonly value="{{ link }}" onclick="this.select()"></p>
+  <p class="fine">The link is shown once. Anyone with it can set the password, so send it only to that person.</p>{% endif %}</div>{% endif %}
+{% if error %}<div class="card error">{{ error }}</div>{% endif %}
+
+<ul class="list actionlist">
+{% for s in staff %}
+  <li><span class="who"><b>{{ s.name }}</b><small>{{ s.email }}{% if not s.password_hash %} · hasn't set a password yet{% endif %}</small></span>
+    <span class="rowactions">
+      <form method="post" action="/courses/{{ course.id }}/staff/{{ s.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <select name="role" onchange="this.form.submit()" aria-label="Role of {{ s.name }}">
+          <option value="ta" {{ 'selected' if s.role == 'ta' }}>TA</option>
+          <option value="admin" {{ 'selected' if s.role == 'admin' }}>Admin</option>
+          <option value="remove">Remove from course</option>
+        </select>
+      </form>
+      <form method="post" action="/courses/{{ course.id }}/staff/{{ s.id }}/link">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn small" type="submit">New password link</button></form>
+    </span></li>
+{% endfor %}
+</ul>
+
+<form class="card" method="post" action="/courses/{{ course.id }}/staff" style="margin-top: 20px">
+  <h2>Add someone</h2>
+  <p class="meta">TAs upload and review scans. Admins also add staff and RATs, and close RATs.</p>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="formrow">
+    <label>E-mail <input name="email" type="email" required></label>
+    <label>Name <input name="name" placeholder="needed for a new account"></label>
+    <label>Role <select name="role"><option value="ta">TA</option><option value="admin">Admin</option></select></label>
+    <button class="btn primary" type="submit">Add</button>
+  </div>
+</form>
+{% endblock %}

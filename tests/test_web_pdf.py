@@ -17,8 +17,9 @@ from fastapi.testclient import TestClient
 from yarats.web.app import create_app
 
 from . import scan_sim as sim
+from .conftest import sign_in
 
-CODE = "test-code-123"
+COURSE = "test"                    # the filled RAT's file names course code TEST, no semester
 
 
 @pytest.fixture
@@ -27,10 +28,9 @@ def env(filled_rat, roster, tmp_path):
     res = build(filled_rat, roster, tmp_path / "out")
     key = json.loads(res["key"].read_text())
 
-    def make_app():
-        app = create_app(tmp_path / "data", token=CODE, rat_path=filled_rat, key_path=res["key"])
-        client = TestClient(app)
-        client.get(f"/?t={CODE}")
+    def make_app(role="ta"):
+        client = TestClient(create_app(tmp_path / "data", rat_path=filled_rat, key_path=res["key"]))
+        sign_in(client, f"{role}@example.com", course=COURSE, role=role)
         return client
 
     rng = np.random.default_rng(11)
@@ -51,7 +51,8 @@ def env(filled_rat, roster, tmp_path):
 
 
 def upload(client, data, name="scan.pdf"):
-    r = client.post("/uploads", files=[("files", (name, data, "application/pdf"))], follow_redirects=False)
+    r = client.post(f"/courses/{COURSE}/uploads", files=[("files", (name, data, "application/pdf"))],
+                    follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/uploads?ids="), r.headers
     uid = int(r.headers["location"].split("=")[1].split("&")[0])
     assert client.app.state.yarats.uploads.wait(uid) == "done"
@@ -89,7 +90,8 @@ def test_upload_review_and_accept(env):
     page = c.get(f"/rats/{env['rat']}").text
     assert "Review 1 flagged sheet" in page and "Couldn't read" in page
     assert "without a sheet (back sides)" in page
-    for url in ("/", "/help/scanning", "/uploads", f"/review/{sids[0]}", f"/rats/{env['rat']}/export.csv"):
+    for url in (f"/courses/{COURSE}", "/help/scanning", "/uploads", f"/review/{sids[0]}",
+                f"/rats/{env['rat']}/export.csv"):
         assert c.get(url).status_code == 200, url
 
     # the review queue: the flagged sheet, answer its row, accept; the images stay
@@ -174,8 +176,9 @@ def test_sheet_scanned_again(env):
 
 def test_bad_uploads(env):
     c = env["make_app"]()
-    r = c.post("/uploads", files=[("files", ("notes.txt", b"hello", "text/plain"))], follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"].startswith("/?error=")
+    r = c.post(f"/courses/{COURSE}/uploads", files=[("files", ("notes.txt", b"hello", "text/plain"))],
+               follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith(f"/courses/{COURSE}?error=")
     assert "not a PDF" in c.get(r.headers["location"]).text
 
 
@@ -184,7 +187,7 @@ def test_two_rats_in_one_upload_and_closing(env, tmp_path, roster):
     its images (and the upload's PDF once no open RAT is in it); a sheet of a closed
     RAT scanned later is set aside."""
     from yarats.build_sheets import build
-    c = env["make_app"]()
+    c = env["make_app"]("admin")
     data = json.loads((tmp_path / "rat.json").read_text())
     data["rat"]["id"], data["rat"]["title"] = "test-rat-2", "Test RAT 2"
     (tmp_path / "rat2.json").write_text(json.dumps(data))
@@ -199,7 +202,7 @@ def test_two_rats_in_one_upload_and_closing(env, tmp_path, roster):
     assert sorted(c.get(f"/api/uploads?ids={uid}").json()[0]["rats"]) == ["test-rat", "test-rat-2"]
     assert state(c, key2["sheets"][0]["sheet_id"])["section"] == "clean"
     assert progress(c, "test-rat-2")["finished"] == 1 and progress(c, "test-rat")["finished"] == 1
-    start = c.get("/").text
+    start = c.get(f"/courses/{COURSE}").text
     assert "Test RAT 2" in start and "Test RAT" in start
 
     r = c.post("/rats/test-rat-2/close", follow_redirects=False)

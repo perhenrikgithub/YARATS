@@ -1,0 +1,224 @@
+"""Accounts and access: signing in, CSRF, courses kept apart, TA and admin rights,
+password links, creating courses, adding a RAT, the adduser command."""
+import json
+import re
+import shutil
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("argon2")
+if not shutil.which("pdflatex"):
+    pytest.skip("pdflatex not installed", allow_module_level=True)
+
+from fastapi.testclient import TestClient
+
+from yarats.build_sheets import build
+from yarats.web import auth
+from yarats.web.app import create_app
+
+from .conftest import PASSWORD, sign_in
+
+
+@pytest.fixture
+def site(filled_rat, roster, tmp_path):
+    """A site with course "test" (from the filled RAT, sheets built) and an empty
+    course "other"; a fresh client and the sheet ids."""
+    res = build(filled_rat, roster, tmp_path / "out")
+    app = create_app(tmp_path / "data", rat_path=filled_rat, key_path=res["key"])
+    app.state.yarats.store.add_course("other", "OTHER", "2027V", "Another course")
+    auth.BY_EMAIL._failures.clear()
+    auth.BY_ADDRESS._failures.clear()
+    sids = [s["sheet_id"] for s in json.loads(res["key"].read_text())["sheets"]]
+    return {"client": lambda: TestClient(app), "sids": sids, "app": app, "res": res, "rat": filled_rat}
+
+
+def csrf_of(page: str) -> str:
+    return re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+
+
+def test_signed_out(site):
+    c = site["client"]()
+    r = c.get("/rats/test-rat", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login?next=/rats/test-rat"
+    assert c.get(f"/api/sheet/{site['sids'][0]}").status_code == 401
+    assert c.get("/").url.path == "/login"
+    assert c.get("/static/app.css").status_code == 200
+
+
+def test_sign_in_and_out(site):
+    c = site["client"]()
+    sign_in(c, "ta@example.com", course="test")
+    assert c.get("/", follow_redirects=False).headers["location"] == "/courses/test"   # one course: go there
+    page = c.get("/courses/test").text
+    assert "Ta" in page and "Sign out" in page
+    c.post("/logout", data={"csrf": csrf_of(page)})
+    assert c.get("/courses/test", follow_redirects=False).status_code == 303
+
+
+def test_wrong_password_and_the_brake(site):
+    c = site["client"]()
+    sign_in(c, "ta@example.com", course="test")
+    c = site["client"]()
+    for _ in range(5):
+        token = csrf_of(c.get("/login").text)
+        r = c.post("/login", data={"email": "ta@example.com", "password": "nope", "csrf": token})
+        assert r.status_code == 401 and "Wrong e-mail or password" in r.text
+    token = csrf_of(c.get("/login").text)
+    r = c.post("/login", data={"email": "ta@example.com", "password": PASSWORD, "csrf": token})
+    assert r.status_code == 429                     # even the right password waits now
+    token = csrf_of(c.get("/login").text)
+    r = c.post("/login", data={"email": "nobody@example.com", "password": "x", "csrf": token})
+    assert r.status_code == 401
+
+
+def test_every_post_needs_the_csrf_token(site):
+    c = site["client"]()
+    sign_in(c, "ta@example.com", course="test")
+    sid = site["sids"][0]
+    good = c.headers.pop("X-CSRF-Token")
+    assert c.post(f"/sheet/{sid}/no-sheet", data={"kind": "zero"}).status_code == 403
+    assert c.post(f"/sheet/{sid}/no-sheet", data={"kind": "zero", "csrf": "forged"}).status_code == 403
+    assert c.post(f"/api/sheet/{sid}/answer", json={"position": 1, "value": "A"}).status_code == 403
+    assert c.post("/login", data={"email": "x", "password": "y"}).status_code == 403
+    r = c.post(f"/sheet/{sid}/no-sheet", data={"kind": "zero", "csrf": good}, follow_redirects=False)
+    assert r.status_code == 303
+    assert c.post(f"/api/sheet/{sid}/answer", json={"position": 1, "value": "A"},
+                  headers={"X-CSRF-Token": good}).status_code == 200
+
+
+def test_courses_are_kept_apart(site):
+    c = site["client"]()
+    sign_in(c, "outsider@example.com", course="other", role="admin")
+    sid = site["sids"][0]
+    for url in ("/courses/test", "/rats/test-rat", "/rats/test-rat/export.csv", f"/review/{sid}",
+                f"/api/sheet/{sid}", "/courses/test/staff"):
+        assert c.get(url, follow_redirects=False).status_code == 404, url
+    assert c.post(f"/sheet/{sid}/no-sheet", data={"kind": "zero"}).status_code == 404
+    assert c.post(f"/api/sheet/{sid}/answer", json={"position": 1, "value": "A"}).status_code == 404
+    pdf = [("files", ("a.pdf", b"%PDF", "application/pdf"))]
+    assert c.post("/courses/test/uploads", files=pdf).status_code == 404
+    assert c.get("/courses/other").status_code == 200
+    assert "TEST" not in c.get("/courses/other").text
+
+
+def test_ta_and_admin_rights(site):
+    c = site["client"]()
+    sign_in(c, "ta@example.com", course="test")
+    assert c.get("/courses/test/staff").status_code == 403
+    assert c.get("/courses/test/rats/new").status_code == 403
+    assert c.post("/rats/test-rat/close").status_code == 403
+    assert "Close this RAT" not in c.get("/rats/test-rat").text
+    assert "/admin/courses" not in c.get("/courses/test").text and c.get("/admin/courses").status_code == 404
+
+    sign_in(c, "boss@example.com", course="test", role="admin")
+    assert c.get("/courses/test/staff").status_code == 200
+    assert "Close this RAT" in c.get("/rats/test-rat").text
+
+
+def test_adding_a_ta_and_the_password_link(site):
+    admin = site["client"]()
+    sign_in(admin, "boss@example.com", course="test", role="admin")
+    r = admin.post("/courses/test/staff",
+                   data={"email": "New.TA@example.com", "name": "Nina Ny", "role": "ta"})
+    link = re.search(r'value="(http[^"]+/invite/[^"]+)"', r.text).group(1)
+    path = link.split("testserver")[1]
+    assert "Nina Ny" in r.text and "hasn't set a password yet" in r.text
+
+    ta = site["client"]()
+    page = ta.get(path)
+    assert "Welcome, Nina Ny" in page.text
+    short = ta.post(path, data={"password": "short", "again": "short", "csrf": csrf_of(page.text)})
+    assert short.status_code == 422 and "at least 10" in short.text
+    done = ta.post(path, data={"password": "a long new password", "again": "a long new password",
+                               "csrf": csrf_of(page.text)}, follow_redirects=False)
+    assert done.status_code == 303
+    assert ta.get("/courses/test").status_code == 200                 # signed in, on the course
+    assert ta.get(path).status_code == 404                            # the link worked once
+
+    fresh = site["client"]()
+    token = csrf_of(fresh.get("/login").text)
+    assert fresh.post("/login", data={"email": "new.ta@example.com", "password": "a long new password",
+                                      "csrf": token}, follow_redirects=False).status_code == 303
+
+    # adding someone who has an account: no link, just the role
+    r = admin.post("/courses/test/staff", data={"email": "new.ta@example.com", "role": "admin"})
+    assert "already has an account" in r.text and "/invite/" not in r.text
+
+
+def test_password_links_reach_no_further_than_the_admin(site):
+    store = site["app"].state.yarats.store
+    admin = site["client"]()
+    sign_in(admin, "boss@example.com", course="test", role="admin")
+    both = store.add_user("both@example.com", "Both Courses", auth.hash_password(PASSWORD))
+    store.set_role("test", both, "ta")
+    store.set_role("other", both, "admin")
+    r = admin.post(f"/courses/test/staff/{both}/link")
+    assert r.status_code == 403 and "courses you don&#39;t run" in r.text
+
+    only = store.add_user("only@example.com", "Only Test", auth.hash_password(PASSWORD))
+    store.set_role("test", only, "ta")
+    r = admin.post(f"/courses/test/staff/{only}/link")
+    assert r.status_code == 200 and "/invite/" in r.text
+    assert store.user(only)["password_hash"]                 # the old password works until the link is used
+
+    site_admin = site["client"]()
+    sign_in(site_admin, "root@example.com", site_admin=True)
+    assert "/invite/" in site_admin.post(f"/courses/test/staff/{both}/link").text
+
+
+def test_a_course_keeps_an_admin(site):
+    admin = site["client"]()
+    me = sign_in(admin, "boss@example.com", course="test", role="admin")
+    r = admin.post(f"/courses/test/staff/{me}", data={"role": "ta"})
+    assert r.status_code == 409 and "at least one admin" in r.text
+    other = sign_in(site["client"](), "second@example.com", course="test", role="admin")
+    assert admin.post(f"/courses/test/staff/{other}", data={"role": "remove"},
+                      follow_redirects=False).status_code == 303
+    assert "second@example.com" not in admin.get("/courses/test/staff").text
+
+
+def test_site_admin_creates_a_course(site):
+    c = site["client"]()
+    sign_in(c, "root@example.com", site_admin=True)
+    r = c.post("/admin/courses", data={"code": "ttm4105", "semester": "2027h", "name": "Accessnett",
+                                       "admin_email": "prof@example.com", "admin_name": "Pia Prof"})
+    assert "TTM4105 2027H is created" in r.text and "/invite/" in r.text
+    store = site["app"].state.yarats.store
+    assert store.course("ttm4105-2027h")["name"] == "Accessnett"
+    prof = store.user_by_email("prof@example.com")
+    assert store.roles(prof["id"]) == {"ttm4105-2027h": "admin"}
+    assert "exists already" in c.post("/admin/courses", data={"code": "TTM4105", "semester": "2027H"}).text
+    assert c.get("/").status_code == 200 and "TTM4105" in c.get("/").text
+
+
+def test_admin_adds_a_rat_from_its_file(site, roster, tmp_path):
+    c = site["client"]()
+    sign_in(c, "boss@example.com", course="other", role="admin")
+    data = json.loads(site["rat"].read_text())
+    data["rat"]["id"] = "other-rat-1"
+    (tmp_path / "other.json").write_text(json.dumps(data))
+    key = build(tmp_path / "other.json", roster, tmp_path / "out_other")["key"]
+    files = {"rat_file": ("other.json", (tmp_path / "other.json").read_bytes()),
+             "key_file": ("key.json", key.read_bytes())}
+    r = c.post("/courses/other/rats/new", files=files, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/rats/other-rat-1"
+    view = site["app"].state.yarats.rats.get("other-rat-1")
+    assert view.course_id == "other" and view.state == "printed" and view.rat.course["code"] == "OTHER"
+
+    clash = c.post("/courses/other/rats/new", files={"rat_file": ("r.json", site["rat"].read_bytes())})
+    assert clash.status_code == 422 and "another course" in clash.text
+    bad = c.post("/courses/other/rats/new", files={"rat_file": ("r.json", b"{not json")})
+    assert bad.status_code == 422 and "not a JSON file" in bad.text
+
+
+def test_adduser_command(tmp_path, capsys):
+    from yarats.web.__main__ import main
+    main(["--data", str(tmp_path), "adduser", "root@example.com", "--name", "Root", "--site-admin",
+          "--password", PASSWORD])
+    assert "site admin ready" in capsys.readouterr().out
+    c = TestClient(create_app(tmp_path))
+    token = csrf_of(c.get("/login").text)
+    assert c.post("/login", data={"email": "root@example.com", "password": PASSWORD, "csrf": token},
+                  follow_redirects=False).status_code == 303
+    assert c.get("/admin/courses").status_code == 200

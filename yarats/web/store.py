@@ -24,6 +24,7 @@ from .db import T, connect, now
 A, S, SH, CH = T["answers"], T["scans"], T["sheets"], T["changes"]
 UP, PG, NS, RA, ST, US, BU, HO = (T["uploads"], T["pages"], T["no_sheet"], T["rats"], T["students"],
                                   T["users"], T["builds"], T["review_holds"])
+CO, CS, IN, EN = T["courses"], T["course_staff"], T["invites"], T["enrollments"]
 Row = RowMapping
 
 
@@ -52,9 +53,22 @@ class Store:
         c.execute(insert(CH).values(sheet_id=sheet_id, position=position, old=old, new=new, source=source,
                                     at=at, user_id=user))
 
-    # ---- users ---------------------------------------------------------------
+    # ---- courses -----------------------------------------------------------------
+    def courses(self) -> list[Row]:
+        return self._all(select(CO).order_by(CO.c.code, CO.c.semester.desc()))
+
+    def course(self, course_id: str) -> Row | None:
+        return self._one(select(CO).where(CO.c.id == course_id))
+
+    def add_course(self, course_id: str, code: str, semester: str = "", name: str = "", institution: str = "",
+                   programme: str = "") -> None:
+        with self._write() as c:
+            c.execute(insert(CO).values(id=course_id, code=code, semester=semester, name=name,
+                                        institution=institution, programme=programme, created=now()))
+
+    # ---- users and staff -----------------------------------------------------------
     def users(self) -> list[Row]:
-        return self._all(select(US).order_by(US.c.role, US.c.name))
+        return self._all(select(US).order_by(US.c.name))
 
     def user(self, user_id: int) -> Row | None:
         return self._one(select(US).where(US.c.id == user_id))
@@ -62,48 +76,89 @@ class Store:
     def user_by_email(self, email: str) -> Row | None:
         return self._one(select(US).where(func.lower(US.c.email) == email.strip().lower()))
 
-    def add_user(self, email: str, name: str, role: str, password_hash: str) -> int:
+    def add_user(self, email: str, name: str, password_hash: str | None = None,
+                 site_admin: bool = False) -> int:
+        values = dict(email=email.strip().lower(), name=name.strip(), password_hash=password_hash,
+                      site_admin=site_admin, active=True, created=now())
         with self._write() as c:
-            return c.execute(insert(US).values(email=email.strip().lower(), name=name.strip(), role=role,
-                                               password_hash=password_hash, active=True,
-                                               created=now())).inserted_primary_key[0]
+            return c.execute(insert(US).values(**values)).inserted_primary_key[0]
 
     def update_user(self, user_id: int, **fields) -> None:
         with self._write() as c:
             c.execute(update(US).where(US.c.id == user_id).values(**fields))
 
-    # ---- students --------------------------------------------------------------
-    def students(self) -> dict[str, Row]:
-        return {r["id"]: r for r in self._all(select(ST))}
+    def roles(self, user_id: int) -> dict[str, str]:
+        """Course id -> the user's role there ("admin" or "ta")."""
+        return {r["course_id"]: r["role"] for r in self._all(select(CS).where(CS.c.user_id == user_id))}
 
-    def save_students(self, students: Iterable[RosterStudent], deactivate_others: bool = False) -> None:
-        """Add or update students (matched on id). With deactivate_others, students
-        not in the list are marked as having left (kept: their sheets and scores stay)."""
+    def staff(self, course_id: str) -> list[Row]:
+        """A course's staff: user fields plus `role`."""
+        return self._all(select(US, CS.c.role).join(CS, CS.c.user_id == US.c.id)
+                         .where(CS.c.course_id == course_id).order_by(CS.c.role, US.c.name))
+
+    def set_role(self, course_id: str, user_id: int, role: str | None) -> None:
+        """Add someone to a course's staff, change their role, or (None) remove them."""
+        with self._write() as c:
+            c.execute(delete(CS).where(CS.c.course_id == course_id, CS.c.user_id == user_id))
+            if role:
+                c.execute(insert(CS).values(course_id=course_id, user_id=user_id, role=role))
+
+    def add_invite(self, token_hash: str, user_id: int, expires: str, by: int | None) -> None:
+        with self._write() as c:
+            c.execute(insert(IN).values(token_hash=token_hash, user_id=user_id, expires=expires,
+                                        created_by=by))
+
+    def invite(self, token_hash: str) -> Row | None:
+        return self._one(select(IN).where(IN.c.token_hash == token_hash, IN.c.expires > now()))
+
+    def use_invites(self, user_id: int, password_hash: str) -> None:
+        """Set a password from an invite link; every link of that user stops working."""
+        with self._write() as c:
+            c.execute(update(US).where(US.c.id == user_id).values(password_hash=password_hash))
+            c.execute(delete(IN).where(IN.c.user_id == user_id))
+
+    # ---- students ----------------------------------------------------------------
+    def enrollments(self, course_id: str) -> dict[str, Row]:
+        """Student id -> student fields plus team, section, active, for one course."""
+        return {r["id"]: r for r in self._all(
+            select(ST, EN.c.team, EN.c.section, EN.c.active).join(EN, EN.c.student_id == ST.c.id)
+            .where(EN.c.course_id == course_id))}
+
+    def save_students(self, course_id: str, students: Iterable[RosterStudent],
+                      deactivate_others: bool = False) -> None:
+        """Add or update a course's students (matched on id) and their teams. With
+        deactivate_others, students not in the list are marked as having left the
+        course (kept: their sheets and scores stay)."""
         at = now()
         students = list(students)
         with self._write() as c:
             for s in students:
-                c.execute(upsert(ST).values(id=s.id, name=s.name, login=s.student_no or "", section="",
-                                            team=s.team, active=True, updated=at)
+                c.execute(upsert(ST).values(id=s.id, name=s.name, login=s.student_no or "", updated=at)
                           .on_conflict_do_update(index_elements=["id"], set_={
-                              "name": s.name, "login": s.student_no or "", "team": s.team,
-                              "active": True, "updated": at}))
+                              "name": s.name, "login": s.student_no or "", "updated": at}))
+                c.execute(upsert(EN).values(course_id=course_id, student_id=s.id, team=s.team, section="",
+                                            active=True, updated=at)
+                          .on_conflict_do_update(index_elements=["course_id", "student_id"], set_={
+                              "team": s.team, "active": True, "updated": at}))
             if deactivate_others:
-                c.execute(update(ST).where(ST.c.id.not_in([s.id for s in students]))
+                c.execute(update(EN).where(EN.c.course_id == course_id,
+                                           EN.c.student_id.not_in([s.id for s in students]))
                           .values(active=False, updated=at))
 
     # ---- RATs, builds and answer keys -------------------------------------------
-    def rats(self) -> list[Row]:
-        return self._all(select(RA).order_by(RA.c.created.desc()))
+    def rats(self, course_id: str | None = None) -> list[Row]:
+        q = select(RA).order_by(RA.c.created.desc())
+        return self._all(q if course_id is None else q.where(RA.c.course_id == course_id))
 
     def rat(self, rat_id: str) -> Row | None:
         return self._one(select(RA).where(RA.c.id == rat_id))
 
-    def save_rat(self, rat_id: str, title: str, date: str | None, data: dict, state: str = "draft") -> None:
+    def save_rat(self, rat_id: str, course_id: str, title: str, date: str | None, data: dict,
+                 state: str = "draft") -> None:
         text = json.dumps(data, ensure_ascii=False)
         with self._write() as c:
-            c.execute(upsert(RA).values(id=rat_id, title=title, date=date, data=text, state=state,
-                                        created=now())
+            c.execute(upsert(RA).values(id=rat_id, course_id=course_id, title=title, date=date, data=text,
+                                        state=state, created=now())
                       .on_conflict_do_update(index_elements=["id"],
                                              set_={"title": title, "date": date, "data": text}))
 
@@ -138,8 +193,12 @@ class Store:
                                            "options": q.options} for q in s.questions])))
 
     def answer_key(self, rat_id: str) -> AnswerKey:
-        rows = self._all(select(SH, ST.c.name, ST.c.login, ST.c.team)
-                         .join(ST, ST.c.id == SH.c.student_id).where(SH.c.rat_id == rat_id))
+        """A RAT's answer key, with each student's team in the RAT's course."""
+        rows = self._all(select(SH, ST.c.name, ST.c.login, EN.c.team)
+                         .join(ST, ST.c.id == SH.c.student_id).join(RA, RA.c.id == SH.c.rat_id)
+                         .outerjoin(EN, (EN.c.student_id == SH.c.student_id)
+                                    & (EN.c.course_id == RA.c.course_id))
+                         .where(SH.c.rat_id == rat_id))
         sheets = [KeySheet(r["sheet_id"], r["qr"],
                            RosterStudent(r["student_id"], r["name"], r["login"], r["team"]), int(r["seed"]),
                            [KeyQuestion(q["position"], q["question_id"], q["options"])
@@ -266,16 +325,19 @@ class Store:
             self._log(c, sheet_id, None, None, f"no-sheet mark {why}", "ta", at, user)
 
     # ---- uploads and pages --------------------------------------------------------
-    def new_upload(self, filename: str, pages: int, user: int | None = None) -> int:
+    def new_upload(self, course_id: str, filename: str, pages: int, user: int | None = None) -> int:
         with self._write() as c:
-            return c.execute(insert(UP).values(filename=filename, created=now(), pages=pages, state="reading",
+            return c.execute(insert(UP).values(course_id=course_id, filename=filename, created=now(),
+                                               pages=pages, state="reading",
                                                user_id=user)).inserted_primary_key[0]
 
     def upload(self, upload_id: int) -> Row | None:
         return self._one(select(UP).where(UP.c.id == upload_id))
 
-    def uploads(self) -> list[Row]:
-        return self._all(select(UP).order_by(UP.c.id.desc()))
+    def uploads(self, course_ids: Iterable[str] | None = None) -> list[Row]:
+        """Uploads, newest first (only those of `course_ids`, if given)."""
+        q = select(UP).order_by(UP.c.id.desc())
+        return self._all(q if course_ids is None else q.where(UP.c.course_id.in_(list(course_ids))))
 
     def upload_progress(self, upload_id: int, done: int, state: str = "reading",
                         error: str | None = None) -> None:
@@ -303,8 +365,10 @@ class Store:
         return self._one(select(PG).where(PG.c.id == page_id))
 
     def pages(self, outcome: str | None = None, rat_id: str | None = None, upload_id: int | None = None,
-              no_rat_too: bool = False) -> list[Row]:
-        """Pages, optionally of one outcome, RAT (plus pages that belong to no RAT) or upload."""
+              course_id: str | None = None) -> list[Row]:
+        """Pages, optionally of one outcome, upload, or RAT. With `course_id` too, also
+        the pages of that course's uploads that belong to no RAT (an upload in which
+        no sheet could be identified)."""
         q = select(PG).order_by(PG.c.upload_id, PG.c.page)
         if outcome:
             q = q.where(PG.c.outcome == outcome)
@@ -312,7 +376,11 @@ class Store:
             q = q.where(PG.c.upload_id == upload_id)
         if rat_id is not None:
             mine = PG.c.rat_id == rat_id
-            q = q.where(mine | PG.c.rat_id.is_(None) if no_rat_too else mine)
+            if course_id is not None:
+                of_course = select(UP.c.id).where(UP.c.course_id == course_id)
+                stray = PG.c.rat_id.is_(None) & PG.c.upload_id.in_(of_course)
+                mine = mine | stray
+            q = q.where(mine)
         return self._all(q)
 
     def set_page(self, page_id: int, **fields) -> None:

@@ -51,7 +51,7 @@ class Uploads:
                 self._queue.put(u["id"])
 
     # ---- adding ------------------------------------------------------------
-    def add(self, filename: str, data: bytes, user: int | None = None) -> int:
+    def add(self, course_id: str, filename: str, data: bytes, user: int | None = None) -> int:
         """Store a PDF and queue it for reading; returns the upload id."""
         if not data.startswith(b"%PDF"):
             raise UploadError(f"{filename} is not a PDF")
@@ -61,7 +61,7 @@ class Uploads:
             raise UploadError(f"{filename} could not be opened as a PDF ({e})") from e
         if not pages:
             raise UploadError(f"{filename} has no pages")
-        uid = self.store.new_upload(filename, pages, user)
+        uid = self.store.new_upload(course_id, filename, pages, user)
         self.pdf(uid).write_bytes(data)
         self._queue.put(uid)
         return uid
@@ -92,7 +92,8 @@ class Uploads:
 
     def _read(self, uid: int) -> None:
         u = self.store.upload(uid)
-        for p in read_pdf(self.pdf(uid), self.rats.lookup, start=u["done"]):
+        course = u["course_id"]
+        for p in read_pdf(self.pdf(uid), lambda sid: self.rats.lookup(sid, course), start=u["done"]):
             self.take(uid, p, u["user_id"])
             self.store.upload_progress(uid, p.page)
         rats = self.store.upload_rats(uid)
@@ -105,8 +106,11 @@ class Uploads:
             self._sheet(uid, p, user=user)
             return
         message = p.message
-        if p.outcome == "unknown" and (view := self.rats.of_sheet(p.sheet_id)):
+        view = self.rats.of_sheet(p.sheet_id) if p.outcome == "unknown" else None
+        if view and view.course_id == self.store.upload(uid)["course_id"]:
             message = f"a sheet of {view.rat.title}, which is closed"
+        elif p.outcome == "unknown":
+            message = "not a sheet of this course"
         prefix = self.media.save_page(uid, p.page, p.image)
         self.store.add_page(uid, p.page, p.outcome, p.sheet_id, p.markers, message, prefix)
 

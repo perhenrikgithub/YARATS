@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Your courses{% endblock %}
+{% block content %}
+<h1>Your courses</h1>
+{% if courses %}
+<ul class="list">
+  {% for co in courses %}
+  <li><a href="/courses/{{ co.id }}"><span class="who"><b>{{ co.code }} {{ co.semester }}</b><small>{{ co.name }}</small></span>
+    <span class="badge {{ 'info' if roles.get(co.id) == 'admin' else 'muted' }}">{{ {'admin': 'Admin', 'ta': 'TA'}.get(roles.get(co.id), 'Site admin') }}</span></a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card"><b>You aren't on any course yet.</b>
+  <p class="meta">A course's admin adds you as a TA.</p></div>
+{% endif %}
+{% if user.site_admin %}<p><a class="btn" href="/admin/courses">Create a course</a></p>{% endif %}
+{% endblock %}

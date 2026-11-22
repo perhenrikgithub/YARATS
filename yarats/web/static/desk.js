@@ -32,8 +32,11 @@ async function api(url, opts = {}) {
   return data;
 }
 
-const post = (url) => api(url, { method: "POST" });
-const postJSON = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+// Every POST carries the session's CSRF token (from <meta name="csrf"> in base.html).
+const csrf = () => (document.querySelector('meta[name="csrf"]') || {}).content || "";
+const post = (url) => api(url, { method: "POST", headers: { "X-CSRF-Token": csrf() } });
+const postJSON = (url, body) => api(url, { method: "POST",
+  headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() }, body: JSON.stringify(body) });
 
 /* ---------- uploads ---------- */
 function initUploadForm(form) {
