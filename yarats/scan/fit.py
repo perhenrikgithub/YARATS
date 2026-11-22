@@ -1,4 +1,4 @@
-"""Find the sheet in the photo: frame markers -> homography -> flat, evenly lit image.
+"""Find the sheet in the image: frame markers -> homography -> flat, evenly lit image.
 
 The flat image has PX_PER_MM pixels per mm and the page's top-left corner at (0, 0),
 so a position from the layout (mm) maps straight to a pixel.
@@ -20,8 +20,8 @@ PX_PER_MM = 10                    # resolution of the flattened image
 class Fit:
     flat: np.ndarray              # flattened, light-corrected scan block (uint8)
     markers: int                  # how many of the four markers were found
-    H: np.ndarray                 # homography photo px -> flat px
-    corr: dict                    # marker id -> (photo corners, flat corners)
+    H: np.ndarray                 # homography image px -> flat px
+    corr: dict                    # marker id -> (image corners, flat corners)
 
 
 def flatten(gray: np.ndarray, lay: Layout) -> Fit:
@@ -42,7 +42,7 @@ def flatten(gray: np.ndarray, lay: Layout) -> Fit:
             corr[int(i)][1].append(dst[-1])
     if len(found) < 3:
         raise ScanError(f"found {len(found)} of 4 corner markers",
-                        "Get all four black corner squares in the photo, sheet flat, good light.",
+                        "The four black corner squares of the sheet weren't all found.",
                         markers=len(found))
     H, _ = cv2.findHomography(np.float32(src), np.float32(dst), cv2.RANSAC, 5.0)
     w = int((lay.mkR + lay.mk + 2) * PX_PER_MM)

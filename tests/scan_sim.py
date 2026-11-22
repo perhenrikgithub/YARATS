@@ -1,4 +1,4 @@
-"""Simulated pen marks, phone photos and scanner PDFs for tests."""
+"""Simulated pen marks and scanned PDFs for tests."""
 import io
 from pathlib import Path
 
@@ -44,26 +44,6 @@ def dot(img, pos, k):
 def blank_qr(img):
     x, y, s = load_layout().qr_box
     cv2.rectangle(img, p(x - 1, y - 1), p(x + s + 1, y + s + 1), 255, -1)
-
-
-def phone_image(img, rng, shade=0.65, scale=0.6) -> np.ndarray:
-    """Perspective, uneven light (left edge at `shade` of full brightness), blur,
-    noise and low resolution (`scale` 0.55 is ~4.3 px/mm, like a video frame)."""
-    h, w = img.shape
-    src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
-    dst = np.float32([[80, 40], [w - 30, 110], [w - 120, h - 20], [20, h - 90]])
-    out = cv2.warpPerspective(img, cv2.getPerspectiveTransform(src, dst), (w, h), borderValue=110)
-    out = (out * np.tile(np.linspace(shade, 1.0, w), (h, 1))).astype(np.uint8)
-    out = cv2.GaussianBlur(out, (5, 5), 0)
-    out = np.clip(out + rng.normal(0, 8, out.shape), 0, 255).astype(np.uint8)
-    return cv2.resize(out, None, fx=scale, fy=scale)
-
-
-def phone(img, seed=1) -> bytes:
-    """phone_image() as the JPEG bytes a phone would upload."""
-    out = phone_image(img, np.random.default_rng(seed))
-    ok, jpg = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 88])
-    return jpg.tobytes()
 
 
 def scanner_image(img, rng, angle=0.8, shift_mm=(1.5, -1.0), upside_down=False, noise=3.0) -> np.ndarray:

@@ -6,30 +6,35 @@ from dataclasses import dataclass
 from fastapi import HTTPException, Request
 from fastapi.templating import Jinja2Templates
 
-from ..ratfile import Rat
 from ..sheet_ids import normalise
 from .media import Media
-from .sheets import Sheets
+from .rats import Rats, RatView
 from .store import Store
 from .uploads import Uploads
 
 
 @dataclass
 class Context:
-    rat: Rat
-    layout: str                   # layout the sheets were printed with (from the key)
     store: Store
     media: Media
-    sheets: Sheets
-    templates: Jinja2Templates
+    rats: Rats
     uploads: Uploads
+    templates: Jinja2Templates
 
-    def known(self, sid: str) -> str:
-        """The normalised sheet id, or 404 if it isn't in the answer key."""
+    def rat(self, rat_id: str) -> RatView:
+        """A RAT, or 404."""
+        view = self.rats.get(rat_id)
+        if view is None:
+            raise HTTPException(404, "No such RAT")
+        return view
+
+    def sheet(self, sid: str) -> tuple[RatView, str]:
+        """A sheet's RAT and its normalised id, or 404."""
         sid = normalise(sid)
-        if sid not in self.sheets:
+        view = self.rats.of_sheet(sid)
+        if view is None:
             raise HTTPException(404, "Unknown sheet")
-        return sid
+        return view, sid
 
 
 def ctx(request: Request) -> Context:

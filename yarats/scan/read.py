@@ -1,4 +1,4 @@
-"""Read one photographed sheet front: sheet id (QR) and every answer row."""
+"""Read one sheet front from an image: sheet id (QR) and every answer row."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -28,18 +28,17 @@ def read_qr(flat: np.ndarray, lay: Layout) -> str:
             break
     if not text:
         raise ScanError("sheet QR could not be read",
-                        "Hold the phone steady and make sure the QR code is sharp. "
-                        "Or type the sheet ID printed under it.")
+                        "The QR code couldn't be read. Pick the student whose sheet it is.")
     if not is_valid(text):
         raise ScanError(f"QR content {text!r} is not a valid YARATS sheet id",
                         "This doesn't look like a YARATS iRAT sheet.")
     return normalise(text)
 
 
-def read_photo(gray: np.ndarray, option_counts_for: Callable[[str], list[int] | None],
+def read_image(gray: np.ndarray, option_counts_for: Callable[[str], list[int] | None],
                sheet_id: str | None = None, layout: str | None = None,
                thresholds: Thresholds = DEFAULT) -> SheetRead:
-    """Read one photographed sheet. `option_counts_for(sheet_id)` returns the bubbles
+    """Read one sheet front. `option_counts_for(sheet_id)` returns the bubbles
     per printed row for that sheet (from the answer key), or None if it is unknown.
     `layout` is the layout the sheets were printed with (the key's "layout")."""
     fit = flatten(gray, load_layout(layout))
@@ -69,7 +68,7 @@ def read_rows(fit: Fit, sheet_id: str, counts: list[int], layout: str | None = N
 def read_sheet(gray: np.ndarray, option_counts: list[int], sheet_id: str | None = None,
                layout: str | None = None, thresholds: Thresholds = DEFAULT) -> SheetRead:
     """Read a sheet whose option counts are already known."""
-    return read_photo(gray, lambda _sid: option_counts, sheet_id, layout, thresholds)
+    return read_image(gray, lambda _sid: option_counts, sheet_id, layout, thresholds)
 
 
 def find_sheet_id(gray: np.ndarray) -> str:

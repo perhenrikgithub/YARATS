@@ -6,8 +6,6 @@ request and derive the progress counts from the same list.
 """
 from __future__ import annotations
 
-import sqlite3
-
 from ..grading import grade_sheet
 from ..key import AnswerKey, KeySheet
 from ..ratfile import Rat
@@ -15,7 +13,7 @@ from ..scan import REASONS, review_reason
 from ..sheet_ids import display
 from .media import Media
 from .status import Section, Status
-from .store import Store
+from .store import Row, Store
 
 
 class Sheets:
@@ -33,16 +31,16 @@ class Sheets:
         return s.option_counts if s else None
 
     # ---- state -------------------------------------------------------------
-    def state(self, sid: str, stored: dict[int, sqlite3.Row] | None = None,
-              scan: sqlite3.Row | None | bool = False, no_sheet: sqlite3.Row | None | bool = False,
-              page: sqlite3.Row | None | bool = False) -> dict:
+    def state(self, sid: str, stored: dict[int, Row] | None = None,
+              scan: Row | None | bool = False, no_sheet: Row | None | bool = False,
+              page: Row | None | bool = False) -> dict:
         """One sheet. `stored`, `scan`, `no_sheet` and `page` can be passed in when
         already fetched (False means: look it up)."""
         s = self[sid]
         stored = self.store.answers(sid) if stored is None else stored
         scan = self.store.latest_scan(sid) if scan is False else scan
-        no_sheet = self.store.no_sheet().get(sid) if no_sheet is False else no_sheet
-        page = self.store.assigned_pages().get(sid) if page is False else page
+        no_sheet = self.store.no_sheet(self.key.rat_id).get(sid) if no_sheet is False else no_sheet
+        page = self.store.assigned_pages(self.key.rat_id).get(sid) if page is False else page
         grade = grade_sheet(self.rat, s, {p: r["final"] for p, r in stored.items()})
         prefix = scan["image"] if scan else None
         rows = []
@@ -61,45 +59,40 @@ class Sheets:
                 "correct": g.correct,
                 "crop": Media.url(prefix, f"row{q.position}") if prefix and r and r["states"] else None,
             })
-        from_pdf = bool(scan and scan["page_id"])
-        needs_confirm = bool(scan and not scan["confirmed"])     # every scan is confirmed or accepted
-        status = Status.of(bool(stored), grade.pending, not needs_confirm)
+        needs_accept = bool(scan and not scan["confirmed"])     # a flagged scan waits for Accept
+        status = Status.of(bool(stored), grade.pending, not needs_accept)
         points = grade.points
         if not scan and no_sheet:                               # marked 0, or a score by hand
             status, points = Status.DONE, no_sheet["points"]
         section, label, badge = _place(status, scan, no_sheet, any(r["auto"] == "review" for r in rows))
         st = s.student
         return {
-            "ok": True, "sheet_id": sid, "sheet_id_display": display(sid),
+            "ok": True, "sheet_id": sid, "sheet_id_display": display(sid), "rat_id": self.key.rat_id,
             "student": {"id": st.id, "name": st.name, "student_no": st.student_no, "team": st.team},
             "status": status.value, "status_label": label, "status_badge": badge,
-            "section": section.value, "from_pdf": from_pdf, "blank": bool(scan and scan["blank"]),
+            "section": section.value, "blank": bool(scan and scan["blank"]),
             "no_sheet": ({"kind": no_sheet["kind"], "points": no_sheet["points"]}
                          if no_sheet and not scan else None),
             "points": points, "max_points": grade.max_points, "pending": grade.pending,
-            "needs_confirm": needs_confirm,
+            "needs_accept": needs_accept,
             "scanned_at": scan["created"] if scan else None,
             "overlay": Media.url(prefix, "overlay") if prefix else None,
-            "image": Media.url(prefix) if prefix else (Media.url(page["image"]) if page else None),
+            "image": (Media.url(prefix) if prefix
+                      else Media.url(page["image"]) if page and page["image"] else None),
             "rows": rows,
         }
 
     def states(self) -> list[dict]:
         """Every sheet, in answer-key order."""
-        answers, scans = self.store.all_answers(), self.store.latest_scans()
-        marks, pages = self.store.no_sheet(), self.store.assigned_pages()
+        rid = self.key.rat_id
+        answers, scans = self.store.all_answers(rid), self.store.latest_scans(rid)
+        marks, pages = self.store.no_sheet(rid), self.store.assigned_pages(rid)
         return [self.state(sid, answers.get(sid, {}), scans.get(sid), marks.get(sid), pages.get(sid))
                 for sid in self.key.by_id]
 
-    def listed(self, states: list[dict]) -> list[dict]:
-        """For the phone list: what needs doing first, then by team and name."""
-        return sorted(states, key=lambda st: (Status(st["status"]).order,
-                                              self[st["sheet_id"]].student.team_sort_key,
-                                              st["student"]["name"]))
-
     @staticmethod
     def sections(states: list[dict]) -> dict[str, list[dict]]:
-        """For the Sheets page: section -> its sheets, alphabetical by surname."""
+        """For the sheet list: section -> its sheets, alphabetical by surname."""
         out = {sec.value: [] for sec in Section}
         for st in sorted(states, key=lambda st: surname_key(st["student"]["name"])):
             out[st["section"]].append(st)
@@ -115,40 +108,22 @@ class Sheets:
         count = {s: sum(st["status"] == s.value for st in states) for s in Status}
         flagged = [st for st in states if st["section"] == Section.FLAGGED.value]
         return {"expected": len(states),
-                "scanned": len(states) - count[Status.NOT_SCANNED],
-                "needs_ta": count[Status.NEEDS_TA],
-                "to_confirm": count[Status.TO_CONFIRM],
-                "done": count[Status.DONE],
-                "missing": count[Status.NOT_SCANNED],
                 "finished": count[Status.DONE],
+                "not_scanned": count[Status.NOT_SCANNED],
                 "flagged": len(flagged),
                 "flagged_left": sum(st["status"] != Status.DONE.value for st in flagged)}
 
-    # ---- images ------------------------------------------------------------
-    def drop_images(self, sid: str) -> None:
-        """Photos are only kept while a sheet is being reviewed: once the TA
-        confirms (or retakes) it, every image of that sheet goes, also those of
-        replaced scans."""
-        self.media.delete_sheet(sid)
-        self.store.forget_images(sid)
-
-    def drop_confirmed_images(self) -> None:
-        """Images left over from confirmed sheets (from earlier versions)."""
-        for sid in self.store.confirmed_sheets():
-            self.drop_images(sid)
-
 
 def _place(status: Status, scan, no_sheet, flagged_rows: bool) -> tuple[Section, str, str]:
-    """A sheet's section on the Sheets page, and its badge (label, style)."""
+    """A sheet's section in the sheet list, and its badge (label, style)."""
     if scan:
-        pdf = bool(scan["page_id"])
         if scan["blank"]:
             return Section.BLANK, "Blank", "muted"
         section = Section.FLAGGED if flagged_rows else Section.CLEAN
         if status == Status.NEEDS_TA:
             return section, "Flagged", "warn"
-        if status == Status.TO_CONFIRM:
-            return section, "Ready to accept" if pdf else "Ready to confirm", "info"
+        if status == Status.TO_ACCEPT:
+            return section, "Ready to accept", "info"
         return section, "Accepted" if flagged_rows else "Clean", "ok"
     if no_sheet:
         return Section.NO_SHEET, "Marked 0" if no_sheet["kind"] == "zero" else "Score entered by hand", "ok"

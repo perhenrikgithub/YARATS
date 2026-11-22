@@ -25,7 +25,7 @@ from yarats.build_sheets import build
 from yarats.key import AnswerKey
 from yarats.scan.pdf import page_count
 
-from . import photo_sim as sim
+from . import scan_sim as sim
 
 ROOT = Path(__file__).resolve().parent.parent
 FIRST = ["Ane", "Jonas", "Ingrid", "Sindre", "Thea", "Eirik", "Nora", "Mathias", "Sofie", "Henrik", "Emma",

@@ -1,47 +1,27 @@
-"""A sheet's status: what is left to do with it. One place for its label, its
-badge style and its order in lists (the pages and app.js use these)."""
+"""A sheet's status (what is left to do with it) and its section in the sheet list."""
 from __future__ import annotations
 
 from enum import Enum
 
 
 class Status(str, Enum):
-    NEEDS_TA = "needs_ta"          # flagged rows: a TA has to judge them
-    TO_CONFIRM = "to_confirm"      # nothing open, waiting for Confirm (phone) or Accept (PDF)
+    NEEDS_TA = "needs_ta"          # flagged rows without an answer: a TA has to judge them
+    TO_ACCEPT = "to_accept"        # every row answered, waiting for the TA's Accept
     NOT_SCANNED = "not_scanned"
     DONE = "done"
 
-    @property
-    def label(self) -> str:
-        return _LABELS[self]
-
-    @property
-    def badge(self) -> str:
-        """CSS class of the status badge (app.css: .badge.<class>)."""
-        return _BADGES[self]
-
-    @property
-    def order(self) -> int:
-        """Lists show what needs doing first."""
-        return list(Status).index(self)
-
     @classmethod
-    def of(cls, scanned: bool, pending: list[int], confirmed: bool) -> Status:
+    def of(cls, scanned: bool, pending: list[int], accepted: bool) -> Status:
+        """`scanned`: the sheet has answers (from a scan or entered by hand)."""
         if not scanned:
             return cls.NOT_SCANNED
         if pending:
             return cls.NEEDS_TA
-        return cls.DONE if confirmed else cls.TO_CONFIRM
-
-
-_LABELS = {Status.NEEDS_TA: "Flagged", Status.TO_CONFIRM: "Ready to confirm",
-           Status.NOT_SCANNED: "Not scanned", Status.DONE: "Done"}
-_BADGES = {Status.NEEDS_TA: "warn", Status.TO_CONFIRM: "info",
-           Status.NOT_SCANNED: "muted", Status.DONE: "ok"}
+        return cls.DONE if accepted else cls.TO_ACCEPT
 
 
 class Section(str, Enum):
-    """Where a sheet is listed on the Sheets page (a scanned PDF's view of a RAT)."""
+    """Where a sheet is listed on its RAT's sheet list."""
     FLAGGED = "flagged"            # its scan sent rows to a TA (also once they are answered)
     CLEAN = "clean"                # every row read automatically
     BLANK = "blank"                # no mark anywhere: scores 0

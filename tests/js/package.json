@@ -1,7 +1,7 @@
 {
   "name": "yarats-js-tests",
   "private": true,
-  "description": "Runs yarats/web/static/app.js in jsdom (see app.test.mjs)",
+  "description": "Runs yarats/web/static/desk.js in jsdom (see desk.test.mjs)",
   "type": "module",
   "devDependencies": {
     "jsdom": "^24.0.0"

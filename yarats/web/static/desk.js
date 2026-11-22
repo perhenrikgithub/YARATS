@@ -1,11 +1,41 @@
 "use strict";
-/* YARATS at a PC: uploading scanned PDFs and reviewing flagged sheets.
-   Uses h, api, postJSON and post from app.js (loaded first).
+/* YARATS: uploading scanned PDFs and reviewing flagged sheets.
+     h, api           tiny DOM and fetch helpers
      initUploadForm   drop zone and file picker on the start page
      initUploads      the Reading scans page: polls until every upload is read
      Review           one sheet: what the scanner saw on the left, the rows on the right;
                       keyboard: A-E answer, 0 blank, up/down move, Enter accept, left/right previous/skip */
 
+const $ = (sel, el = document) => el.querySelector(sel);
+
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+
+async function api(url, opts = {}) {
+  let res, data;
+  try { res = await fetch(url, { credentials: "same-origin", ...opts }); }
+  catch { return { ok: false, error: "offline", hint: "Can't reach the server. Is it still running?" }; }
+  try { data = await res.json(); }
+  catch { data = { ok: false, error: `server error ${res.status}`, hint: "The server had a problem. Try again." }; }
+  if (res.status === 401) data.hint = "You are signed out. Reload the page.";
+  if (!res.ok && data.ok === undefined) data = { ok: false, error: data.detail || `error ${res.status}`, hint: String(data.detail || "") };
+  return data;
+}
+
+const post = (url) => api(url, { method: "POST" });
+const postJSON = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+/* ---------- uploads ---------- */
 function initUploadForm(form) {
   const input = $("#files", form), chosen = $("#chosen", form), send = $("#send", form), drop = $(".drop", form);
   const show = () => {
@@ -42,7 +72,10 @@ function initUploads(el) {
     }
     const reading = list.some((u) => u.state === "reading");
     if (reading) setTimeout(tick, 800);
-    else if (list.length && list.every((u) => u.state === "done")) location.href = "/sheets";
+    else if (list.length && list.every((u) => u.state === "done")) {
+      const rats = [...new Set(list.flatMap((u) => u.rats))];
+      location.href = rats.length === 1 ? `/rats/${rats[0]}` : "/";      // one RAT: straight to its sheets
+    }
   };
   tick();
 }
@@ -52,6 +85,7 @@ class Review {
   constructor(el) {
     this.el = el;
     this.sid = el.dataset.sid;
+    this.rat = el.dataset.rat;
     this.inQueue = el.dataset.flagged === "1";      // a flagged sheet: accepting moves on to the next one
     this.left = Number(el.dataset.left || 0);       // flagged sheets not finished (when the page loaded)
     this.cur = null;            // position of the row the keyboard acts on
@@ -140,11 +174,11 @@ class Review {
 
   async accept() {
     if (this.open(this.s).length) return;
-    if (this.s.needs_confirm) {
-      const ns = await post(`/api/sheet/${this.sid}/confirm`);
+    if (this.s.needs_accept) {
+      const ns = await post(`/api/sheet/${this.sid}/accept`);
       if (ns.ok === false) { alert(ns.hint || ns.error); return; }
     }
-    this.go(this.inQueue ? `/review?after=${this.sid}` : "/sheets");
+    this.go(this.inQueue ? `/rats/${this.rat}/review?after=${this.sid}` : `/rats/${this.rat}`);
   }
 
   go(url) { location.href = url; }

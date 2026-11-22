@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from yarats.web.app import create_app
 
-from . import photo_sim as sim
+from . import scan_sim as sim
 
 CODE = "test-code-123"
 
@@ -28,7 +28,7 @@ def env(filled_rat, roster, tmp_path):
     key = json.loads(res["key"].read_text())
 
     def make_app():
-        app = create_app(filled_rat, res["key"], tmp_path / "data", token=CODE)
+        app = create_app(tmp_path / "data", token=CODE, rat_path=filled_rat, key_path=res["key"])
         client = TestClient(app)
         client.get(f"/?t={CODE}")
         return client
@@ -46,7 +46,7 @@ def env(filled_rat, roster, tmp_path):
     def pdf(*pages):
         return sim.scanner_pdf([sim.scanner_image(p, rng, angle=float(rng.uniform(-1, 1))) for p in pages])
 
-    return {"make_app": make_app, "key": key, "front": front, "pdf": pdf,
+    return {"make_app": make_app, "key": key, "front": front, "pdf": pdf, "rat": key["rat_id"],
             "back": lambda: sim.render_page(res["pdf"], 2), "scans": tmp_path / "data" / "scans"}
 
 
@@ -60,6 +60,11 @@ def upload(client, data, name="scan.pdf"):
 
 def state(client, sid):
     return client.get(f"/api/sheet/{sid}").json()
+
+
+def progress(client, rat_id):
+    sheets = client.app.state.yarats.rats.get(rat_id).sheets
+    return sheets.progress(sheets.states())
 
 
 def test_upload_review_and_accept(env):
@@ -77,28 +82,29 @@ def test_upload_review_and_accept(env):
     assert (s2["section"], s2["status"], s2["points"], s2["blank"]) == ("blank", "done", 0, True)
     assert all(r["final"] == "blank" for r in s2["rows"])
     assert (s3["section"], s3["status"]) == ("not_scanned", "not_scanned")
-    assert s1["from_pdf"] and s1["image"] and c.get(s1["image"]).status_code == 200
-    p = c.get("/api/progress").json()
+    assert s1["image"] and c.get(s1["image"]).status_code == 200
+    p = progress(c, env["rat"])
     assert (p["finished"], p["expected"], p["flagged"], p["flagged_left"]) == (2, 4, 1, 1)
 
-    page = c.get("/sheets").text
+    page = c.get(f"/rats/{env['rat']}").text
     assert "Review 1 flagged sheet" in page and "Couldn't read" in page
     assert "without a sheet (back sides)" in page
-    for url in ("/", "/help/scanning", "/uploads", f"/review/{sids[0]}"):
+    for url in ("/", "/help/scanning", "/uploads", f"/review/{sids[0]}", f"/rats/{env['rat']}/export.csv"):
         assert c.get(url).status_code == 200, url
 
     # the review queue: the flagged sheet, answer its row, accept; the images stay
-    r = c.get("/review", follow_redirects=False)
+    r = c.get(f"/rats/{env['rat']}/review", follow_redirects=False)
     assert r.headers["location"] == f"/review/{sids[1]}"
     assert "Flagged sheet 1 of 1" in c.get(r.headers["location"]).text
-    early = c.post(f"/api/sheet/{sids[1]}/confirm").json()
+    early = c.post(f"/api/sheet/{sids[1]}/accept").json()
     assert early["ok"] is False and early["pending"] == [4]
     c.post(f"/api/sheet/{sids[1]}/answer", json={"position": 4, "value": "B"})
-    done = c.post(f"/api/sheet/{sids[1]}/confirm").json()
+    done = c.post(f"/api/sheet/{sids[1]}/accept").json()
     assert (done["status"], done["status_label"], done["section"]) == ("done", "Accepted", "flagged")
     assert list(env["scans"].glob(f"{sids[1]}-*.jpg")), "a scanned page keeps its images until the RAT closes"
-    assert c.get("/review", follow_redirects=False).headers["location"] == "/sheets?reviewed=1"
-    assert "All flagged sheets are done" in c.get("/sheets?reviewed=1").text
+    assert c.get(f"/rats/{env['rat']}/review", follow_redirects=False).headers["location"] == \
+        f"/rats/{env['rat']}?reviewed=1"
+    assert "All flagged sheets are done" in c.get(f"/rats/{env['rat']}?reviewed=1").text
 
     # the page without a readable QR code: a TA says whose it is, and it is read again
     store = c.app.state.yarats.store
@@ -108,10 +114,10 @@ def test_upload_review_and_accept(env):
     s3 = state(c, sids[3])
     assert (s3["section"], s3["status"]) == ("clean", "done")
     assert [r["final"] for r in s3["rows"]] == [noqr[1][p] for p in sorted(noqr[1])]
-    assert c.get("/api/progress").json()["finished"] == 4
-    assert "Couldn't read" not in c.get("/sheets").text
+    assert progress(c, env["rat"])["finished"] == 4
+    assert "Couldn't read" not in c.get(f"/rats/{env['rat']}").text
 
-    # a restart keeps the images of scanned pages (only phone photos go on confirm)
+    # a restart keeps the images of scanned pages (they go when the RAT is closed)
     c2 = env["make_app"]()
     assert state(c2, sids[0])["image"] and list(env["scans"].glob(f"{sids[0]}-*.jpg"))
 
@@ -131,8 +137,8 @@ def test_students_without_a_sheet(env):
     assert (s1["section"], s1["status"], s1["points"]) == ("no_sheet", "done", 0)
     assert s1["status_label"] == "Marked 0"
     assert (s2["section"], s2["points"], s2["no_sheet"]) == ("no_sheet", 9, {"kind": "score", "points": 9})
-    assert c.get("/api/progress").json()["finished"] == 3
-    csv = c.get("/export.csv").text
+    assert progress(c, env["rat"])["finished"] == 3
+    csv = c.get(f"/rats/{env['rat']}/export.csv").text
     assert "Marked 0" in csv and ",9," in csv
 
     c.post(f"/sheet/{sids[2]}/no-sheet/undo")
@@ -142,7 +148,8 @@ def test_students_without_a_sheet(env):
     upload(c, env["pdf"](env["front"](1)[0]), "late.pdf")
     s1 = state(c, sids[1])
     assert s1["section"] == "clean" and s1["no_sheet"] is None
-    assert any("no-sheet mark replaced by a scan" == ch["new"] for ch in c.app.state.store.changes(sids[1]))
+    changes = c.app.state.yarats.store.changes(sids[1])
+    assert any(ch["new"] == "no-sheet mark replaced by a scan" for ch in changes)
 
 
 def test_sheet_scanned_again(env):
@@ -170,3 +177,48 @@ def test_bad_uploads(env):
     r = c.post("/uploads", files=[("files", ("notes.txt", b"hello", "text/plain"))], follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/?error=")
     assert "not a PDF" in c.get(r.headers["location"]).text
+
+
+def test_two_rats_in_one_upload_and_closing(env, tmp_path, roster):
+    """One stack with sheets of two RATs: each goes to its RAT. Closing a RAT deletes
+    its images (and the upload's PDF once no open RAT is in it); a sheet of a closed
+    RAT scanned later is set aside."""
+    from yarats.build_sheets import build
+    c = env["make_app"]()
+    data = json.loads((tmp_path / "rat.json").read_text())
+    data["rat"]["id"], data["rat"]["title"] = "test-rat-2", "Test RAT 2"
+    (tmp_path / "rat2.json").write_text(json.dumps(data))
+    res2 = build(tmp_path / "rat2.json", roster, tmp_path / "out2")
+    c.app.state.yarats.rats.import_files(tmp_path / "rat2.json", res2["key"])
+    key2 = json.loads(res2["key"].read_text())
+
+    other = sim.render_page(res2["pdf"], 1)
+    sim.answer_sheet(other, [len(q["options"]) for q in key2["sheets"][0]["questions"]],
+                     np.random.default_rng(5))
+    uid = upload(c, env["pdf"](env["front"](0)[0], other))
+    assert sorted(c.get(f"/api/uploads?ids={uid}").json()[0]["rats"]) == ["test-rat", "test-rat-2"]
+    assert state(c, key2["sheets"][0]["sheet_id"])["section"] == "clean"
+    assert progress(c, "test-rat-2")["finished"] == 1 and progress(c, "test-rat")["finished"] == 1
+    start = c.get("/").text
+    assert "Test RAT 2" in start and "Test RAT" in start
+
+    r = c.post("/rats/test-rat-2/close", follow_redirects=False)
+    assert r.status_code == 303
+    assert c.app.state.yarats.rats.get("test-rat-2").state == "closed"
+    assert not list(env["scans"].glob(f"{key2['sheets'][0]['sheet_id']}-*.jpg"))
+    assert list(env["scans"].glob(f"{env['key']['sheets'][0]['sheet_id']}-*.jpg"))    # the open RAT's stay
+    pdf = tmp_path / "data" / "uploads" / f"{uid}.pdf"
+    assert pdf.exists()                                       # test-rat is still open and in this upload
+    s = state(c, key2["sheets"][0]["sheet_id"])
+    assert s["image"] is None and s["overlay"] is None                 # images gone
+    assert s["status"] == "done" and all(r["final"] for r in s["rows"])  # answers and score stay
+    assert "This RAT is closed" in c.get("/rats/test-rat-2").text
+    assert c.post("/rats/test-rat-2/close").status_code == 409
+
+    late = sim.render_page(res2["pdf"], 3)
+    upload(c, env["pdf"](late), "late.pdf")
+    [unknown] = c.app.state.yarats.store.pages("unknown")
+    assert "closed" in unknown["message"]
+
+    c.post("/rats/test-rat/close")
+    assert not pdf.exists()                                   # nothing open left in the first upload

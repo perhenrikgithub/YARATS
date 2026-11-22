@@ -1,4 +1,4 @@
-{% extends "desk.html" %}{% set active = "help" %}
+{% extends "base.html" %}{% set active = "help" %}
 {% block title %}How to scan{% endblock %}
 {% block content %}
 <article class="card prose">
@@ -9,7 +9,7 @@
 <ul>
   <li>Remove staples and paper clips; flatten folded or curled sheets.</li>
   <li>Order doesn't matter, and neither does which way up a sheet goes in: each sheet's QR code says whose it is.</li>
-  <li>Sheets of another RAT in the stack are found and set aside.</li>
+  <li>Sheets of several RATs can go in one stack: each sheet says which RAT it belongs to.</li>
 </ul>
 
 <h2>Scanner settings</h2>
@@ -27,6 +27,6 @@
 
 <h2>Upload</h2>
 <p>On the <a href="/">start page</a>, drop the PDF on <b>Upload scans</b>. Reading takes about a minute per 100 pages.
-  Sheets that need a look are listed as <b>Flagged</b>; <b>Review</b> takes you through them one by one.</p>
+  Each RAT's sheets that need a look are listed as <b>Flagged</b>; <b>Review</b> takes you through them one by one.</p>
 </article>
 {% endblock %}

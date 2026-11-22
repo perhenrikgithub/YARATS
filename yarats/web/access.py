@@ -1,5 +1,5 @@
 """The access code: open the link printed at startup (…/?t=<code>) once and a
-cookie keeps that phone signed in for a week. Static files need no code."""
+cookie keeps that browser signed in for a week. Static files need no code."""
 from __future__ import annotations
 
 import secrets

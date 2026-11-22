@@ -1,4 +1,4 @@
-"""What a read returns, and the error for a photo that can't be read."""
+"""What a read returns, and the error for an image that can't be read."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -7,7 +7,7 @@ import numpy as np
 
 
 class ScanError(RuntimeError):
-    """A photo that can't be read. `hint` is a short instruction for the person scanning."""
+    """An image that can't be read. `hint` is a short explanation for the TA."""
 
     def __init__(self, message: str, hint: str = "", markers: int | None = None):
         super().__init__(message)

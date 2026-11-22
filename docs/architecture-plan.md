@@ -2,8 +2,8 @@
 
 Revised 2026-11-17. Decided: a website in **Python with FastAPI**, data in
 **SQLite**, Canvas by **CSV upload and download** (no API), staff accounts in
-the app (no Feide to start), later on a **campus server** used from phones on
-eduroam. Development runs locally until that server exists. The final grade is
+the app (no Feide to start), later on a **campus server** used from PCs on the
+campus network. Development runs locally until that server exists. The final grade is
 weighted **in Canvas**; YARATS exports the iRAT and tRAT columns as percentages.
 The site grows out of today's scanning app; there is no rewrite.
 
@@ -22,7 +22,7 @@ The site grows out of today's scanning app; there is no rewrite.
 
 ```
 yarats/                  the library: no web code, no database
-  scan/                  reads a photo of a sheet
+  scan/                  reads a scanned sheet
   layout.py, ../latex/   sheet design and geometry (versioned)
   build_sheets.py        shuffled personal sheets (PDF) and their answer key
   latex_text.py, sheet_ids.py, key.py, ratfile.py, grading.py
@@ -124,25 +124,23 @@ points possible (100 today); the site warns if they differ.
 ## Running it
 
 **Until the server exists**, everything runs on the development machine: the
-same Docker Compose setup, or `yarats-web` directly. Phones reach it through the
-phone's own hotspot or a Cloudflare tunnel (`docs/scanning.md`), as in the pen
-tests. Use test data only while a tunnel is open.
+same Docker Compose setup, or `yarats-web` directly, on localhost.
 
 **On campus, once available:**
 
 - Ask IT for a small VM on the campus server network with a DNS name, reachable
   from eduroam on port 443, and an HTTPS certificate.
 - Not a machine on eduroam Wi-Fi: eduroam keeps Wi-Fi devices from reaching each
-  other (why phones couldn't reach the Mac during the pen tests).
+  other (students' phones need to reach the site for the tRAT).
 - Docker Compose with two containers: Caddy (HTTPS, reverse proxy) and the app
-  (Python, OpenCV, a TeX Live subset). The SQLite file and scan photos live on a
+  (Python, OpenCV, a TeX Live subset). The SQLite file and scan images live on a
   volume. A nightly job copies the database with SQLite's online backup to
   another disk. Updating: `git pull && docker compose up -d --build`.
 
 ## Plan
 
 > **2026-11-21:** scanned PDFs from the campus printers become the main TA flow,
-> at a PC, with the phone as a second way in. [pdf-scanning-plan.md](pdf-scanning-plan.md)
+> at a PC; on 2026-11-22 the phone-camera scanning was dropped. [pdf-scanning-plan.md](pdf-scanning-plan.md)
 > has the new phase order; the table below still describes the content of
 > accounts, course data, Canvas and the tRAT.
 
@@ -154,11 +152,11 @@ before phase 5.
 
 | # | Phase | Contents | Done when |
 | --- | --- | --- | --- |
-| 0 | Local setup | Docker Compose (Caddy + app) running on the development machine; settings from environment variables; phone access by hotspot or tunnel | `docker compose up` gives the scanning site, reachable from a phone |
+| 0 | Local setup | Docker Compose (Caddy + app) running on the development machine; settings from environment variables | `docker compose up` gives the site |
 | 1 | Accounts and database | SQLAlchemy models and Alembic (taking over today's tables); users, login, roles, CSRF; change log hook; sqladmin for the lecturer | TAs log in with their own accounts; the access-code link is gone |
 | 2 | Course data | Canvas group roster and gradebook uploads with a preview; students, teams, columns | The real class and teams are in the site |
 | 3 | RATs and sheets | Import RAT files; several RATs, one active; build the PDF in the site; answer keys in the database | Next week's sheets are printed from the site |
-| 4 | TA app | Dashboard from `docs/ta-app-ux-plan.md`; sheet list; photo queue for a poor network | A TA scans a whole class from the dashboard, including through a network drop |
+| 4 | TA flow | Replaced by upload and review of scanned PDFs ([pdf-scanning-plan.md](pdf-scanning-plan.md)) | A TA finishes a class's scans at a PC |
 | 5 | Grades to Canvas | Results page; Canvas download with the iRAT column; changes since the last download | iRAT grades for a real RAT are in Canvas: **the iRAT loop is complete** |
 | 6 | Authoring | Question bank and RAT editor with live math preview | A RAT is written in the site, without a JSON file |
 | 7 | tRAT | Team sheets with QR links, scratchcard with the server check, open/close and live view, void a scratch, TA entry for a locked-out team; the Team column in the Canvas download | 20 simulated teams scratch at once, each scratch under 0.5 s, never two first attempts |

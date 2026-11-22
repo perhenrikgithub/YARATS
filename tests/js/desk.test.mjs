@@ -6,20 +6,20 @@ import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
-const src = read("../../yarats/web/static/app.js") + "\n" + read("../../yarats/web/static/desk.js");
+const src = read("../../yarats/web/static/desk.js");
 
 const row = (p, over = {}) => ({ position: p, options: "ABCD", states: ".F..", auto: "B", final: "B", source: "scan",
   reason: "", reason_text: "", correct: true, crop: `/media/S1-00000000_row${p}.jpg`, ...over });
 const sheet = (over = {}) => ({ ok: true, sheet_id: "S1", sheet_id_display: "S1S1-S1S1-S",
   student: { id: "x", name: "Ane Holm", student_no: "1", team: "4" }, status: "needs_ta", status_label: "Flagged",
   status_badge: "warn", section: "flagged", from_pdf: true, blank: false, no_sheet: null, points: 1, max_points: 4,
-  pending: [2, 4], needs_confirm: true, overlay: "/media/S1-00000000_overlay.jpg", image: "/media/S1-00000000.jpg",
+  pending: [2, 4], needs_accept: true, overlay: "/media/S1-00000000_overlay.jpg", image: "/media/S1-00000000.jpg",
   rows: [row(1), row(2, { auto: "review", final: null, reason: "multiple", reason_text: "More than one mark" }), row(3),
     row(4, { auto: "review", final: null, states: "....", reason: "empty", reason_text: "No answer found" })], ...over });
 
 function setup(page, { flagged = "1", left = "3", skip = true } = {}) {
   const dom = new JSDOM(`<!doctype html><body>${skip ? '<a id="skip" href="/review/S2">Skip</a>' : ""}
-    <div id="review" data-sid="S1" data-flagged="${flagged}" data-left="${left}"></div></body>`,
+    <div id="review" data-sid="S1" data-rat="R1" data-flagged="${flagged}" data-left="${left}"></div></body>`,
   { runScripts: "outside-only", url: "http://x/review/S1" });
   const w = dom.window, calls = [];
   let state = page;
@@ -30,7 +30,7 @@ function setup(page, { flagged = "1", left = "3", skip = true } = {}) {
       const rows = state.rows.map((r) => (r.position === position ? { ...r, final: value, source: "ta" } : r));
       const pending = rows.filter((r) => r.final === null).map((r) => r.position);
       state = { ...state, rows, pending, status: pending.length ? "needs_ta" : "to_confirm" };
-    } else if (url.endsWith("/confirm")) state = { ...state, status: "done", needs_confirm: false };
+    } else if (url.endsWith("/accept")) state = { ...state, status: "done", needs_accept: false };
     return { status: 200, ok: true, json: async () => JSON.parse(JSON.stringify(state)) };
   };
   w.alert = (m) => calls.push("ALERT " + m);
@@ -71,8 +71,8 @@ const cur = (w) => text(w, ".rrow.cur .rhead b");
   assert.equal(cur(w), "2");
 
   key(w, "Enter"); await settle();
-  assert.equal(calls.at(-1), "POST /api/sheet/S1/confirm");
-  assert.deepEqual(nav, ["/review?after=S1"]);
+  assert.equal(calls.at(-1), "POST /api/sheet/S1/accept");
+  assert.deepEqual(nav, ["/rats/R1/review?after=S1"]);
 
   w.document.querySelector(".tabs2 .tab:not(.on)").dispatchEvent(new w.Event("click")); await settle();
   assert.equal(w.document.querySelector(".picture img").getAttribute("src"), "/media/S1-00000000.jpg");
@@ -90,18 +90,18 @@ const cur = (w) => text(w, ".rrow.cur .rhead b");
 // a clean sheet opened from the list: no queue, the button goes back to the sheets
 {
   const clean = sheet({ status: "done", status_label: "Clean", status_badge: "ok", section: "clean", pending: [],
-    needs_confirm: false, rows: [row(1), row(2), row(3), row(4)] });
+    needs_accept: false, rows: [row(1), row(2), row(3), row(4)] });
   const { w, calls, nav } = setup(clean, { flagged: "0", left: "3", skip: false });
   await settle();
   assert.equal(text(w, "#accept"), "Back to the sheets");
   key(w, "Enter"); await settle();
-  assert.ok(!calls.some((c) => c.includes("/confirm")));
-  assert.deepEqual(nav, ["/sheets"]);
+  assert.ok(!calls.some((c) => c.includes("/accept")));
+  assert.deepEqual(nav, ["/rats/R1"]);
 }
 
 // a blank sheet says why it scores 0
 {
-  const blank = sheet({ status: "done", status_label: "Blank", section: "blank", blank: true, pending: [], needs_confirm: false,
+  const blank = sheet({ status: "done", status_label: "Blank", section: "blank", blank: true, pending: [], needs_accept: false,
     rows: [1, 2, 3, 4].map((p) => row(p, { auto: "blank", final: "blank", states: "...." })) });
   const { w } = setup(blank, { flagged: "0" });
   await settle();

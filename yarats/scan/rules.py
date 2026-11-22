@@ -15,7 +15,7 @@ Two extra checks guard the automatic rows against misreads (spec NFR2):
     unstable    the row is read again with the sheet fitted from each set of
                 three of the four corner markers; if any of them finds a different
                 filled bubble (or none, or two), the position of the sheet in the
-                photo isn't certain enough. Uncertain-level darkness in those
+                image isn't certain enough. Uncertain-level darkness in those
                 re-reads is ignored: a slightly shifted fit catches some of the
                 printed ring, which is not a different answer
 Both send the row to the TA instead of guessing.

@@ -1,10 +1,9 @@
-"""Scan images on disk: the photo (or scanned page), the overlay and one crop per row.
+"""Scan images on disk: the scanned page, the overlay and one crop per row.
 
 Names are <sheet id>-<8 hex>[_overlay|_row<n>].jpg; the part before the suffix is
-the scan's "prefix", stored with the scan. A phone photo's images are only kept
-while the sheet is in review: confirming (or retaking) it deletes all of them. A
-scanned page's images stay until the RAT is closed. A page of an upload that holds
-no readable sheet is saved alone as page-<upload>-<page>-<8 hex>.jpg.
+the scan's "prefix", stored with the scan. A page of an upload that holds no
+readable sheet is saved alone as page-<upload>-<page>-<8 hex>.jpg. All of a RAT's
+images are deleted when the RAT is closed.
 """
 from __future__ import annotations
 
@@ -27,11 +26,11 @@ class Media:
 
     @staticmethod
     def url(prefix: str, part: str = "") -> str:
-        """part: "" (photo), "overlay" or "row<n>"."""
+        """part: "" (the page), "overlay" or "row<n>"."""
         return f"/media/{prefix}{'_' + part if part else ''}.jpg"
 
     def save_scan(self, raw: bytes, read: SheetRead, option_counts: list[int]) -> str:
-        """Write the photo, the overlay and the row crops; returns the prefix."""
+        """Write the page (JPEG bytes), the overlay and the row crops; returns the prefix."""
         prefix = f"{read.sheet_id}-{uuid4().hex[:8]}"
         (self.folder / f"{prefix}.jpg").write_bytes(raw)
         cv2.imwrite(str(self.folder / f"{prefix}_overlay.jpg"), block_overlay(read, option_counts),
@@ -52,12 +51,14 @@ class Media:
         p = self.folder / name
         return p if NAME.match(name) and p.is_file() else None
 
+    def delete(self, prefix: str) -> None:
+        """One saved page (page-…) or one scan's files (<sheet id>-<hex>…)."""
+        for f in self.folder.glob(f"{prefix}*.jpg"):
+            f.unlink(missing_ok=True)
+
     def delete_sheet(self, sheet_id: str) -> None:
         for f in self.folder.glob(f"{sheet_id}-*.jpg"):
             f.unlink(missing_ok=True)
-
-    def files_of(self, sheet_id: str) -> list[Path]:
-        return sorted(self.folder.glob(f"{sheet_id}-*.jpg"))
 
 
 def page_jpeg(gray) -> bytes:

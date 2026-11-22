@@ -1,4 +1,4 @@
-"""Build a real PDF, simulate a student's marks and a phone photo, read it back.
+"""Build a real PDF, simulate a student's marks and a scan of the page, read it back.
 
 Needs pdflatex, pypdfium2 and opencv-contrib; skipped otherwise."""
 import json
@@ -17,8 +17,8 @@ from yarats.build_sheets import build
 from yarats.layout import load_layout
 from yarats.scan import find_sheet_id, read_sheet
 
-from . import photo_sim as sim
-from .photo_sim import PX
+from . import scan_sim as sim
+from .scan_sim import PX
 
 
 def test_scan_roundtrip(filled_rat, roster, tmp_path):
@@ -51,10 +51,10 @@ def test_scan_roundtrip(filled_rat, roster, tmp_path):
     cv2.circle(page, sim.p(x, y), int(lay.bubble_radius * PX), 0, 2)
     expected[7] = "review"
 
-    photo = sim.phone_image(page, rng, shade=0.72, scale=0.55)
-    sid = find_sheet_id(photo)
+    image = sim.scanner_image(page, rng, angle=1.4, upside_down=True)
+    sid = find_sheet_id(image)
     assert sid == sheet["sheet_id"]
-    read = read_sheet(photo, option_counts=counts, sheet_id=sid)
+    read = read_sheet(image, option_counts=counts, sheet_id=sid)
     got = {r.position: r.result for r in read.rows}
     assert got == expected, [(r.position, r.states, r.result) for r in read.rows]
     assert read.needs_ta == [3, 7]

@@ -1,14 +1,16 @@
-{% extends "desk.html" %}{% set active = "sheets" %}
+{% extends "base.html" %}
 {% block title %}Sheets{% endblock %}
 {% macro who(s) %}<span class="who"><b>{{ s.student.name }}</b><small>Team {{ s.student.team }}</small></span>{% endmacro %}
 {% block content %}
+{% if view.state == "closed" %}<div class="card"><b>This RAT is closed.</b> Its scores are final and its scan images
+  have been deleted. Answers can still be changed; every change is logged.</div>{% endif %}
 {% if reviewed %}<div class="card ok"><b>All flagged sheets are done.</b>
-  {% if progress.missing %} {{ progress.missing }} student{{ 's' if progress.missing != 1 }} still without a sheet, below.{% endif %}</div>{% endif %}
+  {% if progress.not_scanned %} {{ progress.not_scanned }} student{{ 's' if progress.not_scanned != 1 }} still without a sheet, below.{% endif %}</div>{% endif %}
 
 <section class="summary">
   {% include "_progress.html" %}
   {% if progress.flagged_left %}
-    <a class="btn primary cta" href="/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>
+    <a class="btn primary cta" href="/rats/{{ rat.id }}/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>
   {% elif progress.flagged %}<p class="meta">All {{ progress.flagged }} flagged sheets reviewed.</p>{% endif %}
 </section>
 
@@ -66,7 +68,7 @@
             <input type="hidden" name="kind" value="score">
             <label>Score <input name="points" type="number" min="0" max="{{ s.max_points }}" required> of {{ s.max_points }}</label>
             <button class="btn small primary" type="submit">Save</button>
-            <a class="fine" href="/sheet/{{ s.sheet_id }}">or enter the answers</a>
+            <a class="fine" href="/review/{{ s.sheet_id }}">or enter the answers</a>
           </form></details>
       </span>
     </li>
@@ -83,7 +85,7 @@
     <li>{{ who(s) }}
       <span class="rowactions"><span class="badge {{ s.status_badge }}">{{ s.status_label }}{% if s.no_sheet and s.no_sheet.kind == "score" %}: {{ s.points }}/{{ s.max_points }}{% endif %}</span>
       {% if s.no_sheet %}<form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet/undo"><button class="btn small" type="submit">Undo</button></form>
-      {% else %}<a class="btn small" href="/sheet/{{ s.sheet_id }}">Open</a>{% endif %}</span></li>
+      {% else %}<a class="btn small" href="/review/{{ s.sheet_id }}">Open</a>{% endif %}</span></li>
   {% endfor %}
   </ul>
 </section>
@@ -97,9 +99,13 @@
     <p class="meta">Nothing changed for these. (A sheet that reads differently the second time is flagged.)</p></details>{% endif %}
   {% if unknown %}<details><summary>{{ unknown|length }} page{{ 's' if unknown|length != 1 }} from another RAT</summary>
     <div class="thumbs">{% for p in unknown %}<a href="/media/{{ p.image }}.jpg" target="_blank" title="Page {{ p.page }}: {{ p.message }}"><img src="/media/{{ p.image }}.jpg" alt="Page {{ p.page }}"></a>{% endfor %}</div></details>{% endif %}
-  {% if uploads %}<details><summary>Uploads ({{ uploads|length }})</summary><ul>
-    {% for u in uploads %}<li>{{ u.filename }} · {{ u.pages }} pages · {{ u.created[:16]|replace("T", " ") }}{% if u.state != "done" %} · {{ u.state }}{% endif %}</li>{% endfor %}
-  </ul></details>{% endif %}
-  <p class="foot"><a href="/export.csv">Download results (CSV)</a></p>
+  <p class="foot"><a href="/rats/{{ rat.id }}/export.csv">Download results (CSV)</a></p>
+  {% if view.state == "printed" %}
+  <form class="foot" method="post" action="/rats/{{ rat.id }}/close"
+        onsubmit="return confirm('Close {{ rat.title }}? Its scan images and uploaded PDFs are deleted. Scores and answers stay.')">
+    <button class="btn small" type="submit">Close this RAT</button>
+    <small class="meta">when its scores are final: deletes its scan images</small>
+  </form>
+  {% endif %}
 </section>
 {% endblock %}

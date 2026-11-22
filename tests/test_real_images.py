@@ -1,4 +1,4 @@
-"""Read the real phone photos in tests/images and check every row against
+"""Read the photos of real pen-filled sheets in tests/images and check every row against
 tests/images/expected.json (rules: yarats/scan/calibrate.py). A sheet whose photo
 isn't there yet is skipped. Full report: python -m yarats.scan.calibrate
 """

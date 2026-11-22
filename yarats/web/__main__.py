@@ -1,40 +1,25 @@
-"""Start the scanning prototype:
+"""Start the website:
 
-    python -m yarats.web --rat examples/test_example.json --key out/ttm4100-2027v-rat03_key.json
+    python -m yarats.web [--data data] [--rat RAT.json --key KEY.json]
 
-Then open one of the printed links on your phone (same Wi-Fi as this computer).
+With --rat and --key, that RAT and the answer key of its printed sheets are added
+to the site (once; later starts find them in the database). Then open the printed
+link in a browser.
 """
 from __future__ import annotations
 
 import argparse
 import secrets
-import socket
 from pathlib import Path
 
 import uvicorn
 
 from .app import create_app
-
-
-def lan_addresses() -> list[str]:
-    ips = set()
-    try:                                  # the address used for outgoing traffic
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("10.255.255.255", 1))  # nothing is actually sent
-        ips.add(s.getsockname()[0])
-        s.close()
-    except OSError:
-        pass
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ips.add(info[4][0])
-    except OSError:
-        pass
-    return sorted(ip for ip in ips if not ip.startswith("127."))
+from .db import OldDatabase
 
 
 def access_code(data_dir: Path, given: str | None) -> str:
-    """Reuse the code across restarts so the phone stays signed in."""
+    """Reuse the code across restarts so browsers stay signed in."""
     if given:
         return given
     f = data_dir / "access_code.txt"
@@ -47,31 +32,28 @@ def access_code(data_dir: Path, given: str | None) -> str:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="YARATS scanning prototype")
-    p.add_argument("--rat", required=True, help="RAT file (yarats/rat-v1 JSON)")
-    p.add_argument("--key", required=True, help="answer key written by build_sheets")
-    p.add_argument("--data", default="data", help="folder for the database and photos (default: data)")
-    p.add_argument("--host", default="0.0.0.0", help="0.0.0.0 = reachable from other devices on the network")
+    p = argparse.ArgumentParser(description="YARATS website")
+    p.add_argument("--data", default="data",
+                   help="folder for the database, uploads and images (default: data)")
+    p.add_argument("--rat", help="add this RAT file (yarats/rat-v1 JSON) ...")
+    p.add_argument("--key", help="... with the answer key built together with its printed sheets")
+    p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--code", help="access code (default: saved in <data>/access_code.txt)")
     a = p.parse_args()
+    if bool(a.rat) != bool(a.key):
+        p.error("--rat and --key go together")
 
     data = Path(a.data)
     code = access_code(data, a.code)
-    app = create_app(a.rat, a.key, data, token=code)
-    rat = app.state.rat
-
-    print(f"\n  YARATS scanner · {rat.title}\n")
-    print("  On this computer:")
-    print(f"    http://localhost:{a.port}/?t={code}")
-    ips = lan_addresses() if a.host == "0.0.0.0" else []
-    if ips:
-        print("  On your phone (same Wi-Fi):")
-        for ip in ips:
-            print(f"    http://{ip}:{a.port}/?t={code}")
-    print("  Phone can't connect? See README: 'Scanning from a phone'.")
-    print("  Through a tunnel, add the code to the tunnel's address:  https://…trycloudflare.com/?t=" + code)
-    print()
+    try:
+        app = create_app(data, token=code, rat_path=a.rat, key_path=a.key)
+    except OldDatabase as e:
+        raise SystemExit(str(e)) from None
+    rats = app.state.yarats.rats.all()
+    print("\n  YARATS · " + (", ".join(v.rat.title for v in rats) if rats else "no RATs yet"))
+    host = "localhost" if a.host in ("127.0.0.1", "0.0.0.0") else a.host
+    print(f"\n  Open  http://{host}:{a.port}/?t={code}\n")
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
 
 

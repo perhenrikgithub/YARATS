@@ -1,11 +1,11 @@
-{% extends "desk.html" %}{% set active = "start" %}
+{% extends "base.html" %}{% set active = "start" %}
 {% block title %}Start{% endblock %}
 {% block content %}
 <div class="startgrid">
   <form class="card upload" method="post" action="/uploads" enctype="multipart/form-data" id="upload">
     <h2>Upload scans</h2>
     <p class="meta">PDFs from the printer's scanner, one or several. Pages can be in any order and any way up;
-      the sheets say whose they are.</p>
+      each sheet says whose it is and which RAT it belongs to.</p>
     <label class="drop" for="files">
       <span class="big">Drop PDFs here</span>
       <span>or click to choose files</span>
@@ -15,19 +15,24 @@
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
     <div class="actions"><button class="btn primary" type="submit" id="send" disabled>Upload and read</button></div>
     <p class="fine">Scanning on a campus printer for the first time? <a href="/help/scanning">How to scan</a>.</p>
+    {% if reading %}<p><a href="/uploads?ids={{ reading|map(attribute='id')|join(',') }}">Reading {{ reading|length }} upload{{ 's' if reading|length > 1 }}…</a></p>{% endif %}
   </form>
 
   <div class="stack">
-  <div class="card">
-    <h2>{{ rat.title }}</h2>
-    <p class="meta">{{ course.code }}{% if rat.date %} · {{ rat.date }}{% endif %}</p>
-    {% include "_progress.html" %}
-    {% if reading %}<p><a href="/uploads?ids={{ reading|map(attribute='id')|join(',') }}">Reading {{ reading|length }} upload{{ 's' if reading|length > 1 }}…</a></p>{% endif %}
-    <div class="actions">
-      {% if progress.flagged_left %}<a class="btn primary" href="/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>{% endif %}
-      <a class="btn" href="/sheets">See all sheets</a>
+  {% for view, progress in printed %}
+    <div class="card">
+      <h2><a class="plain" href="/rats/{{ view.id }}">{{ view.rat.title }}</a></h2>
+      <p class="meta">{{ view.rat.course.code }}{% if view.rat.date %} · {{ view.rat.date }}{% endif %}</p>
+      {% include "_progress.html" %}
+      <div class="actions">
+        {% if progress.flagged_left %}<a class="btn primary" href="/rats/{{ view.id }}/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>{% endif %}
+        <a class="btn" href="/rats/{{ view.id }}">See all sheets</a>
+      </div>
     </div>
-  </div>
+  {% else %}
+    <div class="card"><h2>No RAT to scan</h2>
+      <p class="meta">A RAT appears here once its sheets have been built.</p></div>
+  {% endfor %}
 
   <div class="card muted">
     <h2>Make a RAT</h2>
@@ -38,6 +43,15 @@
       <button class="btn" disabled title="Later, once the format is known">Import from Markdown</button>
     </div>
   </div>
+
+  {% if drafts or closed %}
+  <details class="card older"><summary>Other RATs ({{ drafts|length + closed|length }})</summary>
+    <ul>
+    {% for v in drafts %}<li>{{ v.rat.title }} <small class="meta">draft: no sheets yet</small></li>{% endfor %}
+    {% for v in closed %}<li><a href="/rats/{{ v.id }}">{{ v.rat.title }}</a> <small class="meta">closed {{ v.row.closed_at[:10] }}</small></li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
   </div>
 </div>
 {% endblock %}

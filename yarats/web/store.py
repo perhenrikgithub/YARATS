@@ -1,324 +1,365 @@
-"""SQLite storage for the scanning website.
+"""Reads and writes for the website, on the tables in db.py (SQLAlchemy Core).
 
-Tables
-    scans    one row per accepted photo or scanned page (newest per sheet is the
-             current one). `image` names its image files. A phone photo's are
-             deleted when a TA confirms the sheet; a scanned page's stay until the
-             RAT is closed. `page_id` is set for a scanned page, `blank` for a sheet
-             with no mark anywhere. `confirmed`: a TA confirmed (phone) or accepted
-             (PDF) it; a clean or blank page is confirmed as it is read.
-    answers  current answer per sheet and printed position:
-             auto   what the reader decided ("A".."E" or "review"; scans made before
-                    empty rows went to review may still say "blank")
-             final  what counts ("A".."E", "blank"; NULL while waiting for a TA.
-                    Only a TA or manual entry sets "blank")
-             reason why the reader sent the row to review (see yarats.scan.rules.REASONS)
-             source "scan", "ta" or "manual"
-    changes  every change to an answer, with who/when (spec FR16)
-    uploads  one per uploaded PDF: file name, pages, how many are read, state
-    pages    one per page of an upload: its outcome (yarats.scan.pdf), sheet id,
-             page image, and for a page nobody could identify, the sheet a TA
-             assigned it to
-    no_sheet a student without a scanned sheet whom a TA marked 0 ("zero") or gave
-             a score by hand ("score", `points`). A scan arriving later replaces it.
-
-The schema version is SQLite's user_version; MIGRATIONS bring an older database
-up to date when the store opens it.
+Rows come back as read-only mappings: row["field"]. Writes run in a transaction
+under one lock (SQLite has one writer; several TAs and the upload worker share it).
+Every change to an answer or a sheet's state goes into `changes`, with the user.
 """
 from __future__ import annotations
 
-import sqlite3
+import json
 import threading
-from datetime import datetime, timezone
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-SCHEMA_V1 = """
-CREATE TABLE IF NOT EXISTS scans (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    sheet_id TEXT NOT NULL,
-    created TEXT NOT NULL,
-    image TEXT,
-    markers INTEGER,
-    confirmed INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS answers (
-    sheet_id TEXT NOT NULL,
-    position INTEGER NOT NULL,
-    states TEXT,
-    auto TEXT,
-    final TEXT,
-    source TEXT NOT NULL,
-    updated TEXT NOT NULL,
-    reason TEXT,
-    PRIMARY KEY (sheet_id, position)
-);
-CREATE TABLE IF NOT EXISTS changes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    sheet_id TEXT NOT NULL,
-    position INTEGER,
-    old TEXT,
-    new TEXT,
-    source TEXT NOT NULL,
-    at TEXT NOT NULL
-);
-"""
+from sqlalchemy import and_, delete, func, insert, select, update
+from sqlalchemy.dialects.sqlite import insert as upsert
+from sqlalchemy.engine import RowMapping
 
+from ..key import AnswerKey, KeyQuestion, KeySheet
+from ..ratfile import Student as RosterStudent
+from .db import T, connect, now
 
-def _v1_tables(db: sqlite3.Connection) -> None:
-    db.executescript(SCHEMA_V1)
-
-
-def _v2_answer_reason(db: sqlite3.Connection) -> None:
-    """Databases made before answers.reason existed (SCHEMA_V1 now has it)."""
-    if "reason" not in {r[1] for r in db.execute("PRAGMA table_info(answers)")}:
-        db.execute("ALTER TABLE answers ADD COLUMN reason TEXT")
-
-
-def _v3_drop_unused_scan_column(db: sqlite3.Connection) -> None:
-    """scans.review_bubble came from sheet layout v1 and was never used after it."""
-    if "review_bubble" in {r[1] for r in db.execute("PRAGMA table_info(scans)")}:
-        db.execute("ALTER TABLE scans DROP COLUMN review_bubble")
-
-
-def _v4_pdf_uploads(db: sqlite3.Connection) -> None:
-    """Scanned PDFs: uploads, their pages, scans from a page, sheets without a scan."""
-    db.executescript("""
-    ALTER TABLE scans ADD COLUMN page_id INTEGER;
-    ALTER TABLE scans ADD COLUMN blank INTEGER NOT NULL DEFAULT 0;
-    CREATE TABLE uploads (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        filename TEXT NOT NULL,
-        created TEXT NOT NULL,
-        pages INTEGER NOT NULL DEFAULT 0,
-        done INTEGER NOT NULL DEFAULT 0,
-        state TEXT NOT NULL,                 -- reading, done, failed
-        error TEXT
-    );
-    CREATE TABLE pages (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        upload_id INTEGER NOT NULL REFERENCES uploads(id),
-        page INTEGER NOT NULL,
-        outcome TEXT NOT NULL,               -- sheet, no_sheet, unreadable, unknown, duplicate
-        sheet_id TEXT,
-        markers INTEGER,
-        message TEXT,
-        image TEXT,
-        assigned TEXT,                       -- unreadable page: the sheet a TA said it is
-        UNIQUE (upload_id, page)
-    );
-    CREATE TABLE no_sheet (
-        sheet_id TEXT PRIMARY KEY,
-        kind TEXT NOT NULL,                  -- zero, score
-        points INTEGER NOT NULL,
-        at TEXT NOT NULL
-    );
-    """)
-
-
-MIGRATIONS = [_v1_tables, _v2_answer_reason, _v3_drop_unused_scan_column, _v4_pdf_uploads]
-# user_version n -> n + 1 runs MIGRATIONS[n]
-
-
-def migrate(db: sqlite3.Connection) -> None:
-    version = db.execute("PRAGMA user_version").fetchone()[0]
-    for n in range(version, len(MIGRATIONS)):
-        with db:
-            MIGRATIONS[n](db)
-            db.execute(f"PRAGMA user_version = {n + 1}")
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+A, S, SH, CH = T["answers"], T["scans"], T["sheets"], T["changes"]
+UP, PG, NS, RA, ST, US, BU, HO = (T["uploads"], T["pages"], T["no_sheet"], T["rats"], T["students"],
+                                  T["users"], T["builds"], T["review_holds"])
+Row = RowMapping
 
 
 class Store:
     def __init__(self, path: str | Path):
-        self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._lock = threading.Lock()          # several TAs may scan at once
-        self._db = sqlite3.connect(self.path, check_same_thread=False)
-        self._db.row_factory = sqlite3.Row
-        migrate(self._db)
+        self.engine = connect(path)
+        self._lock = threading.Lock()
 
-    # ---- reads -------------------------------------------------------------
-    def answers(self, sheet_id: str) -> dict[int, sqlite3.Row]:
-        rows = self._db.execute("SELECT * FROM answers WHERE sheet_id=?", (sheet_id,)).fetchall()
-        return {r["position"]: r for r in rows}
+    def _all(self, q) -> list[Row]:
+        with self.engine.connect() as c:
+            return list(c.execute(q).mappings())
 
-    def all_answers(self) -> dict[str, dict[int, sqlite3.Row]]:
-        """Every sheet's answers in one query: sheet id -> position -> row."""
-        out: dict[str, dict[int, sqlite3.Row]] = {}
-        for r in self._db.execute("SELECT * FROM answers"):
+    def _one(self, q) -> Row | None:
+        with self.engine.connect() as c:
+            return c.execute(q).mappings().first()
+
+    @contextmanager
+    def _write(self) -> Iterator:
+        """with self._write() as c: one transaction, one writer at a time."""
+        with self._lock, self.engine.begin() as c:
+            yield c
+
+    @staticmethod
+    def _log(c, sheet_id: str, position: int | None, old, new, source: str, at: str,
+             user: int | None) -> None:
+        c.execute(insert(CH).values(sheet_id=sheet_id, position=position, old=old, new=new, source=source,
+                                    at=at, user_id=user))
+
+    # ---- users ---------------------------------------------------------------
+    def users(self) -> list[Row]:
+        return self._all(select(US).order_by(US.c.role, US.c.name))
+
+    def user(self, user_id: int) -> Row | None:
+        return self._one(select(US).where(US.c.id == user_id))
+
+    def user_by_email(self, email: str) -> Row | None:
+        return self._one(select(US).where(func.lower(US.c.email) == email.strip().lower()))
+
+    def add_user(self, email: str, name: str, role: str, password_hash: str) -> int:
+        with self._write() as c:
+            return c.execute(insert(US).values(email=email.strip().lower(), name=name.strip(), role=role,
+                                               password_hash=password_hash, active=True,
+                                               created=now())).inserted_primary_key[0]
+
+    def update_user(self, user_id: int, **fields) -> None:
+        with self._write() as c:
+            c.execute(update(US).where(US.c.id == user_id).values(**fields))
+
+    # ---- students --------------------------------------------------------------
+    def students(self) -> dict[str, Row]:
+        return {r["id"]: r for r in self._all(select(ST))}
+
+    def save_students(self, students: Iterable[RosterStudent], deactivate_others: bool = False) -> None:
+        """Add or update students (matched on id). With deactivate_others, students
+        not in the list are marked as having left (kept: their sheets and scores stay)."""
+        at = now()
+        students = list(students)
+        with self._write() as c:
+            for s in students:
+                c.execute(upsert(ST).values(id=s.id, name=s.name, login=s.student_no or "", section="",
+                                            team=s.team, active=True, updated=at)
+                          .on_conflict_do_update(index_elements=["id"], set_={
+                              "name": s.name, "login": s.student_no or "", "team": s.team,
+                              "active": True, "updated": at}))
+            if deactivate_others:
+                c.execute(update(ST).where(ST.c.id.not_in([s.id for s in students]))
+                          .values(active=False, updated=at))
+
+    # ---- RATs, builds and answer keys -------------------------------------------
+    def rats(self) -> list[Row]:
+        return self._all(select(RA).order_by(RA.c.created.desc()))
+
+    def rat(self, rat_id: str) -> Row | None:
+        return self._one(select(RA).where(RA.c.id == rat_id))
+
+    def save_rat(self, rat_id: str, title: str, date: str | None, data: dict, state: str = "draft") -> None:
+        text = json.dumps(data, ensure_ascii=False)
+        with self._write() as c:
+            c.execute(upsert(RA).values(id=rat_id, title=title, date=date, data=text, state=state,
+                                        created=now())
+                      .on_conflict_do_update(index_elements=["id"],
+                                             set_={"title": title, "date": date, "data": text}))
+
+    def set_rat_state(self, rat_id: str, state: str) -> None:
+        with self._write() as c:
+            c.execute(update(RA).where(RA.c.id == rat_id).values(
+                state=state, closed_at=now() if state == "closed" else None))
+
+    def new_build(self, rat_id: str, layout: str, user: int | None = None) -> int:
+        with self._write() as c:
+            return c.execute(insert(BU).values(rat_id=rat_id, layout=layout, state="building", created=now(),
+                                               user_id=user)).inserted_primary_key[0]
+
+    def finish_build(self, build_id: int, state: str, pdf: str | None = None,
+                     error: str | None = None) -> None:
+        with self._write() as c:
+            c.execute(update(BU).where(BU.c.id == build_id).values(state=state, pdf=pdf, error=error))
+
+    def builds(self, rat_id: str) -> list[Row]:
+        return self._all(select(BU).where(BU.c.rat_id == rat_id).order_by(BU.c.id.desc()))
+
+    def save_key(self, key: AnswerKey, build_id: int | None = None) -> None:
+        """The answer key of a RAT's sheets: replaces any earlier key of that RAT
+        (only allowed while none of its sheets has answers; the caller checks)."""
+        with self._write() as c:
+            c.execute(delete(SH).where(SH.c.rat_id == key.rat_id))
+            for s in key.sheets:
+                c.execute(insert(SH).values(
+                    sheet_id=s.sheet_id, rat_id=key.rat_id, build_id=build_id, student_id=s.student.id,
+                    qr=s.qr, seed=str(s.seed), layout=key.layout,
+                    questions=json.dumps([{"position": q.position, "question_id": q.question_id,
+                                           "options": q.options} for q in s.questions])))
+
+    def answer_key(self, rat_id: str) -> AnswerKey:
+        rows = self._all(select(SH, ST.c.name, ST.c.login, ST.c.team)
+                         .join(ST, ST.c.id == SH.c.student_id).where(SH.c.rat_id == rat_id))
+        sheets = [KeySheet(r["sheet_id"], r["qr"],
+                           RosterStudent(r["student_id"], r["name"], r["login"], r["team"]), int(r["seed"]),
+                           [KeyQuestion(q["position"], q["question_id"], q["options"])
+                            for q in json.loads(r["questions"])]) for r in rows]
+        layout = rows[0]["layout"] if rows else "v2"
+        sheets.sort(key=lambda s: (s.student.team_sort_key, s.student.name))
+        return AnswerKey(rat_id, layout, sheets)
+
+    def sheet_rats(self) -> dict[str, str]:
+        """Every sheet id -> its RAT id."""
+        return {r["sheet_id"]: r["rat_id"] for r in self._all(select(SH.c.sheet_id, SH.c.rat_id))}
+
+    def rat_has_answers(self, rat_id: str) -> bool:
+        return self._one(select(A.c.sheet_id).join(SH, SH.c.sheet_id == A.c.sheet_id)
+                         .where(SH.c.rat_id == rat_id).limit(1)) is not None
+
+    # ---- answers and scans ------------------------------------------------------
+    def answers(self, sheet_id: str) -> dict[int, Row]:
+        return {r["position"]: r for r in self._all(select(A).where(A.c.sheet_id == sheet_id))}
+
+    def all_answers(self, rat_id: str) -> dict[str, dict[int, Row]]:
+        """Every sheet's answers of one RAT: sheet id -> position -> row."""
+        out: dict[str, dict[int, Row]] = {}
+        for r in self._all(select(A).join(SH, SH.c.sheet_id == A.c.sheet_id).where(SH.c.rat_id == rat_id)):
             out.setdefault(r["sheet_id"], {})[r["position"]] = r
         return out
 
-    def latest_scans(self) -> dict[str, sqlite3.Row]:
-        """Every sheet's newest scan in one query."""
-        rows = self._db.execute(
-            "SELECT * FROM scans WHERE id IN (SELECT MAX(id) FROM scans GROUP BY sheet_id)")
-        return {r["sheet_id"]: r for r in rows}
+    def latest_scans(self, rat_id: str) -> dict[str, Row]:
+        """Every sheet's newest scan, for one RAT."""
+        newest = (select(func.max(S.c.id)).join(SH, SH.c.sheet_id == S.c.sheet_id)
+                  .where(SH.c.rat_id == rat_id).group_by(S.c.sheet_id))
+        return {r["sheet_id"]: r for r in self._all(select(S).where(S.c.id.in_(newest)))}
 
-    def latest_scan(self, sheet_id: str) -> sqlite3.Row | None:
-        return self._db.execute("SELECT * FROM scans WHERE sheet_id=? ORDER BY id DESC LIMIT 1",
-                                (sheet_id,)).fetchone()
+    def latest_scan(self, sheet_id: str) -> Row | None:
+        return self._one(select(S).where(S.c.sheet_id == sheet_id).order_by(S.c.id.desc()).limit(1))
 
     def has_answers(self, sheet_id: str) -> bool:
-        return self._db.execute("SELECT 1 FROM answers WHERE sheet_id=? LIMIT 1",
-                                (sheet_id,)).fetchone() is not None
+        return self._one(select(A.c.sheet_id).where(A.c.sheet_id == sheet_id).limit(1)) is not None
 
-    def changes(self, sheet_id: str) -> list[sqlite3.Row]:
-        return self._db.execute("SELECT * FROM changes WHERE sheet_id=? ORDER BY id DESC",
-                                (sheet_id,)).fetchall()
+    def changes(self, sheet_id: str) -> list[Row]:
+        return self._all(select(CH, US.c.name.label("user_name")).outerjoin(US, US.c.id == CH.c.user_id)
+                         .where(CH.c.sheet_id == sheet_id).order_by(CH.c.id.desc()))
 
-    # ---- writes ------------------------------------------------------------
     def save_scan(self, sheet_id: str, image: str, markers: int,
                   rows: list[tuple[int, str, str, str]], *, page_id: int | None = None,
                   blank: bool = False, confirmed: bool = False,
-                  finals: dict[int, str | None] | None = None) -> int:
+                  finals: dict[int, str | None] | None = None, user: int | None = None) -> int:
         """Store a scan and replace the sheet's answers with what it read.
         rows: (position, states, auto, reason) where auto is a letter, "review" or
         "blank". A row's final answer is its auto letter (none for "review"), unless
         `finals` gives it. A sheet marked without a scan (no_sheet) loses that mark."""
-        now = _now()
+        at = now()
         finals = finals or {}
-        with self._lock, self._db:
-            cur = self._db.execute(
-                "INSERT INTO scans (sheet_id, created, image, markers, page_id, blank, confirmed) "
-                "VALUES (?,?,?,?,?,?,?)",
-                (sheet_id, now, image, markers, page_id, int(blank), int(confirmed)))
-            old = self.answers(sheet_id)
+        old = self.answers(sheet_id)
+        with self._write() as c:
+            scan_id = c.execute(insert(S).values(sheet_id=sheet_id, created=at, image=image, markers=markers,
+                                                 page_id=page_id, blank=blank, confirmed=confirmed,
+                                                 user_id=user)).inserted_primary_key[0]
             for pos, states, auto, reason in rows:
                 final = finals[pos] if pos in finals else (None if auto == "review" else auto)
-                self._db.execute(
-                    "INSERT OR REPLACE INTO answers (sheet_id, position, states, auto, final, source, "
-                    "updated, reason) VALUES (?,?,?,?,?,?,?,?)",
-                    (sheet_id, pos, states, auto, final,
-                     old[pos]["source"] if pos in finals and pos in old else "scan", now, reason or None))
+                source = old[pos]["source"] if pos in finals and pos in old else "scan"
+                c.execute(upsert(A).values(sheet_id=sheet_id, position=pos, states=states, auto=auto,
+                                           final=final, source=source, updated=at, reason=reason or None,
+                                           user_id=user)
+                          .on_conflict_do_update(index_elements=["sheet_id", "position"], set_={
+                              "states": states, "auto": auto, "final": final, "source": source,
+                              "updated": at, "reason": reason or None, "user_id": user}))
                 prev = old[pos]["final"] if pos in old else None
                 if pos not in old or prev != final:
-                    self._db.execute(
-                        "INSERT INTO changes (sheet_id, position, old, new, source, at) VALUES (?,?,?,?,?,?)",
-                        (sheet_id, pos, prev, final, "scan", now))
-            self._clear_no_sheet(sheet_id, now)
-            return cur.lastrowid
+                    self._log(c, sheet_id, pos, prev, final, "scan", at, user)
+            self._clear_no_sheet(c, sheet_id, at, user)
+            return scan_id
 
-    def set_answer(self, sheet_id: str, position: int, value: str, source: str) -> None:
-        now = _now()
-        with self._lock, self._db:
-            row = self._db.execute("SELECT * FROM answers WHERE sheet_id=? AND position=?",
-                                   (sheet_id, position)).fetchone()
-            old = row["final"] if row else None
+    def set_answer(self, sheet_id: str, position: int, value: str, source: str,
+                   user: int | None = None) -> None:
+        at = now()
+        with self._write() as c:
+            row = c.execute(select(A).where(A.c.sheet_id == sheet_id, A.c.position == position)
+                            ).mappings().first()
             if row:
-                self._db.execute("UPDATE answers SET final=?, source=?, updated=? "
-                                 "WHERE sheet_id=? AND position=?", (value, source, now, sheet_id, position))
+                c.execute(update(A).where(A.c.sheet_id == sheet_id, A.c.position == position)
+                          .values(final=value, source=source, updated=at, user_id=user))
             else:
-                self._db.execute("INSERT INTO answers (sheet_id, position, states, auto, final, "
-                                 "source, updated) VALUES (?,?,?,?,?,?,?)",
-                                 (sheet_id, position, None, None, value, source, now))
-            self._db.execute(
-                "INSERT INTO changes (sheet_id, position, old, new, source, at) VALUES (?,?,?,?,?,?)",
-                (sheet_id, position, old, value, source, now))
+                c.execute(insert(A).values(sheet_id=sheet_id, position=position, final=value, source=source,
+                                           updated=at, user_id=user))
+            self._log(c, sheet_id, position, row["final"] if row else None, value, source, at, user)
 
-    def confirmed_sheets(self) -> list[str]:
-        """Sheets whose current scan is a confirmed phone photo but still has images
-        on record. (Scanned pages keep their images until the RAT is closed.)"""
-        rows = self._db.execute(
-            "SELECT s.sheet_id FROM scans s WHERE s.confirmed=1 AND s.page_id IS NULL AND s.id = "
-            "(SELECT MAX(id) FROM scans WHERE sheet_id=s.sheet_id) "
-            "AND EXISTS (SELECT 1 FROM scans WHERE sheet_id=s.sheet_id AND image IS NOT NULL)").fetchall()
-        return [r["sheet_id"] for r in rows]
+    def forget_images(self, sheet_ids: Iterable[str]) -> None:
+        with self._write() as c:
+            c.execute(update(S).where(S.c.sheet_id.in_(list(sheet_ids))).values(image=None))
 
-    def forget_images(self, sheet_id: str) -> None:
-        with self._lock, self._db:
-            self._db.execute("UPDATE scans SET image=NULL WHERE sheet_id=?", (sheet_id,))
-
-    def discard_scan(self, sheet_id: str) -> None:
-        """Retake: forget the sheet's scans and answers, so it counts as not scanned
-        and the next photo goes in as a first scan. The change log keeps a note."""
-        with self._lock, self._db:
-            self._db.execute("DELETE FROM answers WHERE sheet_id=?", (sheet_id,))
-            self._db.execute("DELETE FROM scans WHERE sheet_id=?", (sheet_id,))
-            self._db.execute(
-                "INSERT INTO changes (sheet_id, position, old, new, source, at) VALUES (?,?,?,?,?,?)",
-                (sheet_id, None, None, "scan discarded (retake)", "ta", _now()))
-
-    def confirm(self, sheet_id: str) -> None:
-        with self._lock, self._db:
-            scan = self.latest_scan(sheet_id)
+    def accept(self, sheet_id: str, user: int | None = None) -> None:
+        """A TA accepts a flagged sheet (every row answered); their review hold ends."""
+        with self._write() as c:
+            scan = c.execute(select(S.c.id).where(S.c.sheet_id == sheet_id).order_by(S.c.id.desc())
+                             .limit(1)).first()
             if scan:
-                self._db.execute("UPDATE scans SET confirmed=1 WHERE id=?", (scan["id"],))
-                self._db.execute(
-                    "INSERT INTO changes (sheet_id, position, old, new, source, at) VALUES (?,?,?,?,?,?)",
-                    (sheet_id, None, None, "confirmed", "ta", _now()))
+                c.execute(update(S).where(S.c.id == scan.id).values(confirmed=True))
+                self._log(c, sheet_id, None, None, "accepted", "ta", now(), user)
+            c.execute(delete(HO).where(HO.c.sheet_id == sheet_id))
 
-    # ---- sheets without a scan ---------------------------------------------
-    def no_sheet(self) -> dict[str, sqlite3.Row]:
-        return {r["sheet_id"]: r for r in self._db.execute("SELECT * FROM no_sheet")}
+    # ---- sheets without a scan --------------------------------------------------
+    def no_sheet(self, rat_id: str) -> dict[str, Row]:
+        return {r["sheet_id"]: r for r in self._all(
+            select(NS).join(SH, SH.c.sheet_id == NS.c.sheet_id).where(SH.c.rat_id == rat_id))}
 
-    def set_no_sheet(self, sheet_id: str, kind: str, points: int) -> None:
+    def set_no_sheet(self, sheet_id: str, kind: str, points: int, user: int | None = None) -> None:
         """Mark as 0 (kind "zero") or Sheet missing with a score by hand ("score")."""
-        now = _now()
-        with self._lock, self._db:
-            self._db.execute("INSERT OR REPLACE INTO no_sheet (sheet_id, kind, points, at) VALUES (?,?,?,?)",
-                             (sheet_id, kind, points, now))
-            self._note(sheet_id, "marked 0 (no sheet)" if kind == "zero"
-                       else f"sheet missing: score {points} entered by hand", now)
+        at = now()
+        with self._write() as c:
+            c.execute(upsert(NS).values(sheet_id=sheet_id, kind=kind, points=points, at=at, user_id=user)
+                      .on_conflict_do_update(index_elements=["sheet_id"], set_={
+                          "kind": kind, "points": points, "at": at, "user_id": user}))
+            self._log(c, sheet_id, None, None, "marked 0 (no sheet)" if kind == "zero"
+                      else f"sheet missing: score {points} entered by hand", "ta", at, user)
 
-    def clear_no_sheet(self, sheet_id: str) -> None:
-        with self._lock, self._db:
-            self._clear_no_sheet(sheet_id, _now(), "undone")
+    def clear_no_sheet(self, sheet_id: str, user: int | None = None) -> None:
+        with self._write() as c:
+            self._clear_no_sheet(c, sheet_id, now(), user, "undone")
 
-    def _clear_no_sheet(self, sheet_id: str, now: str, why: str = "replaced by a scan") -> None:
-        if self._db.execute("DELETE FROM no_sheet WHERE sheet_id=?", (sheet_id,)).rowcount:
-            self._note(sheet_id, f"no-sheet mark {why}", now)
+    def _clear_no_sheet(self, c, sheet_id: str, at: str, user: int | None,
+                        why: str = "replaced by a scan") -> None:
+        if c.execute(delete(NS).where(NS.c.sheet_id == sheet_id)).rowcount:
+            self._log(c, sheet_id, None, None, f"no-sheet mark {why}", "ta", at, user)
 
-    def _note(self, sheet_id: str, text: str, now: str) -> None:
-        """A change-log line about the whole sheet (no question), by a TA."""
-        self._db.execute("INSERT INTO changes (sheet_id, position, old, new, source, at) "
-                         "VALUES (?,?,?,?,?,?)", (sheet_id, None, None, text, "ta", now))
+    # ---- uploads and pages --------------------------------------------------------
+    def new_upload(self, filename: str, pages: int, user: int | None = None) -> int:
+        with self._write() as c:
+            return c.execute(insert(UP).values(filename=filename, created=now(), pages=pages, state="reading",
+                                               user_id=user)).inserted_primary_key[0]
 
-    # ---- uploads and pages -------------------------------------------------
-    def new_upload(self, filename: str, pages: int) -> int:
-        with self._lock, self._db:
-            return self._db.execute("INSERT INTO uploads (filename, created, pages, state) VALUES (?,?,?,?)",
-                                    (filename, _now(), pages, "reading")).lastrowid
+    def upload(self, upload_id: int) -> Row | None:
+        return self._one(select(UP).where(UP.c.id == upload_id))
 
-    def upload(self, upload_id: int) -> sqlite3.Row | None:
-        return self._db.execute("SELECT * FROM uploads WHERE id=?", (upload_id,)).fetchone()
-
-    def uploads(self) -> list[sqlite3.Row]:
-        return self._db.execute("SELECT * FROM uploads ORDER BY id DESC").fetchall()
+    def uploads(self) -> list[Row]:
+        return self._all(select(UP).order_by(UP.c.id.desc()))
 
     def upload_progress(self, upload_id: int, done: int, state: str = "reading",
                         error: str | None = None) -> None:
-        with self._lock, self._db:
-            self._db.execute("UPDATE uploads SET done=?, state=?, error=? WHERE id=?",
-                             (done, state, error, upload_id))
+        with self._write() as c:
+            c.execute(update(UP).where(UP.c.id == upload_id).values(done=done, state=state, error=error))
+
+    def upload_rats(self, upload_id: int) -> list[str]:
+        """The RATs an upload's sheets belong to, most pages first."""
+        rows = self._all(select(PG.c.rat_id, func.count()).where(PG.c.upload_id == upload_id,
+                                                                 PG.c.rat_id.is_not(None))
+                         .group_by(PG.c.rat_id).order_by(func.count().desc()))
+        return [r["rat_id"] for r in rows]
 
     def add_page(self, upload_id: int, page: int, outcome: str, sheet_id: str | None = None,
-                 markers: int | None = None, message: str = "", image: str | None = None) -> int:
-        with self._lock, self._db:
-            return self._db.execute(
-                "INSERT OR REPLACE INTO pages (upload_id, page, outcome, sheet_id, markers, message, image) "
-                "VALUES (?,?,?,?,?,?,?)",
-                (upload_id, page, outcome, sheet_id, markers, message, image)).lastrowid
+                 markers: int | None = None, message: str = "", image: str | None = None,
+                 rat_id: str | None = None) -> int:
+        values = dict(outcome=outcome, sheet_id=sheet_id, markers=markers, message=message, image=image,
+                      rat_id=rat_id)
+        with self._write() as c:
+            c.execute(upsert(PG).values(upload_id=upload_id, page=page, **values)
+                      .on_conflict_do_update(index_elements=["upload_id", "page"], set_=values))
+            return c.execute(select(PG.c.id).where(PG.c.upload_id == upload_id, PG.c.page == page)).scalar()
 
-    def page(self, page_id: int) -> sqlite3.Row | None:
-        return self._db.execute("SELECT * FROM pages WHERE id=?", (page_id,)).fetchone()
+    def page(self, page_id: int) -> Row | None:
+        return self._one(select(PG).where(PG.c.id == page_id))
 
-    def pages(self, outcome: str | None = None) -> list[sqlite3.Row]:
+    def pages(self, outcome: str | None = None, rat_id: str | None = None, upload_id: int | None = None,
+              no_rat_too: bool = False) -> list[Row]:
+        """Pages, optionally of one outcome, RAT (plus pages that belong to no RAT) or upload."""
+        q = select(PG).order_by(PG.c.upload_id, PG.c.page)
         if outcome:
-            return self._db.execute("SELECT * FROM pages WHERE outcome=? ORDER BY upload_id, page",
-                                    (outcome,)).fetchall()
-        return self._db.execute("SELECT * FROM pages ORDER BY upload_id, page").fetchall()
-
-    def assigned_pages(self) -> dict[str, sqlite3.Row]:
-        """Sheet id -> the newest unreadable page a TA said is that sheet's (shown
-        beside the sheet for entering it by hand when it couldn't be read again)."""
-        rows = self._db.execute("SELECT * FROM pages WHERE assigned IS NOT NULL ORDER BY id")
-        return {r["assigned"]: r for r in rows}
+            q = q.where(PG.c.outcome == outcome)
+        if upload_id is not None:
+            q = q.where(PG.c.upload_id == upload_id)
+        if rat_id is not None:
+            mine = PG.c.rat_id == rat_id
+            q = q.where(mine | PG.c.rat_id.is_(None) if no_rat_too else mine)
+        return self._all(q)
 
     def set_page(self, page_id: int, **fields) -> None:
-        cols = ", ".join(f"{k}=?" for k in fields)
-        with self._lock, self._db:
-            self._db.execute(f"UPDATE pages SET {cols} WHERE id=?", (*fields.values(), page_id))
+        with self._write() as c:
+            c.execute(update(PG).where(PG.c.id == page_id).values(**fields))
+
+    def set_upload_pages_rat(self, upload_id: int, rat_id: str) -> None:
+        """Pages of an upload that hold no identified sheet belong to the upload's RAT."""
+        with self._write() as c:
+            c.execute(update(PG).where(PG.c.upload_id == upload_id, PG.c.rat_id.is_(None))
+                      .values(rat_id=rat_id))
+
+    def assigned_pages(self, rat_id: str) -> dict[str, Row]:
+        """Sheet id -> the newest unreadable page a TA said is that sheet's (shown
+        beside the sheet for entering it by hand when it couldn't be read again)."""
+        rows = self._all(select(PG).join(SH, SH.c.sheet_id == PG.c.assigned)
+                         .where(SH.c.rat_id == rat_id).order_by(PG.c.id))
+        return {r["assigned"]: r for r in rows}
+
+    def rat_images(self, rat_id: str) -> tuple[list[str], list[Row]]:
+        """For closing a RAT: its sheet ids and its pages (with images)."""
+        sheets = [r["sheet_id"] for r in self._all(select(SH.c.sheet_id).where(SH.c.rat_id == rat_id))]
+        return sheets, self.pages(rat_id=rat_id)
+
+    def forget_page_images(self, page_ids: Iterable[int]) -> None:
+        with self._write() as c:
+            c.execute(update(PG).where(PG.c.id.in_(list(page_ids))).values(image=None))
+
+    def open_upload_rats(self, upload_id: int) -> bool:
+        """Whether an upload still has pages of a RAT that isn't closed (or of none)."""
+        q = (select(PG.c.id).outerjoin(RA, RA.c.id == PG.c.rat_id)
+             .where(PG.c.upload_id == upload_id, (RA.c.state.is_(None)) | (RA.c.state != "closed")).limit(1))
+        return self._one(q) is not None
+
+    # ---- review holds ----------------------------------------------------------------
+    def hold(self, sheet_id: str, user: int, minutes: int = 10) -> None:
+        until = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat(timespec="seconds")
+        with self._write() as c:
+            c.execute(upsert(HO).values(sheet_id=sheet_id, user_id=user, until=until)
+                      .on_conflict_do_update(index_elements=["sheet_id"],
+                                             set_={"user_id": user, "until": until}))
+
+    def holds(self) -> dict[str, Row]:
+        """Sheet id -> who has it open (holds that haven't run out), with their name."""
+        rows = self._all(select(HO, US.c.name).join(US, US.c.id == HO.c.user_id).where(HO.c.until > now()))
+        return {r["sheet_id"]: r for r in rows}
+
+    def release(self, sheet_id: str, user: int) -> None:
+        with self._write() as c:
+            c.execute(delete(HO).where(and_(HO.c.sheet_id == sheet_id, HO.c.user_id == user)))

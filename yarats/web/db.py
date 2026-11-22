@@ -1,0 +1,243 @@
+"""The database: SQLAlchemy models (the schema), the engine, and migrations.
+
+SQLite in WAL mode, one file (data/yarats.db). Alembic migrations live in
+yarats/web/migrations and run when the site starts. The models are the one
+description of the schema; store.py queries them with SQLAlchemy Core and gets
+rows that read like dicts (row["field"]).
+
+Tables
+    users         staff accounts: email, name, role (lecturer or ta), password hash
+    students      the class: id (Canvas user id, or the roster's id), name, login,
+                  section, team; `active` is false for a student who left
+    rats          one per RAT: the RAT file (JSON, format yarats/rat-v1) and its state
+                  (draft: no sheets yet; printed: sheets built; closed: scores final,
+                  scan images deleted)
+    builds        each time a RAT's sheets were built: layout, PDF file, state
+    sheets        the answer key: per printed sheet, its RAT, student, seed and the
+                  question and option order (JSON, as in key.KeySheet)
+    scans         one row per scanned page that held a sheet (newest per sheet is the
+                  current one). `image` names its image files, kept until the RAT is
+                  closed. `blank`: no mark anywhere on the sheet. `confirmed`: finished
+                  (a clean or blank sheet as it is read, a flagged one when a TA accepts it).
+    answers       current answer per sheet and printed position:
+                  auto   what the reader decided ("A".."E", "review" or "blank")
+                  final  what counts ("A".."E", "blank"; NULL while waiting for a TA)
+                  reason why the reader sent the row to review (scan.rules.REASONS)
+                  source "scan", "ta" or "manual"
+    changes       every change to an answer or a sheet, with who and when (FR16)
+    uploads       one per uploaded PDF: file name, pages, how many are read, state
+    pages         one per page of an upload: its outcome (yarats.scan.pdf), sheet id,
+                  RAT, page image, and for an unreadable page the sheet a TA assigned
+    no_sheet      a student without a scanned sheet whom a TA marked 0 ("zero") or
+                  gave a score by hand ("score"). A scan arriving later replaces it.
+    review_holds  a flagged sheet a TA has open in the review screen, until when
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    ForeignKey,
+    Integer,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    event,
+    inspect,
+)
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import DeclarativeBase
+
+MIGRATIONS = Path(__file__).resolve().parent / "migrations"
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention={
+        "ix": "ix_%(column_0_label)s", "uq": "uq_%(table_name)s_%(column_0_name)s",
+        "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s", "pk": "pk_%(table_name)s"})
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    email = Column(String, nullable=False, unique=True)
+    name = Column(String, nullable=False)
+    role = Column(String, nullable=False)                 # lecturer, ta
+    password_hash = Column(String, nullable=False)
+    active = Column(Boolean, nullable=False, default=True)
+    created = Column(String, nullable=False, default=now)
+
+
+class Student(Base):
+    __tablename__ = "students"
+    id = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    login = Column(String, nullable=False, default="")    # username / student number; never printed
+    section = Column(String, nullable=False, default="")
+    team = Column(String)
+    active = Column(Boolean, nullable=False, default=True)
+    updated = Column(String, nullable=False, default=now)
+
+
+class Rat(Base):
+    __tablename__ = "rats"
+    id = Column(String, primary_key=True)
+    title = Column(String, nullable=False)
+    date = Column(String)
+    data = Column(Text, nullable=False)                   # the RAT file (JSON)
+    state = Column(String, nullable=False, default="draft")   # draft, printed, closed
+    created = Column(String, nullable=False, default=now)
+    closed_at = Column(String)
+
+
+class Build(Base):
+    __tablename__ = "builds"
+    id = Column(Integer, primary_key=True)
+    rat_id = Column(String, ForeignKey("rats.id"), nullable=False)
+    created = Column(String, nullable=False, default=now)
+    layout = Column(String, nullable=False)
+    state = Column(String, nullable=False)                # building, done, failed
+    error = Column(Text)
+    pdf = Column(String)                                  # file name under data/builds
+    user_id = Column(Integer, ForeignKey("users.id"))
+
+
+class Sheet(Base):
+    __tablename__ = "sheets"
+    sheet_id = Column(String, primary_key=True)
+    rat_id = Column(String, ForeignKey("rats.id"), nullable=False, index=True)
+    build_id = Column(Integer, ForeignKey("builds.id"))
+    student_id = Column(String, ForeignKey("students.id"), nullable=False)
+    qr = Column(String, nullable=False)
+    seed = Column(String, nullable=False)                 # 64-bit, kept as text
+    layout = Column(String, nullable=False)
+    questions = Column(Text, nullable=False)              # JSON: [{position, question_id, options}]
+
+
+class Scan(Base):
+    __tablename__ = "scans"
+    id = Column(Integer, primary_key=True)
+    sheet_id = Column(String, ForeignKey("sheets.sheet_id"), nullable=False, index=True)
+    created = Column(String, nullable=False)
+    image = Column(String)
+    markers = Column(Integer)
+    confirmed = Column(Boolean, nullable=False, default=False)
+    page_id = Column(Integer, ForeignKey("pages.id"))
+    blank = Column(Boolean, nullable=False, default=False)
+    user_id = Column(Integer, ForeignKey("users.id"))
+
+
+class Answer(Base):
+    __tablename__ = "answers"
+    sheet_id = Column(String, ForeignKey("sheets.sheet_id"), primary_key=True)
+    position = Column(Integer, primary_key=True)
+    states = Column(String)
+    auto = Column(String)
+    final = Column(String)
+    source = Column(String, nullable=False)
+    updated = Column(String, nullable=False)
+    reason = Column(String)
+    user_id = Column(Integer, ForeignKey("users.id"))
+
+
+class Change(Base):
+    __tablename__ = "changes"
+    id = Column(Integer, primary_key=True)
+    sheet_id = Column(String, nullable=False, index=True)
+    position = Column(Integer)
+    old = Column(String)
+    new = Column(String)
+    source = Column(String, nullable=False)
+    at = Column(String, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"))
+
+
+class Upload(Base):
+    __tablename__ = "uploads"
+    id = Column(Integer, primary_key=True)
+    filename = Column(String, nullable=False)
+    created = Column(String, nullable=False)
+    pages = Column(Integer, nullable=False, default=0)
+    done = Column(Integer, nullable=False, default=0)
+    state = Column(String, nullable=False)                # reading, done, failed
+    error = Column(Text)
+    user_id = Column(Integer, ForeignKey("users.id"))
+
+
+class Page(Base):
+    __tablename__ = "pages"
+    __table_args__ = (UniqueConstraint("upload_id", "page"),)
+    id = Column(Integer, primary_key=True)
+    upload_id = Column(Integer, ForeignKey("uploads.id"), nullable=False)
+    page = Column(Integer, nullable=False)
+    outcome = Column(String, nullable=False)              # sheet, no_sheet, unreadable, unknown, duplicate
+    sheet_id = Column(String)
+    rat_id = Column(String, index=True)                   # the sheet's RAT; for other pages, the upload's
+    markers = Column(Integer)
+    message = Column(Text)
+    image = Column(String)
+    assigned = Column(String)                             # unreadable page: the sheet a TA said it is
+
+
+class NoSheet(Base):
+    __tablename__ = "no_sheet"
+    sheet_id = Column(String, ForeignKey("sheets.sheet_id"), primary_key=True)
+    kind = Column(String, nullable=False)                 # zero, score
+    points = Column(Integer, nullable=False)
+    at = Column(String, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"))
+
+
+class ReviewHold(Base):
+    __tablename__ = "review_holds"
+    sheet_id = Column(String, ForeignKey("sheets.sheet_id"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    until = Column(String, nullable=False)
+
+
+T = Base.metadata.tables          # store.py: T["answers"], ...
+
+
+class OldDatabase(RuntimeError):
+    pass
+
+
+def connect(path: str | Path) -> Engine:
+    """The engine for a database file, migrated to the current schema."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+
+    @event.listens_for(engine, "connect")
+    def _pragmas(dbapi, _record):
+        cur = dbapi.cursor()
+        cur.execute("PRAGMA journal_mode=WAL")
+        cur.execute("PRAGMA foreign_keys=ON")
+        cur.execute("PRAGMA busy_timeout=5000")
+        cur.close()
+
+    tables = set(inspect(engine).get_table_names())
+    if tables and "alembic_version" not in tables:
+        raise OldDatabase(f"{path} was made by a version of YARATS from before accounts and several RATs. "
+                          "It holds test data only: delete it (or its folder) and start again.")
+    upgrade(engine)
+    return engine
+
+
+def upgrade(engine: Engine) -> None:
+    from alembic import command
+    from alembic.config import Config
+    cfg = Config()
+    cfg.set_main_option("script_location", str(MIGRATIONS))
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "head")

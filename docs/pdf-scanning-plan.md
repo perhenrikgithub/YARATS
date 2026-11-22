@@ -2,9 +2,9 @@
 
 Drafted 2026-11-21. The campus printers can feed a whole stack of sheets
 through their scanner in a minute or two. That makes **uploading one PDF of
-scanned iRATs** the main way TAs get sheets into YARATS, at a PC. Scanning with
-a phone stays as a second way in, for a single late sheet or when no printer is
-near. Both feed the same sheets, answers and change log.
+scanned iRATs** the way TAs get sheets into YARATS, at a PC. (The earlier
+phone-camera scanning was dropped on 2026-11-22; it is in git history up to
+commit de346c8.)
 
 The service ends up on a server (see [architecture-plan.md](architecture-plan.md)).
 Personal sheets are built from a RAT and a roster, so the server has to hold the
@@ -70,8 +70,7 @@ A student marked 0 or given a score by hand moves out of *Not scanned* with a
 sheet turns up in a later upload, the scan takes over and the change log keeps
 the earlier choice.
 
-**"Flagged"** is the name for the sheets that need a TA. It replaces "Needs TA" in
-the phone app too, so both use one word. "Finished" counts clean, blank,
+**"Flagged"** is the name for the sheets that need a TA. "Finished" counts clean, blank,
 accepted, marked 0 and entered-by-hand sheets. The RAT is done when every student
 is finished.
 
@@ -241,10 +240,10 @@ New next to today's tables (`scans`, `answers`, `changes`):
 | rats, questions, options, images | the RAT editor's data; a RAT exports to and imports from the JSON format |
 | review_holds | sheet, TA, until when (two TAs reviewing at once) |
 
-A scan from a PDF page is a row in `scans` like a phone photo, with a `page` reference.
+A scan is a row in `scans`, with a reference to its `page`.
 Sheet status gains **Blank**, **Couldn't read**, **Marked 0** and **Entered by
 hand** (a score without answers, stored with who entered it). A clean sheet is
-finished when it is read. That replaces *Ready to confirm*, in the phone flow too.
+finished when it is read.
 
 Images: the full page (≈150 dpi JPEG, for the TA and for *Couldn't read*), the
 flattened block and its overlay. They are kept until the RAT is closed and then
@@ -255,7 +254,7 @@ log stay.
 
 There is no printer to scan on yet, so everything that needs real scans comes
 last. Until then the scans are **simulated**: sheets built from the example RAT,
-pen marks drawn on the rendered pages (as `tests/photo_sim.py` does for photos),
+pen marks drawn on the rendered pages (`tests/scan_sim.py`),
 with a little rotation, shift, noise and an upside-down page, bound into a PDF
 together with back sides. RATs come from JSON files and the command-line build
 until phase 3.
@@ -265,17 +264,22 @@ until phase 3.
 | 1 | PDF upload and review | `yarats/scan/pdf.py`: pages → outcomes (sheet, no sheet, couldn't read, other RAT, duplicate), with a `yarats-scan-pdf` command that prints a summary; a scan simulator for tests; in the site: upload, background reading with progress, the sheet list with sections and progress bar, the review screen with keyboard, *Couldn't read* → pick student, *Mark as 0* / *Sheet missing*, the blank-sheet rule, scores CSV; the info page with what we know | A TA uploads a simulated class of 100 sheets and finishes it on a PC |
 | 2 | Accounts and RATs in the database | Logins and roles (architecture phase 1); several RATs, the roster from the Canvas group export (phase 2); keys and builds stored per RAT; review holds for two TAs at once | Two TAs work on the same RAT from their own logins |
 | 3 | RAT editor | Editor, KaTeX preview, one image per question (in the sheets too), Preview PDF, Build sheets, lock after build | A RAT is written, its sheets built, and (simulated) scans reviewed without touching a file |
-| 4 | Scanner calibration | Print test sheets, fill them with the pens from the earlier tests (including blank and faint sheets), scan them on a campus printer at 300 dpi gray; `tests/scans/` with expected readings; run the calibration; check the blank-sheet rule; fill in the info page | The reader's readings on real scanned pages are pinned by a test, like the phone photos |
+| 4 | Scanner calibration | Print test sheets, fill them with the pens from the earlier tests (including blank and faint sheets), scan them on a campus printer at 300 dpi gray; `tests/scans/` with expected readings; run the calibration; check the blank-sheet rule; fill in the info page | The reader's readings on real scanned pages are pinned by a test, like the pen photos in `tests/images` |
 | 5 | Server | Docker Compose and the campus VM (architecture plan, "Running it") | The site runs on campus with real data |
-| later | | Markdown import; Canvas; tRAT; phone dashboard with the same statuses | |
+| later | | Markdown import; Canvas; tRAT | |
 
-**Phase 1, status 2026-11-21:** done, apart from what needs other phases:
-holding a sheet for one TA while another reviews (needs logins, phase 2), closing
-a RAT to delete its images (needs several RATs, phase 2), and moving the phone
-flow to the new rules (no Confirm for clean photos, photos kept until the RAT is
-closed), which goes with the phone dashboard. Until phase 2 there are no
-accounts: anyone with the access link can upload and review, and forms have no
-CSRF protection. Use test data only.
+**Phase 1, status 2026-11-21:** done, apart from what needs phase 2: holding a
+sheet for one TA while another reviews (needs logins) and closing a RAT (needs
+several RATs). Until phase 2 there are no accounts: anyone with the access link
+can upload and review, and forms have no CSRF protection. Use test data only.
+
+**2026-11-22:** the phone-camera flow is removed; the site is for scanned PDFs only.
+Phase 2 has started: the database is SQLAlchemy with Alembic migrations, RATs and
+their answer keys are in it, each RAT has its own sheet list and review queue, an
+upload is sorted into RATs by the sheets' QR codes, and a RAT can be closed
+(its scan images and, once nothing open is in them, its uploaded PDFs are
+deleted). Still to come in phase 2: accounts, the roster from Canvas, importing a
+RAT and building its sheets in the site, review holds.
 
 Phase 4 can move up as soon as a printer is available. It changes thresholds,
 not code, so it fits between any two phases. It must come before the first real

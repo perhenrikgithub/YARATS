@@ -17,7 +17,7 @@ from yarats.build_sheets import build
 from yarats.key import AnswerKey
 from yarats.scan import pdf as scanpdf
 
-from . import photo_sim as sim
+from . import scan_sim as sim
 from .conftest import EXAMPLES, write_filled_rat
 
 

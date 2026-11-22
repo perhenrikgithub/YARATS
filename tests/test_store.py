@@ -1,65 +1,76 @@
-"""The scan database: migrations and the per-sheet queries; sheet statuses."""
+"""The database: migrations, answer keys in and out, the per-RAT queries; statuses."""
 import sqlite3
 
 import pytest
 
-pytest.importorskip("fastapi")
+pytest.importorskip("sqlalchemy")
 
+from yarats.key import AnswerKey, KeyQuestion, KeySheet
+from yarats.ratfile import Student
+from yarats.web.db import OldDatabase
 from yarats.web.status import Status
-from yarats.web.store import MIGRATIONS, Store
-
-OLD_SCHEMA = """
-CREATE TABLE scans (id INTEGER PRIMARY KEY AUTOINCREMENT, sheet_id TEXT NOT NULL, created TEXT NOT NULL,
-    image TEXT, markers INTEGER, review_bubble INTEGER NOT NULL DEFAULT 0,
-    confirmed INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE answers (sheet_id TEXT NOT NULL, position INTEGER NOT NULL, states TEXT, auto TEXT,
-    final TEXT, source TEXT NOT NULL, updated TEXT NOT NULL, PRIMARY KEY (sheet_id, position));
-CREATE TABLE changes (id INTEGER PRIMARY KEY AUTOINCREMENT, sheet_id TEXT NOT NULL, position INTEGER,
-    old TEXT, new TEXT, source TEXT NOT NULL, at TEXT NOT NULL);
-INSERT INTO answers VALUES ('AAAAAAAAA', 1, '.F..', 'B', 'B', 'scan', 'then');
-"""
+from yarats.web.store import Store
 
 
-def version(path) -> int:
-    return sqlite3.connect(path).execute("PRAGMA user_version").fetchone()[0]
+def key(rat_id, *sheet_ids):
+    return AnswerKey(rat_id, "v2", [
+        KeySheet(sid, "Y1:" + sid, Student(f"s{i}", f"Student {i}", f"login{i}", str(i)), 2**64 - 1 - i,
+                 [KeyQuestion(1, "q1", ["b", "a", "c", "d"]), KeyQuestion(2, "q2", ["a", "b", "c"])])
+        for i, sid in enumerate(sheet_ids)])
 
 
-def test_new_database_is_current(tmp_path):
+@pytest.fixture
+def store(tmp_path):
+    s = Store(tmp_path / "s.db")
+    for rat_id, sheets in (("rat1", ("AAAAAAAAA", "BBBBBBBBB")), ("rat2", ("CCCCCCCCC",))):
+        s.save_rat(rat_id, rat_id.upper(), None, {"format": "yarats/rat-v1"})
+        k = key(rat_id, *sheets)
+        s.save_students(sh.student for sh in k.sheets)
+        s.save_key(k)
+    return s
+
+
+def test_new_database_is_migrated(tmp_path):
     Store(tmp_path / "new.db")
-    assert version(tmp_path / "new.db") == len(MIGRATIONS)
+    tables = {r[0] for r in sqlite3.connect(tmp_path / "new.db").execute("SELECT name FROM sqlite_master")}
+    assert {"alembic_version", "users", "rats", "sheets", "scans", "answers", "pages"} <= tables
+    Store(tmp_path / "new.db")                                # opening again changes nothing
 
 
-def test_old_database_is_migrated_and_keeps_its_data(tmp_path):
+def test_database_from_before_alembic_is_refused(tmp_path):
     db = tmp_path / "old.db"
-    sqlite3.connect(db).executescript(OLD_SCHEMA)          # before answers.reason, no user_version
-    store = Store(db)
-    assert version(db) == len(MIGRATIONS)
-    columns = {r[1] for r in sqlite3.connect(db).execute("PRAGMA table_info(scans)")}
-    assert "review_bubble" not in columns and "confirmed" in columns
-    assert store.answers("AAAAAAAAA")[1]["final"] == "B" and store.answers("AAAAAAAAA")[1]["reason"] is None
-    Store(db)                                              # opening again changes nothing
-    assert version(db) == len(MIGRATIONS)
+    sqlite3.connect(db).executescript("CREATE TABLE scans (id INTEGER PRIMARY KEY);")
+    with pytest.raises(OldDatabase, match="delete it"):
+        Store(db)
 
 
-def test_bulk_queries_match_the_per_sheet_ones(tmp_path):
-    store = Store(tmp_path / "s.db")
+def test_answer_key_round_trip(store):
+    k = store.answer_key("rat1")
+    assert [s.sheet_id for s in k.sheets] == ["AAAAAAAAA", "BBBBBBBBB"]
+    assert k.sheets[0].seed == 2**64 - 1                     # 64-bit seeds survive (stored as text)
+    assert k.sheets[0].questions[0].options == ["b", "a", "c", "d"]
+    assert k.sheets[1].student.name == "Student 1" and k.layout == "v2"
+    assert store.sheet_rats() == {"AAAAAAAAA": "rat1", "BBBBBBBBB": "rat1", "CCCCCCCCC": "rat2"}
+
+
+def test_bulk_queries_match_the_per_sheet_ones(store):
     store.save_scan("AAAAAAAAA", "AAAAAAAAA-00000001", 4,
-                    [(1, ".F..", "B", ""), (2, "F?..", "review", "faint")])
-    store.save_scan("AAAAAAAAA", "AAAAAAAAA-00000002", 4, [(1, "..F.", "C", ""), (2, "F...", "A", "")])
+                    [(1, ".F..", "B", ""), (2, "F?.", "review", "faint")])
+    store.save_scan("AAAAAAAAA", "AAAAAAAAA-00000002", 4, [(1, "..F.", "C", ""), (2, "F..", "A", "")])
     store.save_scan("BBBBBBBBB", "BBBBBBBBB-00000003", 3, [(1, "....", "review", "empty")])
-    answers, scans = store.all_answers(), store.latest_scans()
+    store.save_scan("CCCCCCCCC", "CCCCCCCCC-00000004", 4, [(1, ".F..", "B", "")])
+    answers, scans = store.all_answers("rat1"), store.latest_scans("rat1")
+    assert set(answers) == set(scans) == {"AAAAAAAAA", "BBBBBBBBB"}          # rat2's sheet stays apart
     for sid in ("AAAAAAAAA", "BBBBBBBBB"):
         one = {p: dict(r) for p, r in store.answers(sid).items()}
         assert {p: dict(r) for p, r in answers[sid].items()} == one
         assert dict(scans[sid]) == dict(store.latest_scan(sid))
     assert scans["AAAAAAAAA"]["image"] == "AAAAAAAAA-00000002"
+    assert store.rat_has_answers("rat2") and [c["new"] for c in store.changes("CCCCCCCCC")] == ["B"]
 
 
 def test_status():
     assert Status.of(False, [], False) is Status.NOT_SCANNED
     assert Status.of(True, [3], False) is Status.NEEDS_TA
-    assert Status.of(True, [], False) is Status.TO_CONFIRM
+    assert Status.of(True, [], False) is Status.TO_ACCEPT
     assert Status.of(True, [], True) is Status.DONE
-    assert [s.value for s in sorted(Status, key=lambda s: s.order)] == \
-        ["needs_ta", "to_confirm", "not_scanned", "done"]
-    assert {s.label for s in Status} == {"Flagged", "Ready to confirm", "Not scanned", "Done"}
