@@ -26,8 +26,12 @@
 <form class="card" method="post" action="/courses/{{ course.id }}/students/preview" enctype="multipart/form-data">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2>{{ 'Update' if students else 'Add' }} the roster</h2>
-  <p class="meta">In Canvas: People › Groups › the group set with the teams › Import › <i>Download Course Roster
-    CSV</i>. Students are matched on their Canvas id; teams named "Team 3" (or Group, Gruppe, Lag) become 3.
+  <p class="meta">Download it from Canvas:</p>
+  <ol class="path" aria-label="Where to find it in Canvas">
+    <li>People</li><li>Groups</li><li class="yours" title="The group set that holds the teams">your team group set</li>
+    <li>Import</li><li class="last"><i class="fa-solid fa-file-csv" aria-hidden="true"></i>Download Course Roster CSV</li>
+  </ol>
+  <p class="meta">Students are matched on their Canvas id; teams named "Team 3" (or Group, Gruppe, Lag) become 3.
     You see what changes before anything is saved.</p>
   <label>Roster file <small>the Canvas group roster (.csv), or a roster .json</small>
     <input name="roster" type="file" accept=".csv,.json,text/csv,application/json" required></label>
@@ -35,12 +39,25 @@
 </form>
 
 {% if students %}
-<h2>{{ students|selectattr("active")|list|length }} students</h2>
-<ul class="list cols">
-{% for s in students %}
-  <li class="pad{{ ' left' if not s.active }}"><span class="who"><b>{{ s.name }}</b>
-    <small>{% if s.team %}Team {{ s.team }}{% else %}no team{% endif %} · {{ s.login }}{% if not s.active %} · left the course{% endif %}</small></span></li>
+<div class="pagehead"><h2>{{ students|selectattr("active")|list|length }} students in {{ teams|length }} team{{ 's' if teams|length != 1 }}</h2></div>
+{% if no_team %}
+<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>{{ no_team|length }} without a team</b>
+  <p class="meta">{% for s in no_team %}{{ s.name }}{{ ", " if not loop.last }}{% endfor %}. Their sheets print without a
+    team; put them in a group in Canvas and upload the roster again.</p></div>
+{% endif %}
+<div class="teamgrid">
+{% for team, members in teams.items() %}
+  <section class="card team">
+    <h3>Team {{ team }}<small>{{ members|length }} student{{ 's' if members|length != 1 }}</small></h3>
+    <ul>{% for s in members %}<li><span>{{ s.name }}</span>{% if s.login %}<small>{{ s.login }}</small>{% endif %}</li>{% endfor %}</ul>
+  </section>
 {% endfor %}
-</ul>
+</div>
+{% if left %}
+<details class="card older"><summary>{{ left|length }} left the course</summary>
+  <p class="meta">Not in the last roster. Their sheets and scores stay; they get no new sheets.</p>
+  <ul class="plainlist">{% for s in left %}<li>{{ s.name }} <small class="meta">{% if s.team %}was in team {{ s.team }}{% endif %}</small></li>{% endfor %}</ul>
+</details>
+{% endif %}
 {% endif %}
 {% endblock %}

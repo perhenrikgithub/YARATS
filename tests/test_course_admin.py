@@ -16,6 +16,7 @@ if not shutil.which("pdflatex"):
 
 from fastapi.testclient import TestClient
 
+from yarats.ratfile import load_rat
 from yarats.web.app import create_app
 
 from . import scan_sim as sim
@@ -31,6 +32,11 @@ def site(tmp_path):
     admin = TestClient(app)
     sign_in(admin, "boss@example.com", course="ttm4100-2027v", role="admin")
     return {"app": app, "admin": admin, "tmp": tmp_path}
+
+
+def add_rat(app, path: Path) -> None:
+    """A RAT from its file, as a draft in the course (what the editor would have made)."""
+    app.state.yarats.rats.import_rat(load_rat(path), json.loads(path.read_text()), "ttm4100-2027v")
 
 
 def roster(client, content: bytes, name="groups.csv"):
@@ -79,9 +85,7 @@ def test_build_sheets_in_the_site_and_scan_them(site, filled_rat):
     _, token = roster(c, GROUPS.read_bytes())
     c.post("/courses/ttm4100-2027v/students/apply", data={"token": token})
 
-    r = c.post("/courses/ttm4100-2027v/rats/new", files={"rat_file": ("rat.json", filled_rat.read_bytes())},
-               follow_redirects=False)
-    assert r.headers["location"] == "/rats/test-rat"
+    add_rat(app, filled_rat)
     page = c.get("/rats/test-rat").text
     assert "Build sheets for 4 students" in page
     assert c.post("/rats/test-rat/build", follow_redirects=False).status_code == 303
@@ -130,7 +134,7 @@ def test_build_sheets_in_the_site_and_scan_them(site, filled_rat):
 
 def test_building_needs_students_and_an_admin(site, filled_rat):
     c = site["admin"]
-    c.post("/courses/ttm4100-2027v/rats/new", files={"rat_file": ("rat.json", filled_rat.read_bytes())})
+    add_rat(site["app"], filled_rat)
     assert "add the roster" in c.get("/rats/test-rat").text
     r = c.post("/rats/test-rat/build")
     assert r.status_code == 409 and "no students" in r.text

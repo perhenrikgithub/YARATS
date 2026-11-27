@@ -1,19 +1,45 @@
-{% extends "base.html" %}{% set active = "start" %}
+{% extends "base.html" %}
 {% block title %}Reading scans{% endblock %}
 {% block content %}
 <h1>Reading scans</h1>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 <div id="uploads" data-ids="{{ ids }}">
-{% for u in uploads %}
-  <div class="card" data-upload="{{ u.id }}">
-    <div class="head"><b>{{ u.filename }}</b><span class="meta state">{{ u.state }}</span></div>
+{% for u in uploads %}{% set s = summaries.get(u.id) %}
+  <div class="card{{ ' alert' if s and not s.sheets }}" data-upload="{{ u.id }}" data-state="{{ u.state }}">
+    <div class="head"><b><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> {{ u.filename }}</b><span class="meta state">{{ u.state }}</span></div>
+    {% if not s %}
     <div class="bar"><span style="width: {{ (100 * u.done / u.pages) if u.pages else 0 }}%"></span></div>
     <p class="barlabel count">{{ u.done }} of {{ u.pages }} pages read</p>
+    {% endif %}
     {% if u.error %}<p class="error">{{ u.error }}</p>{% endif %}
+    {% if s %}
+    {% if s.sheets %}
+    <ul class="found">
+      {% for r in s.rats %}<li><i class="fa-solid fa-circle-check ok" aria-hidden="true"></i>
+        <b>{{ r.sheets }} sheet{{ 's' if r.sheets != 1 }}</b> of <a href="/rats/{{ r.id }}">{{ r.title }}</a></li>{% endfor %}
+      {% if s.duplicates %}<li class="meta"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>{{ s.duplicates }} of them read before, and the same: nothing changed</li>{% endif %}
+      {% if s.backs %}<li class="meta"><i class="fa-solid fa-file" aria-hidden="true"></i>{{ s.backs }} back side{{ 's' if s.backs != 1 }} or empty page{{ 's' if s.backs != 1 }}, skipped</li>{% endif %}
+      {% if s.unreadable %}<li><i class="fa-solid fa-circle-question warn" aria-hidden="true"></i>{{ s.unreadable }} page{{ 's' if s.unreadable != 1 }} with a sheet whose QR code couldn't be read: pick the student under <i>Couldn't read</i> on the RAT's sheet list</li>{% endif %}
+      {% if s.set_aside %}<li><i class="fa-solid fa-triangle-exclamation warn" aria-hidden="true"></i>{{ s.set_aside }} page{{ 's' if s.set_aside != 1 }} set aside: {{ 'sheets of a closed RAT, or ' if s.closed }}not sheets of this course's open RATs (another course, or an older build)</li>{% endif %}
+    </ul>
+    {% else %}
+    <p><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> No sheets of {{ course.code ~ ' ' ~ course.semester if course else 'this course' }} in this PDF.</b></p>
+    <ul class="found">
+      {% if s.set_aside %}<li>{{ s.set_aside }} page{{ 's' if s.set_aside != 1 }} {{ 'have' if s.set_aside != 1 else 'has' }} a YARATS QR code, but not one of this course's open RATs{% if s.closed %} ({{ s.closed }} of a closed RAT){% endif %}:
+        sheets of another course, or printed from an older build of a RAT (building the sheets again gives them new ids).</li>{% endif %}
+      {% if s.unreadable %}<li>{{ s.unreadable }} page{{ 's' if s.unreadable != 1 }} look{{ '' if s.unreadable != 1 else 's' }} like a sheet, but the QR code couldn't be read.
+        Scan again at 300 dpi in grayscale.</li>{% endif %}
+      {% if s.backs %}<li>{{ s.backs }} page{{ 's' if s.backs != 1 }} {{ 'have' if s.backs != 1 else 'has' }} no YARATS sheet at all: back sides, empty pages, or a different document.</li>{% endif %}
+    </ul>
+    <p class="meta">Is it the right file? It should be the PDF from the printer's scanner, of sheets from the build
+      you printed. Sheets of another course go on that course's page.</p>
+    {% endif %}
+    {% endif %}
   </div>
 {% else %}<p class="meta">No uploads yet. <a href="/">Upload scans</a>.</p>{% endfor %}
 </div>
-<p class="meta">You can leave this page: reading carries on, and the sheets appear as they are read.</p>
-<p><a class="btn" href="/">Back to your courses</a></p>
+<p class="meta" id="leave">{% if summaries|length < uploads|length %}You can leave this page: reading carries on, and the sheets appear as they are read.{% endif %}</p>
+<p>{% if course %}<a class="btn" href="/courses/{{ course.id }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to {{ course.code }} {{ course.semester }}</a>
+  {% else %}<a class="btn" href="/"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to your courses</a>{% endif %}</p>
 {% endblock %}
 {% block script %}<script>initUploads(document.getElementById("uploads"));</script>{% endblock %}

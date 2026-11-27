@@ -3,11 +3,29 @@
 {% macro who(s) %}<span class="who"><b>{{ s.student.name }}</b><small>Team {{ s.student.team }}</small></span>{% endmacro %}
 {% block content %}
 {% if view.state == "draft" %}
-<h1>{{ rat.title }}</h1>
-{% if rat.warnings %}<div class="card alert"><b>The RAT file has things to look at</b><ul>
-  {% for w in rat.warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
+<div class="pagehead"><h1>{{ rat.title }}</h1>
+  <a class="btn" href="/rats/{{ view.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>{{ 'Edit the questions' if role == 'admin' else 'See the questions' }}</a></div>
+{% if problems %}<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+  {{ problems|length }} problem{{ 's' if problems|length != 1 }} to fix before the sheets can be built</b>
+  <ul>{% for p in problems[:5] %}<li>{% if p.q %}Question {{ p.q }}: {% endif %}{{ p.text }}</li>{% endfor %}
+    {% if problems|length > 5 %}<li>and {{ problems|length - 5 }} more</li>{% endif %}</ul>
+  <p><a href="/rats/{{ view.id }}/edit">Open the editor</a></p></div>{% endif %}
 {% include "_build.html" %}
 {% else %}
+<div class="pagehead"><h1>{{ rat.title }}</h1>
+  <a class="btn" href="/rats/{{ view.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>{{ 'Questions and scoring' if role == 'admin' else 'The questions' }}</a></div>
+{% if scoring.stale_csv %}<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+  The scores changed {{ scoring.changed|localtime }}, after the CSV was downloaded.</b>
+  <p class="meta">Download it again for Canvas: <a href="/rats/{{ rat.id }}/export.csv">scores CSV</a>.</p></div>{% endif %}
+{% if scoring.hand %}<div class="card alert"><b>{{ scoring.hand|length }} score{{ 's' if scoring.hand|length != 1 }} entered by hand
+  before the scoring changed.</b>
+  <p class="meta">Out of {{ scoring.max }} points now; check them:
+    {% for st in scoring.hand %}{{ st.student.name }} ({{ st.points }}){{ ", " if not loop.last }}{% endfor %}.</p></div>{% endif %}
+{% if scoring.adjusted %}<div class="card"><b>Scoring adjusted</b>
+  <ul class="plainlist">{% for n, q in scoring.adjusted %}<li>Question {{ n }}: {{ "doesn't count" if not q.counts else
+    (q.accepted|length) ~ " options give the point" if q.accepted|length > 1 else "the correct option changed" }}
+    {% if q.scoring_reason %}<small class="meta">· {{ q.scoring_reason }}</small>{% endif %}</li>{% endfor %}</ul>
+  <p class="fine"><a href="/rats/{{ rat.id }}/edit">In the editor</a>, under each question's <i>Scoring</i>.</p></div>{% endif %}
 {% if view.state == "closed" %}<div class="card"><b>This RAT is closed.</b> Its scores are final and its scan images
   have been deleted. Answers can still be changed; every change is logged.</div>{% endif %}
 {% if reviewed %}<div class="card ok"><b>All flagged sheets are done.</b>

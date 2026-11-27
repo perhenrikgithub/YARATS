@@ -142,59 +142,8 @@ known now:
 
 ## The RAT editor
 
-```
-┌───────────────┬──────────────────────────────────────────────────────────────┐
-│ RAT 4         │ Question 3                                          [ ⋯ ]   │
-│ Details       │ ┌──────────────────────────────────────────────────────────┐ │
-│               │ │ If $R = \frac{1}{2}$ and $k = 4$, then $n$ is            │ │
-│ Questions 7/20│ └──────────────────────────────────────────────────────────┘ │
-│  1 ✓ Which…   │   If R = ½ and k = 4, then n is            (live preview)    │
-│  2 ✓ A TCP…   │   [ + Image ]                                                │
-│ ▶3 ! If R…    │                                                              │
-│  4 …          │   Options: shuffled on every student's sheet, so the order   │
-│ [+ Question]  │   here doesn't matter.                                       │
-│               │   ✓ correct  [ 8                                       ]     │
-│ [Preview PDF] │   ○          [ 4                                       ]     │
-│ [Build sheets]│   ○          [ 2                                       ]     │
-│               │   ○          [ $\infty$                                ]     │
-│               │   [ + Option ]  (2–5)                                         │
-└───────────────┴──────────────────────────────────────────────────────────────┘
-```
-
-- **Details** (metadata), filled in from the course and the previous RAT:
-  course code, name, institution, programme and semester (from the course
-  settings); RAT title and number (next number), date, points per correct
-  answer (1). Canvas columns are linked later, with the Canvas work.
-- **Questions**: up to 20 (the answer grid holds 20). The list shows a check
-  mark for a complete question and `!` for one with a problem.
-- **Options**: 4 by default, 2–5. One is marked correct by clicking its circle.
-  The options have no letters, no numbers and no drag handles, so the order
-  doesn't look like it matters, and one line says why (they are shuffled per student). Removing
-  the correct option asks for a new one.
-- **Math**: `$…$` inline, `$$…$$` display, the same syntax the sheets use
-  ([rat-file-format.md](rat-file-format.md)). Under each field a live preview
-  renders with KaTeX (with its mhchem extension for `\ce`). An unclosed `$`
-  shows as plain text until it is closed; a KaTeX error shows in red under the
-  field. Not a WYSIWYG editor: the source text stays visible and is what
-  is saved.
-- **Image**: at most one per question, and never in options. Dropped or picked
-  (PNG, JPG or SVG) into a slot between the question text and the options, with
-  a size (small, half width, full width). It sits in the same place on the sheet
-  and in the preview. Printed with `\includegraphics`, which needs a small addition
-  to `yarats-irat.sty` and `build_sheets.py`, which ignore `image` today.
-- **Preview PDF** builds one sample sheet with the real LaTeX. KaTeX and LaTeX
-  don't agree on everything, and only LaTeX shows whether the questions fit
-  on the page.
-- **Build sheets** (needs the roster): builds every student's sheet and the
-  answer key, offers the PDF, and moves the RAT from *Draft* to *Sheets printed*.
-  After that, text can still be fixed (a typo) and the correct option changed
-  (scores are recomputed). Adding or removing questions or options is locked, since
-  the printed sheets and the key depend on them.
-- Saved as you type (a draft); nothing is lost on a closed tab.
-- `tags` go away (from the editor and the format). The `weighting` field also goes:
-  weighting lives in Canvas (architecture plan, 2026-11-17).
-- **Import from Markdown**: later, once the course's format is known. It will
-  produce the same questions, so the editor can open the result.
+Moved to its own plan, [rat-editor-plan.md](rat-editor-plan.md) (2026-11-26),
+which also replaces uploading RAT files in the site with Markdown import.
 
 ## Technology
 

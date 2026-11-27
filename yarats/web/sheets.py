@@ -57,6 +57,7 @@ class Sheets:
                 "reason": reason,
                 "reason_text": REASONS.get(reason, ""),
                 "correct": g.correct,
+                "counts": g.counts,
                 "crop": Media.url(prefix, f"row{q.position}") if prefix and r and r["states"] else None,
             })
         needs_accept = bool(scan and not scan["confirmed"])     # a flagged scan waits for Accept

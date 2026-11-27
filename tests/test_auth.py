@@ -49,7 +49,9 @@ def test_signed_out(site):
 def test_sign_in_and_out(site):
     c = site["client"]()
     sign_in(c, "ta@example.com", course="test")
-    assert c.get("/", follow_redirects=False).headers["location"] == "/courses/test"   # one course: go there
+    home = c.get("/").text                               # a card per course, the TA's one only
+    assert 'href="/courses/test"' in home and 'href="/courses/other"' not in home
+    assert "Needs the site admin role" in home and 'action="/admin/courses"' not in home
     page = c.get("/courses/test").text
     assert "Ta" in page and "Sign out" in page
     c.post("/logout", data={"csrf": csrf_of(page)})
@@ -106,7 +108,7 @@ def test_ta_and_admin_rights(site):
     c = site["client"]()
     sign_in(c, "ta@example.com", course="test")
     assert c.get("/courses/test/staff").status_code == 403
-    assert c.get("/courses/test/rats/new").status_code == 403
+    assert c.post("/courses/test/rats/new").status_code == 403
     assert c.post("/rats/test-rat/close").status_code == 403
     assert "Close this RAT" not in c.get("/rats/test-rat").text
     assert "/admin/courses" not in c.get("/courses/test").text and c.get("/admin/courses").status_code == 404
@@ -176,6 +178,9 @@ def test_a_course_keeps_an_admin(site):
     assert admin.post(f"/courses/test/staff/{other}", data={"role": "remove"},
                       follow_redirects=False).status_code == 303
     assert "second@example.com" not in admin.get("/courses/test/staff").text
+    page = admin.get("/courses/test/staff").text
+    assert "Remove from course" not in page and 'value="remove"' in page and "data-confirm" in page
+    assert "The roles" in page and "The course responsible" in page
 
 
 def test_site_admin_creates_a_course(site):
@@ -188,28 +193,23 @@ def test_site_admin_creates_a_course(site):
     assert store.course("ttm4105-2027h")["name"] == "Accessnett"
     prof = store.user_by_email("prof@example.com")
     assert store.roles(prof["id"]) == {"ttm4105-2027h": "admin"}
-    assert "exists already" in c.post("/admin/courses", data={"code": "TTM4105", "semester": "2027H"}).text
+    again = c.post("/admin/courses", data={"code": "TTM4105", "semester": "2027H", "name": "Kept"})
+    assert again.status_code == 409 and "exists already" in again.text
+    assert 'value="Kept"' in again.text and 'action="/admin/courses" hidden' not in again.text   # form open
     assert c.get("/").status_code == 200 and "TTM4105" in c.get("/").text
+    assert c.get("/admin/courses", follow_redirects=False).headers["location"] == "/"
 
 
-def test_admin_adds_a_rat_from_its_file(site, roster, tmp_path):
+def test_a_course_icon(site):
     c = site["client"]()
-    sign_in(c, "boss@example.com", course="other", role="admin")
-    data = json.loads(site["rat"].read_text())
-    data["rat"]["id"] = "other-rat-1"
-    (tmp_path / "other.json").write_text(json.dumps(data))
-    key = build(tmp_path / "other.json", roster, tmp_path / "out_other")["key"]
-    files = {"rat_file": ("other.json", (tmp_path / "other.json").read_bytes()),
-             "key_file": ("key.json", key.read_bytes())}
-    r = c.post("/courses/other/rats/new", files=files, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/rats/other-rat-1"
-    view = site["app"].state.yarats.rats.get("other-rat-1")
-    assert view.course_id == "other" and view.state == "printed" and view.rat.course["code"] == "OTHER"
-
-    clash = c.post("/courses/other/rats/new", files={"rat_file": ("r.json", site["rat"].read_bytes())})
-    assert clash.status_code == 422 and "another course" in clash.text
-    bad = c.post("/courses/other/rats/new", files={"rat_file": ("r.json", b"{not json")})
-    assert bad.status_code == 422 and "not a JSON file" in bad.text
+    sign_in(c, "root@example.com", site_admin=True)
+    store = site["app"].state.yarats.store
+    c.post("/admin/courses", data={"code": "TTM4110", "semester": "2027V", "icon": "flask"})
+    c.post("/admin/courses", data={"code": "TTM4120", "semester": "2027V", "icon": "../etc"})
+    assert store.course("ttm4110-2027v")["icon"] == "flask"
+    assert store.course("ttm4120-2027v")["icon"] == "book"          # not one offered: the default
+    home = c.get("/").text
+    assert 'class="fa-solid fa-flask"></i></span>' in home and 'name="icon" value="atom"' in home
 
 
 def test_adduser_command(tmp_path, capsys):

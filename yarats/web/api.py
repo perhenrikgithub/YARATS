@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from .auth import csrf_protect, require_user, role_in
 from .context import ctx
+from .pages import upload_summary
 
 router = APIRouter(prefix="/api", dependencies=[Depends(csrf_protect)])
 
@@ -61,7 +62,14 @@ def uploads(request: Request, ids: str = ""):
     c = ctx(request)
     user = require_user(request)
     wanted = {int(i) for i in ids.split(",") if i.strip().isdigit()}
-    return [{"id": u["id"], "filename": u["filename"], "pages": u["pages"], "done": u["done"],
-             "state": u["state"], "error": u["error"], "rats": c.store.upload_rats(u["id"])}
-            for u in c.store.uploads() if (not wanted or u["id"] in wanted)
-            and role_in(c.store, user, u["course_id"])]
+    out = []
+    for u in c.store.uploads():
+        if (wanted and u["id"] not in wanted) or not role_in(c.store, user, u["course_id"]):
+            continue
+        row = {"id": u["id"], "filename": u["filename"], "pages": u["pages"], "done": u["done"],
+               "state": u["state"], "error": u["error"], "rats": [], "set_aside": 0}
+        if u["state"] == "done":
+            s = upload_summary(c, u)
+            row.update(rats=[r["id"] for r in s["rats"]], set_aside=s["set_aside"])
+        out.append(row)
+    return out

@@ -21,6 +21,9 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 
 from .auth import csrf_protect, require_course, require_user, role_in
 from .context import Context, ctx
+from .courses import DEFAULT_ICON, ICONS
+from .db import now
+from .editor import rat_problems
 from .rats import RatView
 from .status import Section, Status
 from .uploads import MAX_PDF, UploadError
@@ -42,16 +45,24 @@ def favicon():
 
 
 # ---- courses and uploads ---------------------------------------------------------
-@router.get("/", response_class=HTMLResponse)
-def home(request: Request):
-    """Your courses; with exactly one (and not a site admin), straight to it."""
+def home_page(request: Request, status: int = 200, **values) -> HTMLResponse:
+    """The home page: a card per course with what is left to do in its RATs, and
+    (site admins) the form for creating a course, open when `values` has `form`."""
     c = ctx(request)
     user = require_user(request)
     roles = c.store.roles(user["id"])
     courses = [co for co in c.store.courses() if user["site_admin"] or co["id"] in roles]
-    if len(courses) == 1 and not user["site_admin"]:
-        return back(f"/courses/{courses[0]['id']}")
-    return page(request, c, "home.html", courses=courses, roles=roles)
+    cards = [c.courses.card(co) for co in courses]
+    return c.templates.TemplateResponse(request, "home.html", {
+        "cards": [k for k in cards if not k["course"]["archived_at"]],
+        "archived": [k for k in cards if k["course"]["archived_at"]], "roles": roles, "active": "courses",
+        "icons": ICONS, "default_icon": DEFAULT_ICON, "form": None, "error": "", "note": "", "link": "",
+        **values}, status_code=status)
+
+
+@router.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    return home_page(request)
 
 
 @router.get("/courses/{course_id}", response_class=HTMLResponse)
@@ -64,6 +75,8 @@ def course_page(request: Request, course_id: str, error: str = ""):
                 role=role_in(c.store, user, course_id),
                 drafts=[v for v in rats if v.state == "draft"],
                 closed=[v for v in rats if v.state == "closed"],
+                archived=[v for v in rats if v.state == "archived"],
+                students=sum(1 for e in c.store.enrollments(course_id).values() if e["active"]),
                 reading=[u for u in c.store.uploads([course_id]) if u["state"] == "reading"])
 
 
@@ -89,6 +102,25 @@ def upload_pdfs(request: Request, course_id: str, files: list[UploadFile] = File
     return back(url + ("&error=" + " · ".join(errors) if errors else ""))
 
 
+def upload_summary(c: Context, upload) -> dict:
+    """What a read upload held: sheets per RAT (title, count), back sides, pages that
+    couldn't be read, and pages set aside (sheets of another course or a closed RAT,
+    or a QR code that isn't one of this course's sheets)."""
+    pages = c.store.pages(upload_id=upload["id"])
+    per_rat: dict[str, int] = {}
+    for p in pages:
+        if p["outcome"] in ("sheet", "duplicate") and p["rat_id"]:
+            per_rat[p["rat_id"]] = per_rat.get(p["rat_id"], 0) + 1
+    rats = [{"id": rid, "title": (v.rat.title if (v := c.rats.get(rid)) else rid), "sheets": n}
+            for rid, n in sorted(per_rat.items(), key=lambda kv: -kv[1])]
+    count = {o: sum(p["outcome"] == o for p in pages)
+             for o in ("no_sheet", "unreadable", "unknown", "duplicate")}
+    closed = sum(p["outcome"] == "unknown" and "which is closed" in (p["message"] or "") for p in pages)
+    return {"rats": rats, "sheets": sum(per_rat.values()), "backs": count["no_sheet"],
+            "unreadable": count["unreadable"], "set_aside": count["unknown"], "closed": closed,
+            "duplicates": count["duplicate"]}
+
+
 @router.get("/uploads", response_class=HTMLResponse)
 def uploads_page(request: Request, ids: str = "", error: str = ""):
     c = ctx(request)
@@ -96,7 +128,11 @@ def uploads_page(request: Request, ids: str = "", error: str = ""):
     wanted = {int(i) for i in ids.split(",") if i.strip().isdigit()}
     rows = [u for u in c.store.uploads() if (not wanted or u["id"] in wanted)
             and role_in(c.store, user, u["course_id"])]
-    return page(request, c, "uploads.html", uploads=rows, ids=ids, error=error)
+    summaries = {u["id"]: upload_summary(c, u) for u in rows if u["state"] == "done"}
+    one_course = len({u["course_id"] for u in rows}) == 1
+    course = c.store.course(rows[0]["course_id"]) if one_course else None
+    return page(request, c, "uploads.html", uploads=rows, ids=ids, error=error, summaries=summaries,
+                course=course)
 
 
 @router.get("/help/scanning", response_class=HTMLResponse)
@@ -110,6 +146,9 @@ def scanning_help(request: Request):
 def rat_page(request: Request, rat_id: str, reviewed: int = 0):
     c = ctx(request)
     view = c.rat_for(request, rat_id)
+    if view.state == "archived":                    # no sheets any more: its questions, read-only
+        return page(request, c, "rat_questions.html", view=view, rat=view.rat,
+                    course=c.store.course(view.course_id))
     states = view.sheets.states()
     sections = view.sheets.sections(states)
     pages = c.store.pages(rat_id=view.id, course_id=view.course_id)
@@ -125,8 +164,25 @@ def rat_page(request: Request, rat_id: str, reviewed: int = 0):
                 unreadable=[p for p in pages if p["outcome"] == "unreadable" and not p["assigned"]],
                 unknown=[p for p in pages if p["outcome"] == "unknown"],
                 backs=[p for p in pages if p["outcome"] == "no_sheet"],
+                problems=rat_problems(c, view.id) if view.state == "draft" else [],
+                scoring=_scoring_notes(c, view, states),
+                lengths={b["id"]: c.builds.length(b["id"]) for b in builds if b["state"] == "done"},
                 duplicates=[p for p in pages if p["outcome"] == "duplicate"],
                 not_scanned=sections[Section.NOT_SCANNED.value])
+
+
+def _scoring_notes(c: Context, view: RatView, states: list[dict]) -> dict:
+    """After a question's scoring was adjusted: the questions adjusted, whether the CSV
+    downloaded before that is out of date, and scores entered by hand before it."""
+    row = c.store.rat(view.id)
+    adjusted = [(n, q) for n, q in enumerate(view.rat.irat(), 1) if q.accepted or not q.counts]
+    changed = row["scores_changed"]
+    marks = c.store.no_sheet(view.id) if changed else {}
+    hand = [st for st in states if changed and st["no_sheet"] and st["no_sheet"]["kind"] == "score"
+            and marks[st["sheet_id"]]["at"] < changed]
+    return {"adjusted": adjusted, "changed": changed, "stale_csv": bool(changed and row["exported"]
+                                                                       and row["exported"] <= changed),
+            "hand": hand, "max": states[0]["max_points"] if states else None}
 
 
 @router.get("/rats/{rat_id}/review")
@@ -173,6 +229,7 @@ def export_csv(request: Request, rat_id: str):
                     s["status"], s["points"] if scanned else "", s["max_points"],
                     " ".join(map(str, s["pending"])) if scanned and not s["no_sheet"] else "",
                     s["section"], s["status_label"] if s["section"] in ("blank", "no_sheet") else ""])
+    ctx(request).store.update_rat(view.id, exported=now())
     return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{view.id}_irat.csv"'})
 
@@ -216,7 +273,7 @@ def mark_no_sheet(request: Request, sid: str, kind: str = Form(...), points: str
     c = ctx(request)
     view, sid = _not_scanned(request, c, sid)
     user = require_user(request)["id"]
-    top = len(view.sheets[sid].questions)
+    top = sum(view.rat.questions[q.question_id].counts for q in view.sheets[sid].questions)
     if kind == "zero":
         c.store.set_no_sheet(sid, "zero", 0, user)
     elif kind == "score" and points.strip().isdigit() and 0 <= int(points) <= top:

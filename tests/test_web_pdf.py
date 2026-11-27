@@ -253,3 +253,88 @@ def test_two_tas_review_different_sheets(env):
     ta2.get(f"/review/{second}")
     r1 = ta1.get(f"/rats/{env['rat']}/review?after={first}", follow_redirects=False)
     assert r1.headers["location"] == f"/review/{second}"          # only one left: offered even though held
+
+
+def test_an_upload_without_sheets_of_the_course(env):
+    """A PDF with no sheet of the course stays on the reading page and says what it held."""
+    c = env["make_app"]()
+    uid = upload(c, env["pdf"](env["back"](), env["back"]()))
+    u = c.get(f"/api/uploads?ids={uid}").json()[0]
+    assert (u["state"], u["rats"], u["set_aside"]) == ("done", [], 0)  # nothing to go to: the page stays
+    page = c.get(f"/uploads?ids={uid}").text
+    assert "No sheets of TEST" in page and "2 pages have no YARATS sheet" in page
+    assert f'href="/courses/{COURSE}"' in page        # back to the course, not the list
+
+    uid = upload(c, env["pdf"](env["front"](0)[0], env["back"]()))
+    page = c.get(f"/uploads?ids={uid}").text
+    assert "1 sheet</b> of" in page and "1 back side" in page and "No sheets of" not in page
+
+
+def test_deleting_a_course_waits_a_day(env):
+    from yarats.web.db import now
+    c = env["make_app"]()
+    upload(c, env["pdf"](env["front"](0)[0], env["back"]()))
+    app = c.app.state.yarats
+    store, data = app.store, env["scans"].parent
+    assert any(env["scans"].iterdir()) and any((data / "uploads").glob("*.pdf"))
+
+    assert c.post(f"/courses/{COURSE}/delete").status_code == 404     # a TA: not even shown
+    root = env["make_app"]()
+    sign_in(root, "root@example.com", site_admin=True)
+    assert "Delete in 24" in root.get(f"/courses/{COURSE}").text
+    assert root.post(f"/courses/{COURSE}/delete", follow_redirects=False).status_code == 303
+    assert store.course(COURSE)["end_action"] == "delete" and store.course(COURSE)["end_at"] > now()
+    page = c.get(f"/courses/{COURSE}").text
+    assert "will be deleted" in page and "Keep the course" not in page   # the TA sees it; can't undo it
+    assert app.courses.run_due() == []                                  # not yet: a day from now
+
+    assert root.post(f"/courses/{COURSE}/keep").status_code == 200
+    assert store.course(COURSE)["end_at"] is None
+    root.post(f"/courses/{COURSE}/delete")
+    store.update_course(COURSE, end_at="2000-01-01T00:00:00+00:00")    # the day has gone
+    assert app.courses.run_due() == [(COURSE, "delete")]
+    assert store.course(COURSE) is None and app.rats.get(env["rat"]) is None
+    ta = store.user_by_email("ta@example.com")
+    assert ta is not None and store.roles(ta["id"]) == {}               # accounts stay, roles go
+    assert store.uploads() == [] and store.enrollments(COURSE) == {}
+    assert not any(env["scans"].iterdir()) and not any((data / "uploads").glob("*.pdf"))
+    assert c.get(f"/courses/{COURSE}").status_code == 404
+
+
+def test_archiving_keeps_the_questions(env):
+    """Archived: the RATs stay, read-only; the students' sheets, scans and scores go."""
+    from yarats.web.db import now
+    c = env["make_app"]()
+    upload(c, env["pdf"](env["front"](0)[0], env["back"]()))
+    app = c.app.state.yarats
+    store, data = app.store, env["scans"].parent
+
+    assert c.post(f"/courses/{COURSE}/archive").status_code == 403          # a TA can't
+    admin = env["make_app"]("admin")
+    page = admin.get(f"/courses/{COURSE}").text
+    assert "Archive in 24" in page and "Delete in 24" not in page             # deleting: site admins
+    assert "1 RAT not closed yet" in page and f"/rats/{env['rat']}/export.csv" in page
+    admin.post(f"/courses/{COURSE}/archive")
+    assert store.course(COURSE)["end_action"] == "archive" and store.course(COURSE)["end_at"] > now()
+    assert "will be archived" in c.get(f"/courses/{COURSE}").text
+    store.update_course(COURSE, end_at="2000-01-01T00:00:00+00:00")
+    assert app.courses.run_due() == [(COURSE, "archive")]
+
+    course = store.course(COURSE)
+    assert course["archived_at"] and course["end_at"] is None
+    view = app.rats.get(env["rat"])
+    questions = len(env["key"]["sheets"][0]["questions"])
+    assert view.state == "archived" and len(view.rat.irat_questions) == questions             # kept
+    assert view.key.sheets == [] and store.enrollments(COURSE) == {} and store.uploads() == []
+    assert not any(env["scans"].iterdir()) and not any((data / "uploads").glob("*.pdf"))
+
+    home = c.get("/").text
+    assert "Archived courses (1)" in home and "coursecard" not in home
+    page = c.get(f"/courses/{COURSE}").text
+    assert "Archived" in page and "Upload scans" not in page and f'href="/rats/{env["rat"]}"' in page
+    questions = c.get(f"/rats/{env['rat']}").text
+    assert "read-only" in questions and "circle-check" in questions
+    scan = env["pdf"](env["front"](1)[0])
+    assert c.post(f"/courses/{COURSE}/uploads", files=[("files", ("s.pdf", scan, "application/pdf"))],
+                  follow_redirects=False).status_code == 409                  # read-only
+    assert admin.post(f"/courses/{COURSE}/archive").status_code == 409

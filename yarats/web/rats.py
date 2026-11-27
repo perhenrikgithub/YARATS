@@ -107,7 +107,9 @@ class Rats:
             raise RatFileError(f"there is already a RAT with the id {rat.id!r} in another course")
         if row and row["state"] != "draft":
             raise RatFileError(f"RAT {rat.id} already has sheets; its file can't be replaced")
-        self.store.save_rat(rat.id, course_id, rat.title, rat.date, data)
+        m = re.match(r"\s*RAT\s*(\d+)", rat.title, re.I)
+        self.store.save_rat(rat.id, course_id, rat.title, rat.date, data,
+                            number=int(m.group(1)) if m else None)
         self.changed(rat.id)
 
     def import_key(self, key: AnswerKey, build_id: int | None = None, add: bool = False) -> None:

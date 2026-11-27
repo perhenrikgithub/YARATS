@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Copy a RAT{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ static('katex/katex.min.css') }}">{% endblock %}
+{% block content %}
+<div class="pagehead"><div>
+  <h1>Copy a RAT into {{ course.code }} {{ course.semester }}</h1>
+  <p class="meta">The copy is a new draft here, with the next number: the same topic, questions, options and notes.
+    No date, and nothing of the other course's students or scores. Change it in the editor as you like.</p></div>
+</div>
+{% for co, rats in groups %}
+<section class="copygroup">
+  <h2><span class="ctile small" aria-hidden="true"><i class="fa-solid fa-{{ co.icon or 'book' }}"></i></span>
+    {{ co.code }} {{ co.semester }}{% if co.id == course.id %} <span class="badge muted">this course</span>{% endif %}
+    {% if co.archived_at %} <span class="badge muted"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>archived</span>{% endif %}</h2>
+  <ul class="list copylist">
+    {% for r in rats %}
+    <li>
+      <div class="copyrow">
+        <span class="who"><b>{{ r.title }}</b><small>{{ r.questions|length }} question{{ 's' if r.questions|length != 1 }}
+          · {{ {'draft': 'draft', 'printed': 'sheets built', 'closed': 'closed', 'archived': 'archived'}.get(r.state, r.state) }}</small></span>
+        <form method="post" action="/courses/{{ course.id }}/rats/copy"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="source" value="{{ r.id }}">
+          <button class="btn primary small" type="submit"><i class="fa-solid fa-copy" aria-hidden="true"></i>Copy</button></form>
+      </div>
+      <details class="copyqs"><summary>Show the questions</summary>
+        <ol>{% for q in r.questions %}
+          <li><span data-tex>{{ q.text or '(no text)' }}</span>
+            <ul class="opts">{% for o in q.options %}<li class="{{ 'right' if o.id == q.correct }}">
+              <i class="fa-solid fa-{{ 'circle-check' if o.id == q.correct else 'circle' }}" aria-hidden="true"></i>
+              <span data-tex>{{ o.text }}</span></li>{% endfor %}</ul></li>
+        {% endfor %}</ol>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<div class="card"><b>No RATs to copy.</b>
+  <p class="meta">RATs of the courses you are admin on show here, archived ones too.</p></div>
+{% endfor %}
+{% endblock %}
+{% block script %}
+<script src="{{ static('katex/katex.min.js') }}"></script>
+<script src="{{ static('katex/contrib/mhchem.min.js') }}"></script>
+<script src="{{ static('editor.js') }}"></script>
+<script>for (const d of document.querySelectorAll("details.copyqs"))
+  d.addEventListener("toggle", () => renderMathIn(d), { once: true });</script>
+{% endblock %}

@@ -7,6 +7,11 @@ Math is passed through unchanged:
     $$...$$ and \\[...\\]   -> display math
 Everything outside math is escaped, so a stray %, &, _ or # can't break the build.
 A literal dollar sign is written \\$.
+
+Outside math, three bits of Markdown work: **bold**, *italic* and `code`
+(\\textbf, \\emph, \\texttt). \\* and \\` are a literal * and `. Bold and italic
+don't reach across math: "**$x$ is**" stays as written. The editor's preview
+(static/editor.js) follows the same rules.
 The same syntax is what KaTeX/MathJax render in the browser, so the web preview
 matches the printout.
 """
@@ -37,10 +42,46 @@ _MATH = re.compile(
 )
 
 
+_LITERAL = {r"\$": ("\x00", r"\$"), r"\*": ("\x01", "*"), "\\`": ("\x02", r"\textasciigrave{}")}
+_FORMAT = re.compile(
+    r"`([^`]+)`"                                   # `code`
+    r"|\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*"             # ***bold italic***
+    r"|\*\*(?=\S)(.+?)(?<=\S)\*\*"                 # **bold**
+    r"|\*(?=[^\s*])(.+?)(?<=[^\s*])\*",              # *italic*
+    re.S,
+)
+
+
 def _escape_text(s: str) -> str:
-    s = s.replace(r"\$", "\x00")       # protect literal dollars
-    s = "".join(_TEXT_ESCAPES.get(ch, _TEXT_UNICODE.get(ch, ch)) for ch in s)
-    return s.replace("\x00", r"\$")
+    for literal, (mark, _out) in _LITERAL.items():
+        s = s.replace(literal, mark)               # protect \$, \* and \`
+    s = _format(s)
+    for _literal, (mark, out) in _LITERAL.items():
+        s = s.replace(mark, out)
+    return s
+
+
+def _escape(s: str) -> str:
+    return "".join(_TEXT_ESCAPES.get(ch, _TEXT_UNICODE.get(ch, ch)) for ch in s)
+
+
+def _format(s: str) -> str:
+    """Escape text, turning `code`, **bold** and *italic* into LaTeX."""
+    out, pos = [], 0
+    for m in _FORMAT.finditer(s):
+        out.append(_escape(s[pos:m.start()]))
+        code, both, bold, italic = m.groups()
+        if code is not None:
+            out.append(r"\texttt{" + _escape(code) + "}")
+        elif both is not None:
+            out.append(r"\textbf{\emph{" + _format(both) + "}}")
+        elif bold is not None:
+            out.append(r"\textbf{" + _format(bold) + "}")
+        else:
+            out.append(r"\emph{" + _format(italic) + "}")
+        pos = m.end()
+    out.append(_escape(s[pos:]))
+    return "".join(out)
 
 
 def to_latex(s: str) -> str:

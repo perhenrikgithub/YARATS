@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from ..sheet_ids import normalise
 from .auth import require_course
 from .builds import Builds
+from .courses import Courses
 from .media import Media
 from .rats import Rats, RatView
 from .store import Row, Store
@@ -24,22 +25,32 @@ class Context:
     rats: Rats
     uploads: Uploads
     builds: Builds
+    courses: Courses
     templates: Jinja2Templates
     data: Path                    # the data folder
 
-    def course(self, request: Request, course_id: str, need: str = "ta") -> tuple[Row, Row]:
-        """(course, user) for someone who may work on the course as `need`; else 404/403."""
+    def course(self, request: Request, course_id: str, need: str = "ta",
+               allow_archived: bool = False) -> tuple[Row, Row]:
+        """(course, user) for someone who may work on the course as `need`; else 404/403.
+        An archived course can be looked at, not changed (409), unless `allow_archived`."""
         user = require_course(request, course_id, need)
         course = self.store.course(course_id)
         if course is None:
             raise HTTPException(404, "Not found")
+        if not allow_archived:
+            self._writable(request, course_id)
         return course, user
+
+    def _writable(self, request: Request, course_id: str) -> None:
+        if request.method not in ("GET", "HEAD") and (self.store.course(course_id) or {}).get("archived_at"):
+            raise HTTPException(409, "This course is archived: it can't be changed")
 
     def rat_for(self, request: Request, rat_id: str, need: str = "ta") -> RatView:
         view = self.rats.get(rat_id)
         if view is None:
             raise HTTPException(404, "Not found")
         require_course(request, view.course_id, need)
+        self._writable(request, view.course_id)
         return view
 
     def sheet_for(self, request: Request, sid: str, need: str = "ta") -> tuple[RatView, str]:
@@ -49,6 +60,7 @@ class Context:
         if view is None:
             raise HTTPException(404, "Not found")
         require_course(request, view.course_id, need)
+        self._writable(request, view.course_id)
         return view, sid
 
 

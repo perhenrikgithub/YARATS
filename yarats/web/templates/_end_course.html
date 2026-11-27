@@ -1,0 +1,73 @@
+{# The "End the course" card and its confirm dialogs. Needs course, rat_count, students
+   and (for the archive warning) printed: the RATs whose sheets were built and that aren't closed. #}
+{% set open_rats = printed|map('first')|list if printed is defined else [] %}
+<div class="card danger">
+  <h2>End the course</h2>
+  {% if not course.archived_at %}
+  <p class="meta"><b>Archive</b> at the end of the semester: the questions are kept for later courses; students,
+    scans and scores are deleted.</p>
+  {% endif %}
+  {% if user.site_admin %}
+  <p class="meta"><b>Delete</b> removes everything, the questions too. Are you sure you want to delete
+    {{ course.code }} {{ course.semester }}?</p>
+  {% endif %}
+  <div class="actions">
+    {% if not course.archived_at %}
+    <button class="btn" type="button" data-dialog="archive-course">
+      <i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive</button>
+    {% endif %}
+    {% if user.site_admin %}
+    <button class="btn bad" type="button" data-dialog="delete-course">
+      <i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if not course.archived_at %}
+<dialog id="archive-course" class="confirm" aria-labelledby="archive-course-title">
+  <form method="post" action="/courses/{{ course.id }}/archive">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h2 id="archive-course-title"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive
+      {{ course.code }} {{ course.semester }}?</h2>
+    <p><b>Kept:</b> the course and its {{ rat_count }} RAT{{ 's' if rat_count != 1 }} (questions and options),
+      read-only, to be copied into a later course. Staff keep access.</p>
+    <p><b>Deleted:</b> the roster ({{ students }} student{{ 's' if students != 1 }}), their sheets, scans, answers and
+      scores, and every upload.</p>
+    {% if open_rats %}
+    <div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      {{ open_rats|length }} RAT{{ 's' if open_rats|length != 1 }} not closed yet.</b>
+      <p class="meta">Are the scores in Canvas? Download them first:
+        {% for v in open_rats %}<a href="/rats/{{ v.id }}/export.csv">{{ v.rat.title }}</a>{{ ", " if not loop.last }}{% endfor %}.</p>
+    </div>
+    {% endif %}
+    <p><b>Nothing happens right away.</b> The course is archived in 24 hours; until then everyone on it sees a
+      notice, and you or another admin can keep it as it is.</p>
+    <div class="actions end">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn primary" type="submit"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive in 24
+        hours</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if user.site_admin %}
+<dialog id="delete-course" class="confirm" aria-labelledby="delete-course-title">
+  <form method="post" action="/courses/{{ course.id }}/delete">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h2 id="delete-course-title"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>Delete
+      {{ course.code }} {{ course.semester }}?</h2>
+    <p>Everything in the course goes: {{ rat_count }} RAT{{ 's' if rat_count != 1 }} with their questions,
+      {% if not course.archived_at %}{{ students }} student{{ 's' if students != 1 }} with their sheets and scores,
+      and every scan and upload{% else %}which can then no longer be copied{% endif %}. Staff accounts stay.</p>
+    {% if not course.archived_at %}<p class="meta">To keep the questions for a later course, archive it instead.</p>{% endif %}
+    <p><b>Nothing is deleted right away.</b> The course goes in 24 hours, and until then everyone on it sees a
+      notice. You or the course's admin can keep it with <i>Keep the course</i>.</p>
+    <div class="actions end">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn bad" type="submit"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete in 24
+        hours</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}

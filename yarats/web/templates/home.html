@@ -1,17 +1,133 @@
 {% extends "base.html" %}
-{% block title %}Your courses{% endblock %}
+{% block title %}Courses{% endblock %}
 {% block content %}
-<h1>Your courses</h1>
-{% if courses %}
-<ul class="list">
-  {% for co in courses %}
-  <li><a href="/courses/{{ co.id }}"><span class="who"><b>{{ co.code }} {{ co.semester }}</b><small>{{ co.name }}</small></span>
-    <span class="badge {{ 'info' if roles.get(co.id) == 'admin' else 'muted' }}">{{ {'admin': 'Admin', 'ta': 'TA'}.get(roles.get(co.id), 'Site admin') }}</span></a></li>
-  {% endfor %}
-</ul>
-{% else %}
-<div class="card"><b>You aren't on any course yet.</b>
-  <p class="meta">A course's admin adds you as a TA.</p></div>
+<div class="pagehead">
+  <h1>Courses</h1>
+  {% if user.site_admin %}
+  <button class="btn primary" type="button" data-toggle="newcourse" aria-expanded="{{ 'true' if form else 'false' }}"
+    aria-controls="newcourse"><i class="fa-solid fa-plus" aria-hidden="true"></i>Create a course</button>
+  {% else %}
+  <span class="tip" tabindex="0" data-tip="Needs the site admin role. Ask a site admin to create the course."
+    aria-describedby="newcourse-why">
+    <button class="btn" type="button" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i>Create a
+      course</button>
+  </span>
+  <span id="newcourse-why" class="sr">Creating a course needs the site admin role.</span>
+  {% endif %}
+</div>
+
+{% if note %}<div class="card ok"><b>{{ note }}</b>{% if link %}<p><input class="linkbox" readonly value="{{ link }}"
+      onclick="this.select()"></p>
+  <p class="fine">The link is shown once. Anyone with it can set the password, so send it only to that person.</p>{%
+  endif %}
+</div>{% endif %}
+
+{% if user.site_admin %}
+{% set f = form or {} %}
+<form class="card newcourse" id="newcourse" method="post" action="/admin/courses" {{ '' if form else 'hidden' }}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Create a course</h2>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <div class="formrow">
+    <label>Code <input name="code" placeholder="TTM4100" value="{{ f.code }}" required></label>
+    <label>Semester <input name="semester" placeholder="2027V" value="{{ f.semester }}" required></label>
+  </div>
+  <div class="formrow">
+    {% set chosen = f.icon if f.icon in icons else default_icon %}
+    <div class="iconfield">
+      <span class="flabel" id="icon-label">Icon <span class="optional">(optional)</span></span>
+      <details class="iconpick">
+        <summary aria-labelledby="icon-label"><i class="fa-solid fa-{{ chosen }}" data-icon-shown aria-hidden="true"></i>
+          <i class="fa-solid fa-chevron-down caret" aria-hidden="true"></i></summary>
+        <fieldset>
+          <legend class="sr">Icon</legend>
+          {% for name, label in icons.items() %}
+          <label title="{{ label }}"><input type="radio" name="icon" value="{{ name }}" {{ 'checked' if name == chosen }}>
+            <i class="fa-solid fa-{{ name }}" aria-hidden="true"></i><span class="sr">{{ label }}</span></label>
+          {% endfor %}
+        </fieldset>
+      </details>
+    </div>
+    <label class="grow">Name <span class="optional">(optional)</span><input name="name"
+        placeholder="Kommunikasjon - tjenester og nett" value="{{ f.name }}"></label>
+  </div>
+  <h3>Its first admin <span class="optional">(optional)</span></h3>
+  <p class="meta">The course responsible, who adds the TAs. Leave it empty to be the only admin yourself (site admins
+    are admin on every course).</p>
+  <label>E-mail <input name="admin_email" type="email" placeholder="adminName@stud.ntnu.no" value="{{ f.admin_email }}"></label>
+  <label>Name <input name="admin_name" placeholder="Admin Name" value="{{ f.admin_name }}"></label>
+  <div class="actions end">
+    <button class="btn" type="button" data-toggle="newcourse">Cancel</button>
+    <button class="btn primary" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i>Create</button>
+  </div>
+</form>
 {% endif %}
-{% if user.site_admin %}<p><a class="btn" href="/admin/courses">Create a course</a></p>{% endif %}
+
+{% if cards %}
+<div class="coursegrid">
+  {% for card in cards %}{% set co = card.course %}
+  <article class="card coursecard{{ ' doomed' if card.ending and card.ending.action == 'delete' }}">
+    <header>
+      <span class="ctile" aria-hidden="true"><i class="fa-solid fa-{{ card.icon }}"></i></span>
+      <div class="ctitle">
+        <h2><a class="plain stretch" href="/courses/{{ co.id }}">{{ co.code }} {{ co.semester }}</a></h2>
+        {% if co.name %}<p class="meta">{{ co.name }}</p>{% endif %}
+      </div>
+      <span class="badge {{ 'info' if roles.get(co.id) == 'admin' else 'muted' }}">{{ {'admin': 'Admin', 'ta':
+        'TA'}.get(roles.get(co.id), 'Site admin') }}</span>
+    </header>
+    {% if card.ending %}<p class="doomnote {{ card.ending.action }}"><i class="fa-solid fa-{{ 'box-archive' if card.ending.action == 'archive' else 'trash-can' }}"
+        aria-hidden="true"></i>Will be {{ card.ending.verb }} {{ card.ending.when }}</p>{% endif %}
+    {% if card.rats %}
+    <ul class="ratlines">
+      {% for r in card.rats[:3] %}
+      <li><a href="/rats/{{ r.id }}">
+          <span class="rtitle"><b>{{ r.title }}</b>{% if r.when %}<small>{{ r.when }}</small>{% endif %}</span>
+          <span class="badge {{ r.headline[1] }}"><i class="fa-solid fa-{{ r.headline[2] }}" aria-hidden="true"></i>{{
+            r.headline[0] }}</span>
+          {% if r.chips %}<span class="rchips">
+            {% for ch in r.chips %}<span class="chip {{ ch.style }}"><i class="fa-solid fa-{{ ch.icon }}"
+                aria-hidden="true"></i>{{ ch.n }} {{ ch.text }}</span>{% endfor %}
+          </span>{% endif %}
+          {% if r.progress and r.progress[1] %}<span class="minibar"
+            title="{{ r.progress[0] }} of {{ r.progress[1] }} sheets finished"><span
+              style="width: {{ 100 * r.progress[0] / r.progress[1] }}%"></span></span>{% endif %}
+        </a></li>
+      {% endfor %}
+      {% if card.rats|length > 3 %}<li class="more">and {{ card.rats|length - 3 }} more</li>{% endif %}
+    </ul>
+    {% else %}
+    <p class="meta norats">No open RATs.</p>
+    {% endif %}
+    <footer class="meta">
+      <span><i class="fa-solid fa-users" aria-hidden="true"></i>{{ card.students }} student{{ 's' if card.students != 1
+        }}</span>
+      {% if card.closed %}<span><i class="fa-solid fa-lock" aria-hidden="true"></i>{{ card.closed }} closed RAT{{ 's' if
+        card.closed != 1 }}</span>{% endif %}
+    </footer>
+    </article>
+    {% endfor %}
+    </div>
+{% elif not archived %}
+<div class="card"><b>You aren't on any course yet.</b>
+  <p class="meta">{{ 'Create one above.' if user.site_admin else "A course's admin adds you as a TA." }}</p>
+  </div>
+{% endif %}
+
+{% if archived %}
+<details class="archivedcourses"{{ ' open' if not cards }}>
+  <summary><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archived courses ({{ archived|length }})</summary>
+  <ul class="list">
+    {% for card in archived %}{% set co = card.course %}
+    <li><a href="/courses/{{ co.id }}">
+      <span class="ctile small" aria-hidden="true"><i class="fa-solid fa-{{ card.icon }}"></i></span>
+      <span class="who"><b>{{ co.code }} {{ co.semester }}</b><small>{{ co.name }}{{ ' · ' if co.name }}{{ card.all_rats }} RAT{{ 's' if card.all_rats != 1 }}
+        {% if card.ending %} · will be {{ card.ending.verb }} {{ card.ending.when }}{% endif %}</small></span>
+      <i class="fa-solid fa-chevron-right meta" aria-hidden="true"></i></a></li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
 {% endblock %}
+{% block script %}
+<script>initToggles(document);</script>{% endblock %}

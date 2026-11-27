@@ -27,7 +27,9 @@ yarats-scan-pdf = "yarats.scan.pdf:main"
 include = ["yarats*"]
 
 [tool.setuptools.package-data]
-yarats = ["web/templates/*.html", "web/static/*", "web/migrations/script.py.mako",
+yarats = ["web/templates/*.html", "web/static/*.*", "web/static/fa/*.txt", "web/static/fa/*/*",
+          "web/static/katex/*.*", "web/static/katex/*/*",
+          "web/migrations/script.py.mako",
           "web/migrations/versions/*.py"]
 
 [tool.pytest.ini_options]

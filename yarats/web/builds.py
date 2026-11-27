@@ -9,19 +9,44 @@ and the RAT counts as printed.
               added, the others stay as they are
 
 Files: data/builds/<build id>/sheets.tex and .pdf (the log too, when LaTeX fails).
+
+    preview   one sample sheet ("Sample Student", the questions and options in the
+              order written), built at once for the editor: does every formula
+              compile, and how many pages does a sheet take? Kept as
+              data/builds/preview/<rat id>.pdf; a LaTeX error is traced to its question.
+
+A sheet longer than two pages is fine: each student's sheet starts on a new A4 sheet
+(LaTeX adds a blank page after an odd one), so 3 pages print as 4, two A4 sheets.
+Only the first page is scanned.
 """
 from __future__ import annotations
 
 import logging
+import re
 import shutil
+import tempfile
 import threading
 from pathlib import Path
 
-from ..build_sheets import compile_pdf, plan_sheet, render_document
-from ..key import AnswerKey
+from ..build_sheets import compile_pdf, copy_images, plan_sheet, render_document
+from ..key import AnswerKey, KeyQuestion, KeySheet
 from ..layout import load_layout
 from ..ratfile import RatFileError, Student
+from ..scan.pdf import page_count
+from ..sheet_ids import new_sheet_id, qr_payload
 from .store import Store
+
+
+def length_text(pages: int) -> str:
+    """How a sheet of `pages` pages is printed (two-sided, each starting on a new A4 sheet)."""
+    sheets = (pages + 1) // 2
+    if pages <= 1:
+        return "1 page: one A4 sheet, the back is empty"
+    if sheets == 1:
+        return "2 pages: one A4 sheet, both sides"
+    printed = sheets * 2
+    return (f"{pages} pages" + (f", printed as {printed}" if printed != pages else "")
+            + f": {sheets} A4 sheets per student")
 
 log = logging.getLogger("yarats.builds")
 
@@ -29,6 +54,7 @@ log = logging.getLogger("yarats.builds")
 class Builds:
     def __init__(self, rats, store: Store, folder: Path):
         self.rats, self.store, self.folder = rats, store, folder         # rats: rats.Rats
+        self.images = folder.parent / "images"                          # data/images/<rat id>/
         folder.mkdir(parents=True, exist_ok=True)
         store.fail_unfinished_builds()
         self._threads: dict[int, threading.Thread] = {}
@@ -72,6 +98,51 @@ class Builds:
         t.start()
         return build_id
 
+    def preview(self, rat_id: str) -> dict:
+        """Build one sample sheet now: {"ok": True, "pages", "length"} or {"ok": False,
+        "error", "question" (its number, if the error is in one), "log"}."""
+        view = self.rats.get(rat_id)
+        rat = view.rat
+        sid = new_sheet_id()
+        sheet = KeySheet(sid, qr_payload(sid), Student("preview", "Sample Student", "", "0"), 0,
+                         [KeyQuestion(pos, qid, [o.id for o in rat.questions[qid].options])
+                          for pos, qid in enumerate(rat.irat_questions, 1)])
+        out = self.folder / "preview"
+        out.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=out) as tmp:
+            tex = Path(tmp) / "sheet.tex"
+            source = render_document(rat, [sheet])
+            tex.write_text(source, encoding="utf-8")
+            copy_images(rat, self.images / rat_id, Path(tmp))
+            try:
+                pdf = compile_pdf(tex)
+            except RuntimeError as e:
+                return {"ok": False, **_latex_error(str(e), source)}
+            shutil.move(str(pdf), self.preview_pdf(rat_id))
+        pages = page_count(self.preview_pdf(rat_id))
+        return {"ok": True, "pages": pages, "length": length_text(pages)}
+
+    def preview_pdf(self, rat_id: str) -> Path:
+        return self.folder / "preview" / f"{rat_id}.pdf"
+
+    def length(self, build_id: int) -> str:
+        """How long the students' sheets in a finished build are. LaTeX warns for each
+        sheet that needs more than one A4 sheet (yarats-irat.sty), so the log says
+        how many do; the shuffled order can push only some of them over."""
+        path, sheets = self.pdf(build_id), self.store.build_sheet_count(build_id)
+        if path is None or not sheets:
+            return ""
+        log = path.with_suffix(".log")
+        text = log.read_text(errors="replace") if log.is_file() else ""
+        over = text.count("needs more than one")                  # the log may wrap the rest
+        if not over:
+            return "one A4 sheet per student"
+        a4 = -(-page_count(path) // (2 * sheets))                  # ceil: A4 sheets per student
+        if over >= sheets:
+            return f"{max(a4, 2)} A4 sheets per student: print two-sided, keep each student's sheets together"
+        return (f"{over} of {sheets} students' sheets run over one A4 sheet (their question order is "
+                "longer): keep each student's sheets together")
+
     def wait(self, build_id: int, timeout: float = 120) -> str:
         """Block until a build ends (tests, scripts); returns its state."""
         t = self._threads.get(build_id)
@@ -94,9 +165,23 @@ class Builds:
             out.mkdir(parents=True, exist_ok=True)
             tex = out / "sheets.tex"
             tex.write_text(render_document(view.rat, sheets), encoding="utf-8")
+            copy_images(view.rat, self.images / rat_id, out)
             pdf = compile_pdf(tex)
             self.rats.import_key(AnswerKey(rat_id, load_layout().version, sheets), build_id, add=missing)
             self.store.finish_build(build_id, "done", pdf=str(pdf.relative_to(self.folder)))
         except Exception as e:                       # LaTeX errors, a key that can't be stored, ...
             log.exception("build %s of %s failed", build_id, rat_id)
             self.store.finish_build(build_id, "failed", error=str(e)[-2000:])
+
+
+def _latex_error(message: str, source: str) -> dict:
+    """The first "! ..." line of a LaTeX failure, and which question it is in (from the
+    "l.<line>" LaTeX gives: the questions start at \\begin{iratquestion} in the source)."""
+    lines = message.splitlines()
+    error = next((ln[2:].strip() for ln in lines if ln.startswith("! ")), "LaTeX could not build the sheet")
+    m = re.search(r"^l\.(\d+)", message, re.M)
+    question = None
+    if m:
+        upto = source.splitlines()[:int(m.group(1))]
+        question = sum(ln.lstrip().startswith(r"\begin{iratquestion}") for ln in upto) or None
+    return {"error": error, "question": question, "log": "\n".join(lines[-12:])}

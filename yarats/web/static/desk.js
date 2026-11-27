@@ -3,6 +3,7 @@
      h, api           tiny DOM and fetch helpers
      initUploadForm   drop zone and file picker on the start page
      initUploads      the Reading scans page: polls until every upload is read
+     initToggles      panels that open in place, confirm dialogs
      Review           one sheet: what the scanner saw on the left, the rows on the right;
                       keyboard: A-E answer, 0 blank, up/down move, Enter accept, left/right previous/skip */
 
@@ -63,24 +64,59 @@ function initUploadForm(form) {
 
 function initUploads(el) {
   const ids = el.dataset.ids;
+  const wasReading = [...el.querySelectorAll("[data-upload]")].some((c) => c.dataset.state === "reading");
+  if (!wasReading) return;                        // already read: the page shows what each upload held
   const tick = async () => {
     const list = await api("/api/uploads" + (ids ? `?ids=${ids}` : ""));
     if (!Array.isArray(list)) return setTimeout(tick, 3000);
     for (const u of list) {
       const card = el.querySelector(`[data-upload="${u.id}"]`);
-      if (!card) continue;
+      if (!card || !$(".bar span", card)) continue;
       $(".bar span", card).style.width = `${u.pages ? (100 * u.done) / u.pages : 0}%`;
       $(".count", card).textContent = `${u.done} of ${u.pages} pages read`;
       $(".state", card).textContent = u.state === "reading" ? "reading…" : u.state;
     }
-    const reading = list.some((u) => u.state === "reading");
-    if (reading) setTimeout(tick, 800);
-    else if (list.length && list.every((u) => u.state === "done")) {
-      const rats = [...new Set(list.flatMap((u) => u.rats))];
-      location.href = rats.length === 1 ? `/rats/${rats[0]}` : "/";      // one RAT: straight to its sheets
-    }
+    if (list.some((u) => u.state === "reading")) return setTimeout(tick, 800);
+    // Every sheet of one RAT and nothing set aside: straight to its sheets. Otherwise
+    // (no sheets of this course, several RATs, pages set aside, a failure) show what was found.
+    const rats = [...new Set(list.flatMap((u) => u.rats))];
+    const clean = list.length && list.every((u) => u.state === "done" && !u.set_aside);
+    if (clean && rats.length === 1) location.href = `/rats/${rats[0]}`;
+    else location.reload();
   };
   tick();
+}
+
+/* ---------- small things: show/hide panels, confirm dialogs ----------
+   [data-toggle=id]     shows or hides the element with that id (aria-expanded follows)
+   [data-dialog=id]     opens that <dialog>; a [data-close] button in it closes it
+   details.iconpick     the icon picker (see the course form on the home page)
+   form[data-confirm]   asks before submitting */
+function initToggles(root) {
+  for (const b of root.querySelectorAll("[data-toggle]")) {
+    b.addEventListener("click", () => {
+      const panel = document.getElementById(b.dataset.toggle);
+      panel.hidden = !panel.hidden;
+      for (const t of root.querySelectorAll(`[data-toggle="${b.dataset.toggle}"]`))
+        t.setAttribute("aria-expanded", String(!panel.hidden));
+      if (!panel.hidden) { const first = panel.querySelector("input:not([type=hidden])"); if (first) first.focus(); }
+    });
+  }
+  for (const b of root.querySelectorAll("[data-dialog]")) {
+    const dialog = document.getElementById(b.dataset.dialog);
+    b.addEventListener("click", () => dialog.showModal());
+    for (const c of dialog.querySelectorAll("[data-close]")) c.addEventListener("click", () => dialog.close());
+  }
+  // Icon picker: a small button that opens the choices; picking one shows it on the button and closes them.
+  for (const pick of root.querySelectorAll("details.iconpick")) {
+    pick.addEventListener("change", (e) => {
+      $("[data-icon-shown]", pick).className = `fa-solid fa-${e.target.value}`;
+      pick.open = false;
+    });
+    document.addEventListener("click", (e) => { if (pick.open && !pick.contains(e.target)) pick.open = false; });
+  }
+  for (const f of root.querySelectorAll("form[data-confirm]"))
+    f.addEventListener("submit", (e) => { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
 }
 
 /* ---------- review ---------- */
@@ -158,7 +194,8 @@ class Review {
         h("b", {}, r.position),
         h("span", { class: "ans" }, answer),
         flagged ? h("span", { class: "reason" }, r.reason_text || "Check this row") : null,
-        r.source === "ta" || r.source === "manual" ? h("span", { class: "tag" }, "set by TA") : null),
+        r.source === "ta" || r.source === "manual" ? h("span", { class: "tag" }, "set by TA") : null,
+        r.counts === false ? h("span", { class: "tag" }, "doesn't count") : null),
       flagged && r.crop ? h("img", { class: "crop", src: r.crop, alt: `Row ${r.position} as scanned` }) : null,
       h("div", { class: "choices" },
         [...r.options].map((L) => h("button", { class: r.final === L ? "on" : null,

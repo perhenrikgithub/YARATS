@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ doc.title }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ static('katex/katex.min.css') }}">
+{% endblock %}
+{% block content %}
+<div class="editorgrid">
+  <aside class="edside">
+    <div class="card">
+      <h2 id="ed-title">{{ doc.title }}</h2>
+      <p class="meta"><span class="badge {{ 'muted' if doc.state == 'draft' else 'info' }}">{{ {'draft': 'Draft', 'printed': 'Sheets built', 'closed': 'Closed', 'archived': 'Archived'}.get(doc.state, doc.state) }}</span>
+        <span id="ed-status" class="savestate" aria-live="polite"></span></p>
+      {% if not doc.editable %}<p class="meta locked"><i class="fa-solid fa-lock" aria-hidden="true"></i>{{ doc.locked }}</p>{% endif %}
+      <h3>Questions <span class="meta" id="ed-count"></span></h3>
+      <ol class="qnav" id="ed-nav"></ol>
+      <div id="ed-problems"></div>
+      <div id="ed-latex"></div>
+      <div class="actions col">
+        <button class="btn" type="button" id="ed-preview"><i class="fa-solid fa-eye" aria-hidden="true"></i>Preview sheet</button>
+        <a class="btn" href="/rats/{{ doc.id }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i>{{ 'Build sheets' if doc.state == 'draft' else 'The RAT’s page' }}</a>
+        {% if doc.mode == 'draft' %}
+        <form method="post" action="/rats/{{ doc.id }}/delete"
+              data-confirm="Delete the draft {{ doc.title }}? Its questions go too.">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="btn bad-text" type="submit"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete draft</button></form>
+        {% endif %}
+      </div>
+    </div>
+  </aside>
+  <div id="editor" class="edmain"></div>
+</div>
+<dialog id="ed-pdf" class="pdfview" aria-labelledby="ed-pdf-title">
+  <header><div><h2 id="ed-pdf-title">Sample sheet</h2><p class="meta" id="ed-pdf-length"></p></div>
+    <button class="iconbtn" type="button" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>
+  <iframe title="The sample sheet (PDF)"></iframe>
+  <p class="fine">As LaTeX prints it, for "Sample Student", with the questions and options in the order written: each
+    student's sheet has its own order. Only the first page is scanned.</p>
+</dialog>
+<script type="application/json" id="ratdoc">{{ doc|tojson }}</script>
+{% endblock %}
+{% block script %}
+<script src="{{ static('katex/katex.min.js') }}"></script>
+<script src="{{ static('katex/contrib/mhchem.min.js') }}"></script>
+<script src="{{ static('editor.js') }}"></script>
+<script>
+  initToggles(document);
+  initEditor(document.getElementById("editor"), JSON.parse(document.getElementById("ratdoc").textContent),
+             {{ limits|tojson }});
+</script>
+{% endblock %}

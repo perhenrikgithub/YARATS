@@ -3,10 +3,12 @@
     /courses/<id>/staff       add a TA or admin, change a role, remove, new password link
     /courses/<id>/students    the roster: upload the Canvas group roster, see what changes,
                               confirm (teams change, new students join, others leave)
-    /courses/<id>/rats/new    add a RAT from its file (and, for sheets built outside the
-                              site with yarats-build, their answer key)
     /rats/<id>/build          build the RAT's sheets (all, or only students without one)
-    /admin/courses            create a course and its first admin (site admins)
+    /admin/courses            create a course and its first admin (site admins; the form is
+                              on the home page)
+    /courses/<id>/archive     archive a course a day from now (its admins): RATs kept,
+                              students' data deleted
+    /courses/<id>/delete      delete a course a day from now (site admins); /keep undoes either
 
 Adding someone who has no account creates one and gives a one-time link (shown
 once) for them to set a password. An admin can make a new link only for someone
@@ -23,10 +25,12 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
-from ..key import AnswerKey
-from ..ratfile import RatFileError, Student, load_roster, parse_rat
+from ..ratfile import RatFileError, Student, load_roster
 from .auth import ROLES, csrf_protect, new_invite, require_site_admin, require_user, role_in
 from .context import ctx
+from .courses import DEFAULT_ICON, ICONS
+from .editor import rat_problems
+from .pages import home_page
 from .rats import course_slug
 from .sheets import surname_key
 
@@ -114,8 +118,15 @@ def _students_page(request: Request, course_id: str, status: int = 200, **values
     students = sorted(c.store.enrollments(course_id).values(),
                       key=lambda r: (not r["active"], Student("", "", "", r["team"]).team_sort_key,
                                      surname_key(r["name"])))
+    teams: dict[str, list] = {}
+    for r in students:
+        if r["active"] and r["team"]:
+            teams.setdefault(r["team"], []).append(r)
     return c.templates.TemplateResponse(request, "students.html", {
-        "course": course, "students": students, "preview": None, "error": "", **values}, status_code=status)
+        "course": course, "students": students, "teams": teams,
+        "no_team": [r for r in students if r["active"] and not r["team"]],
+        "left": [r for r in students if not r["active"]],
+        "preview": None, "error": "", **values}, status_code=status)
 
 
 @router.get("/courses/{course_id}/students", response_class=HTMLResponse)
@@ -184,72 +195,30 @@ def roster_apply(request: Request, course_id: str, token: str = Form(...)):
     return RedirectResponse(f"/courses/{course_id}/students", status_code=303)
 
 
-# ---- RATs --------------------------------------------------------------------------
-def _rat_page(request: Request, course_id: str, status: int = 200, error: str = "") -> HTMLResponse:
-    c = ctx(request)
-    course, _user = c.course(request, course_id, need="admin")
-    return c.templates.TemplateResponse(request, "rat_new.html", {"course": course, "error": error},
-                                        status_code=status)
-
-
-@router.get("/courses/{course_id}/rats/new", response_class=HTMLResponse)
-def new_rat_page(request: Request, course_id: str):
-    return _rat_page(request, course_id)
-
-
-def _json(upload: UploadFile) -> dict:
-    data = upload.file.read(MAX_FILE + 1)
-    if len(data) > MAX_FILE:
-        raise RatFileError(f"{upload.filename} is too large")
-    try:
-        return json.loads(data)
-    except (ValueError, UnicodeDecodeError) as e:
-        raise RatFileError(f"{upload.filename} is not a JSON file ({e})") from e
-
-
-@router.post("/courses/{course_id}/rats/new", response_class=HTMLResponse)
-def add_rat(request: Request, course_id: str, rat_file: UploadFile = File(...),
-            key_file: UploadFile | None = File(None)):
-    c = ctx(request)
-    course, _user = c.course(request, course_id, need="admin")
-    try:
-        data = _json(rat_file)
-        rat = parse_rat(data)
-        key = AnswerKey.from_dict(_json(key_file)) if key_file and key_file.filename else None
-        if key and key.rat_id != rat.id:
-            raise RatFileError(f"the answer key is for RAT {key.rat_id!r}, the RAT file is {rat.id!r}")
-        data["course"] = {**(data.get("course") or {}),          # the course it is added to
-                          **{f: course[f] for f in ("code", "semester", "name", "institution", "programme")}}
-        c.rats.import_rat(parse_rat(data), data, course_id)
-        if key:
-            c.rats.import_key(key)
-    except (RatFileError, KeyError, TypeError) as e:
-        return _rat_page(request, course_id, 422, error=str(e))
-    return RedirectResponse(f"/rats/{rat.id}", status_code=303)       # with no key: build its sheets there
-
-
 # ---- courses (site admins) -----------------------------------------------------------
-@router.get("/admin/courses", response_class=HTMLResponse)
-def courses_page(request: Request, error: str = "", link: str = "", note: str = ""):
+@router.get("/admin/courses")
+def courses_page(request: Request):
+    """Courses are made on the home page now."""
     require_site_admin(request)
-    c = ctx(request)
-    return c.templates.TemplateResponse(request, "admin_courses.html", {
-        "courses": c.store.courses(), "error": error, "link": link, "note": note})
+    return RedirectResponse("/", status_code=303)
 
 
 @router.post("/admin/courses", response_class=HTMLResponse)
 def create_course(request: Request, code: str = Form(""), semester: str = Form(""), name: str = Form(""),
-                  institution: str = Form(""), programme: str = Form(""), admin_email: str = Form(""),
+                  icon: str = Form(DEFAULT_ICON), admin_email: str = Form(""),
                   admin_name: str = Form("")):
     me = require_site_admin(request)
     c = ctx(request)
+    form = {"code": code, "semester": semester, "name": name, "icon": icon,
+            "admin_email": admin_email, "admin_name": admin_name}
     code, semester = code.strip().upper(), semester.strip().upper()
     cid = course_slug(code, semester)
     if not code or not semester:
-        return courses_page(request, error="Give the course code and the semester, e.g. TTM4100 and 2027V.")
+        return home_page(request, 422, form=form,
+                         error="Give the course code and the semester, e.g. TTM4100 and 2027V.")
     if c.store.course(cid):
-        return courses_page(request, error=f"{code} {semester} exists already.")
-    c.store.add_course(cid, code, semester, name.strip(), institution.strip(), programme.strip())
+        return home_page(request, 409, form=form, error=f"{code} {semester} exists already.")
+    c.store.add_course(cid, code, semester, name.strip(), icon=icon if icon in ICONS else DEFAULT_ICON)
     link, note = "", f"{code} {semester} is created."
     email = admin_email.strip().lower()
     if email:
@@ -262,7 +231,38 @@ def create_course(request: Request, code: str = Form(""), semester: str = Form("
             uid = person["id"]
             note += f" {person['name']} is its admin."
         c.store.set_role(cid, uid, "admin")
-    return courses_page(request, link=link, note=note)
+    return home_page(request, link=link, note=note)
+
+
+@router.post("/courses/{course_id}/archive")
+def archive_course(request: Request, course_id: str):
+    """The course's admins: archived END_AFTER from now (its RATs kept, its students' data gone)."""
+    c = ctx(request)
+    course, _user = c.course(request, course_id, need="admin")
+    if course["archived_at"]:
+        raise HTTPException(409, "The course is archived already")
+    c.courses.schedule(course_id, "archive")
+    return RedirectResponse(f"/courses/{course_id}", status_code=303)
+
+
+@router.post("/courses/{course_id}/delete")
+def delete_course(request: Request, course_id: str):
+    """Site admins: the course and everything in it is deleted END_AFTER from now."""
+    require_site_admin(request)
+    c = ctx(request)
+    if c.store.course(course_id) is None:
+        raise HTTPException(404, "Not found")
+    c.courses.schedule(course_id, "delete")
+    return RedirectResponse(f"/courses/{course_id}", status_code=303)
+
+
+@router.post("/courses/{course_id}/keep")
+def keep_course(request: Request, course_id: str):
+    """Undo archiving or deleting that hasn't happened yet (site admins and the course's admins)."""
+    c = ctx(request)
+    c.course(request, course_id, need="admin", allow_archived=True)
+    c.courses.keep(course_id)
+    return RedirectResponse(f"/courses/{course_id}", status_code=303)
 
 
 # ---- building sheets -------------------------------------------------------------------
@@ -271,6 +271,8 @@ def build_sheets(request: Request, rat_id: str, missing: int = Form(0)):
     """Build the RAT's sheets: all (no answers yet), or only students without one."""
     c = ctx(request)
     view = c.rat_for(request, rat_id, need="admin")
+    if view.state == "draft" and rat_problems(c, view.id):
+        raise HTTPException(409, "The RAT has problems to fix first: see its editor")
     try:
         c.builds.start(view.id, require_user(request)["id"], missing=bool(missing))
     except RatFileError as e:

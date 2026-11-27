@@ -18,10 +18,12 @@ yarats/
   yarats/grading.py           printed letters -> canonical options -> points
   yarats/canvas.py            Canvas CSV files: gradebook and group exports in, grade upload out
   yarats/web/                 website (FastAPI): app, auth (accounts, roles per course), pages,
-                              admin (staff, RATs, courses), api, rats (the RATs and
+                              admin (staff, RATs, courses), courses (icons, deleting after a
+                              day, the home page's cards), api, rats (the RATs and
                               their keys), uploads (PDFs read in the background), sheets, status,
                               db (SQLAlchemy models) + migrations (Alembic), store, media;
-                              static/desk.js is the review screen
+                              static/desk.js is the review screen; static/fa is Font
+                              Awesome Free (solid), served from the site
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)
   examples/test_roster.json   four fictional students (teams are numbers)
   tests/                      pytest suite, incl. simulated scanned PDFs (scan_sim.py);
@@ -69,4 +71,6 @@ Unfilled questions give a warning and print empty; `--strict` refuses them.
   by CSV) around the library, running it on campus, phased plan
 - [docs/pdf-scanning-plan.md](docs/pdf-scanning-plan.md): scanned PDFs from the campus
   printers, the RAT editor, the front end, phases
+- [docs/rat-editor-plan.md](docs/rat-editor-plan.md): making RATs in the site (editor,
+  preview, Markdown import)
 - [docs/code-cleanup-plan.md](docs/code-cleanup-plan.md): the cleanup of 2026-11-16

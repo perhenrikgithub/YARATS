@@ -147,8 +147,10 @@ async def csrf_protect(request: Request) -> None:
 
 
 def template_context(request: Request) -> dict:
-    """For every template: the signed-in user and the CSRF token."""
-    return {"user": current_user(request), "csrf": csrf_token(request)}
+    """For every template: the signed-in user, their role per course, and the CSRF token."""
+    user = current_user(request)
+    return {"user": user, "user_roles": store_of(request).roles(user["id"]) if user else {},
+            "csrf": csrf_token(request)}
 
 
 # ---- failed sign-ins -----------------------------------------------------------------

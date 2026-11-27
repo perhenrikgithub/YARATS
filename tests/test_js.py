@@ -1,5 +1,6 @@
-"""Run the front end (yarats/web/static/desk.js) in jsdom: tests/js/desk.test.mjs
-asserts the review screen and its keyboard. Needs Node.js and, once:
+"""Run the front end in jsdom: tests/js/desk.test.mjs asserts the review screen and
+its keyboard (static/desk.js), tests/js/editor.test.mjs the RAT editor
+(static/editor.js). Needs Node.js and, once:
 cd tests/js && npm install
 """
 import shutil
@@ -11,12 +12,12 @@ import pytest
 JS = Path(__file__).parent / "js"
 
 
-def test_review_screen():
-    """desk.js: the review screen and its keyboard (tests/js/desk.test.mjs asserts)."""
+@pytest.mark.parametrize("script", ["desk.test.mjs", "editor.test.mjs"])
+def test_front_end(script):
     node = shutil.which("node")
     if not node:
         pytest.skip("Node.js not installed")
     if not (JS / "node_modules" / "jsdom").is_dir():
         pytest.skip("jsdom not installed: cd tests/js && npm install")
-    run = subprocess.run([node, str(JS / "desk.test.mjs")], capture_output=True, text=True, timeout=60)
+    run = subprocess.run([node, str(JS / script)], capture_output=True, text=True, timeout=60)
     assert run.returncode == 0, run.stderr

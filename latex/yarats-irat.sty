@@ -251,12 +251,18 @@
 }
 
 % ---------- questions -----------------------------------------------------------
+% \begin{iratquestion}[<image>]{<text>} \opt{..} \opt{..} \end{iratquestion}
+% The optional <image> (\iratimage) goes between the text and the options.
+\RequirePackage{graphicx}
 \newcommand\opt{\item}
-\newenvironment{iratquestion}[1]{%
+\newcommand\iratimage[2]{%   #1: share of the column width, #2: file
+  {\centering\includegraphics[width=#1\linewidth,height=0.28\textheight,keepaspectratio]{#2}\par}}
+\newenvironment{iratquestion}[2][]{%
   \stepcounter{iratq}%
   \par\noindent\begin{minipage}{\linewidth}%
   \raggedright                    % no stretched word gaps in the narrow columns
-  \textbf{\theiratq.}~#1\par
+  \textbf{\theiratq.}~#2\par
+  \if\relax\detokenize{#1}\relax\else\vspace{0.6ex}#1\vspace{0.2ex}\fi
   \begin{enumerate}[label=\textbf{\Alph*},leftmargin=6mm,labelsep=2mm,
                     itemsep=0.2ex,parsep=0pt,topsep=0.6ex,partopsep=0pt]%
 }{%

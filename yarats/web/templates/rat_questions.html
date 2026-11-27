@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ rat.title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ static('katex/katex.min.css') }}">{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div><h1>{{ rat.title }}</h1>
+    <p class="meta">{{ rat.irat_questions|length }} question{{ 's' if rat.irat_questions|length != 1 }}{% if rat.date %} · {{ rat.date }}{% endif %}
+      · archived with the course, read-only</p></div>
+</div>
+<ol class="questions">
+  {% for q in rat.irat() %}
+  <li class="card">
+    <p class="stem" data-tex>{{ q.stem }}</p>
+    <ul class="opts">
+      {% for o in q.options %}
+      <li class="{{ 'right' if o.id == q.correct }}"><i class="fa-solid fa-{{ 'circle-check' if o.id == q.correct else 'circle' }}"
+          aria-hidden="true"></i><span data-tex>{{ o.text }}</span>{% if o.id == q.correct %}<span class="sr"> (correct)</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </li>
+  {% endfor %}
+</ol>
+{% endblock %}
+{% block script %}
+<script src="{{ static('katex/katex.min.js') }}"></script>
+<script src="{{ static('katex/contrib/mhchem.min.js') }}"></script>
+<script src="{{ static('editor.js') }}"></script>
+<script>renderMathIn(document);</script>
+{% endblock %}

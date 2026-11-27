@@ -24,7 +24,7 @@ from .db import T, connect, now
 A, S, SH, CH = T["answers"], T["scans"], T["sheets"], T["changes"]
 UP, PG, NS, RA, ST, US, BU, HO = (T["uploads"], T["pages"], T["no_sheet"], T["rats"], T["students"],
                                   T["users"], T["builds"], T["review_holds"])
-CO, CS, IN, EN = T["courses"], T["course_staff"], T["invites"], T["enrollments"]
+CO, CS, IN, EN, RC = T["courses"], T["course_staff"], T["invites"], T["enrollments"], T["rat_changes"]
 Row = RowMapping
 
 
@@ -61,10 +61,70 @@ class Store:
         return self._one(select(CO).where(CO.c.id == course_id))
 
     def add_course(self, course_id: str, code: str, semester: str = "", name: str = "", institution: str = "",
-                   programme: str = "") -> None:
+                   programme: str = "", icon: str = "book") -> None:
         with self._write() as c:
             c.execute(insert(CO).values(id=course_id, code=code, semester=semester, name=name,
-                                        institution=institution, programme=programme, created=now()))
+                                        institution=institution, programme=programme, icon=icon,
+                                        created=now()))
+
+    def update_course(self, course_id: str, **fields) -> None:
+        with self._write() as c:
+            c.execute(update(CO).where(CO.c.id == course_id).values(**fields))
+
+    def courses_due(self) -> list[Row]:
+        """Courses whose archiving or deletion time has come."""
+        return self._all(select(CO).where(CO.c.end_at.is_not(None), CO.c.end_at <= now()))
+
+    def course_files(self, course_id: str) -> dict[str, list]:
+        """What a course has on disk: its sheet ids (scan images), page image
+        prefixes, upload ids (PDFs) and build ids (build folders)."""
+        rats = select(RA.c.id).where(RA.c.course_id == course_id)
+        uploads = select(UP.c.id).where(UP.c.course_id == course_id)
+        return {
+            "sheets": [r["sheet_id"] for r in self._all(select(SH.c.sheet_id).where(SH.c.rat_id.in_(rats)))],
+            "pages": [r["image"] for r in self._all(select(PG.c.image).where(
+                PG.c.upload_id.in_(uploads) | PG.c.rat_id.in_(rats), PG.c.image.is_not(None)))],
+            "uploads": [r["id"] for r in self._all(uploads)],
+            "builds": [r["id"] for r in self._all(select(BU.c.id).where(BU.c.rat_id.in_(rats)))],
+        }
+
+    def _clear_course(self, c, course_id: str) -> None:
+        """Everything about a course's students: sheets, scans, answers, the change
+        log, uploads, builds and enrollments. Students on no other course go too."""
+        rats = select(RA.c.id).where(RA.c.course_id == course_id)
+        sheets = select(SH.c.sheet_id).where(SH.c.rat_id.in_(rats))
+        uploads = select(UP.c.id).where(UP.c.course_id == course_id)
+        pages = select(PG.c.id).where(PG.c.upload_id.in_(uploads) | PG.c.rat_id.in_(rats))
+        students = [r[0] for r in c.execute(select(EN.c.student_id).where(EN.c.course_id == course_id))]
+        for table in (HO, NS, A, CH):
+            c.execute(delete(table).where(table.c.sheet_id.in_(sheets)))
+        c.execute(delete(S).where(S.c.sheet_id.in_(sheets) | S.c.page_id.in_(pages)))
+        c.execute(delete(PG).where(PG.c.id.in_(pages)))
+        c.execute(delete(UP).where(UP.c.id.in_(uploads)))
+        c.execute(delete(SH).where(SH.c.rat_id.in_(rats)))
+        c.execute(delete(BU).where(BU.c.rat_id.in_(rats)))
+        c.execute(delete(EN).where(EN.c.course_id == course_id))
+        c.execute(delete(ST).where(ST.c.id.in_(students), ST.c.id.not_in(select(EN.c.student_id)),
+                                   ST.c.id.not_in(select(SH.c.student_id))))
+
+    def archive_course(self, course_id: str) -> None:
+        """Keep the course and its RATs (questions, options), read-only; remove
+        everything about its students (_clear_course). Staff keep their roles."""
+        with self._write() as c:
+            self._clear_course(c, course_id)
+            c.execute(update(RA).where(RA.c.course_id == course_id).values(state="archived"))
+            c.execute(update(CO).where(CO.c.id == course_id).values(
+                archived_at=now(), end_action=None, end_at=None))
+
+    def delete_course(self, course_id: str) -> None:
+        """Remove a course and everything in it: its students' data (_clear_course),
+        its RATs and staff roles. Accounts stay."""
+        with self._write() as c:
+            self._clear_course(c, course_id)
+            c.execute(delete(RC).where(RC.c.rat_id.in_(select(RA.c.id).where(RA.c.course_id == course_id))))
+            c.execute(delete(RA).where(RA.c.course_id == course_id))
+            c.execute(delete(CS).where(CS.c.course_id == course_id))
+            c.execute(delete(CO).where(CO.c.id == course_id))
 
     # ---- users and staff -----------------------------------------------------------
     def users(self) -> list[Row]:
@@ -154,13 +214,91 @@ class Store:
         return self._one(select(RA).where(RA.c.id == rat_id))
 
     def save_rat(self, rat_id: str, course_id: str, title: str, date: str | None, data: dict,
-                 state: str = "draft") -> None:
+                 state: str = "draft", number: int | None = None, user: int | None = None) -> None:
         text = json.dumps(data, ensure_ascii=False)
         with self._write() as c:
             c.execute(upsert(RA).values(id=rat_id, course_id=course_id, title=title, date=date, data=text,
-                                        state=state, created=now())
-                      .on_conflict_do_update(index_elements=["id"],
-                                             set_={"title": title, "date": date, "data": text}))
+                                        state=state, created=now(), number=number, updated=now(),
+                                        updated_by=user)
+                      .on_conflict_do_update(index_elements=["id"], set_={
+                          "title": title, "date": date, "data": text, "number": number,
+                          "revision": RA.c.revision + 1, "updated": now(), "updated_by": user}))
+
+    def save_draft(self, rat_id: str, revision: int, title: str, date: str | None, number: int | None,
+                   data: dict, user: int | None) -> int | None:
+        """Save a RAT from the editor if nobody saved it since `revision`; returns the
+        new revision, or None (someone else's save came first)."""
+        with self._write() as c:
+            done = c.execute(update(RA).where(RA.c.id == rat_id, RA.c.revision == revision).values(
+                title=title, date=date, number=number, data=json.dumps(data, ensure_ascii=False),
+                revision=revision + 1, updated=now(), updated_by=user))
+            return revision + 1 if done.rowcount else None
+
+    def update_rat(self, rat_id: str, **fields) -> None:
+        with self._write() as c:
+            c.execute(update(RA).where(RA.c.id == rat_id).values(**fields))
+
+    def save_rat_data(self, rat_id: str, data: dict, title: str, date: str | None, user: int | None,
+                      **fields) -> int:
+        """Store a RAT's document outside the editor's autosave (a scoring change);
+        raises its revision so an editor open on the old one notices. Returns it."""
+        with self._write() as c:
+            c.execute(update(RA).where(RA.c.id == rat_id).values(
+                data=json.dumps(data, ensure_ascii=False), title=title, date=date,
+                revision=RA.c.revision + 1, updated=now(), updated_by=user, **fields))
+            return c.execute(select(RA.c.revision).where(RA.c.id == rat_id)).scalar()
+
+    def log_rat_change(self, rat_id: str, user: int | None, kind: str, summary: str,
+                       question_id: str | None = None, old: str | None = None, new: str | None = None,
+                       reason: str | None = None, merge_minutes: int = 0) -> None:
+        """Log a change to a RAT. With `merge_minutes`, a change to the same thing by the
+        same person shortly after the last one updates that entry (autosave while typing
+        makes one entry, from the first old text to the last new one)."""
+        at = now()
+        with self._write() as c:
+            if merge_minutes:
+                since = (datetime.now(timezone.utc) - timedelta(minutes=merge_minutes)).isoformat(
+                    timespec="seconds")
+                last = c.execute(select(RC).where(RC.c.rat_id == rat_id).order_by(RC.c.id.desc())
+                                 .limit(1)).mappings().first()
+                if (last and last["user_id"] == user and last["kind"] == kind and last["summary"] == summary
+                        and last["question_id"] == question_id and last["at"] >= since):
+                    c.execute(update(RC).where(RC.c.id == last["id"]).values(new=new, at=at))
+                    return
+            c.execute(insert(RC).values(rat_id=rat_id, at=at, user_id=user, kind=kind, summary=summary,
+                                        question_id=question_id, old=old, new=new, reason=reason))
+
+    def rat_changes(self, rat_id: str) -> list[Row]:
+        """A RAT's change log, newest first, with who made each change."""
+        return self._all(select(RC, US.c.name).outerjoin(US, US.c.id == RC.c.user_id)
+                         .where(RC.c.rat_id == rat_id).order_by(RC.c.id.desc()))
+
+    def discard_sheets(self, rat_id: str) -> list[int]:
+        """Throw away a RAT's built sheets (none answered): back to a draft. Returns
+        the build ids (their folders go too)."""
+        sheets = select(SH.c.sheet_id).where(SH.c.rat_id == rat_id)
+        with self._write() as c:
+            if c.execute(select(A.c.sheet_id).where(A.c.sheet_id.in_(sheets)).limit(1)).first() or \
+                    c.execute(select(NS.c.sheet_id).where(NS.c.sheet_id.in_(sheets)).limit(1)).first():
+                raise ValueError(f"RAT {rat_id} has answers")
+            builds = [r[0] for r in c.execute(select(BU.c.id).where(BU.c.rat_id == rat_id))]
+            for table in (HO, CH):
+                c.execute(delete(table).where(table.c.sheet_id.in_(sheets)))
+            c.execute(delete(SH).where(SH.c.rat_id == rat_id))
+            c.execute(delete(BU).where(BU.c.rat_id == rat_id))
+            c.execute(update(RA).where(RA.c.id == rat_id).values(state="draft"))
+            return builds
+
+    def delete_rat(self, rat_id: str) -> list[int]:
+        """Remove a RAT that has no sheets (a draft) and its builds; returns the build ids."""
+        with self._write() as c:
+            if c.execute(select(SH.c.sheet_id).where(SH.c.rat_id == rat_id).limit(1)).first():
+                raise ValueError(f"RAT {rat_id} has sheets")
+            builds = [r[0] for r in c.execute(select(BU.c.id).where(BU.c.rat_id == rat_id))]
+            c.execute(delete(BU).where(BU.c.rat_id == rat_id))
+            c.execute(delete(RC).where(RC.c.rat_id == rat_id))
+            c.execute(delete(RA).where(RA.c.id == rat_id))
+            return builds
 
     def set_rat_state(self, rat_id: str, state: str) -> None:
         with self._write() as c:
@@ -176,6 +314,11 @@ class Store:
                      error: str | None = None) -> None:
         with self._write() as c:
             c.execute(update(BU).where(BU.c.id == build_id).values(state=state, pdf=pdf, error=error))
+
+    def build_sheet_count(self, build_id: int) -> int:
+        """How many sheets a build made."""
+        with self.engine.connect() as c:
+            return c.execute(select(func.count()).select_from(SH).where(SH.c.build_id == build_id)).scalar()
 
     def builds(self, rat_id: str) -> list[Row]:
         """A RAT's builds, newest first."""

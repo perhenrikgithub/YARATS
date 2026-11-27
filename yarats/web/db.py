@@ -7,7 +7,9 @@ rows that read like dicts (row["field"]).
 
 Tables
     courses       one per course offering (TTM4100 in 2027V): id is its slug,
-                  "ttm4100-2027v", used in addresses
+                  "ttm4100-2027v", used in addresses; `icon` shown on its card;
+                  `end_action` and `end_at` when it is to be archived or deleted,
+                  `archived_at` once archived (courses.py)
     users         staff accounts: email, name, password hash; `site_admin` may
                   create courses
     course_staff  who works on which course, as "admin" (course responsible: adds
@@ -33,6 +35,8 @@ Tables
                   reason why the reader sent the row to review (scan.rules.REASONS)
                   source "scan", "ta" or "manual"
     changes       every change to an answer or a sheet, with who and when (FR16)
+    rat_changes   every change to a RAT after its sheets were built: text fixes and
+                  scoring adjustments, with who, when and (scoring) why
     uploads       one per uploaded PDF, in a course: file name, pages, how many are
                   read, state
     pages         one per page of an upload: its outcome (yarats.scan.pdf), sheet id,
@@ -82,8 +86,12 @@ class Course(Base):
     semester = Column(String, nullable=False, default="")
     name = Column(String, nullable=False, default="")
     institution = Column(String, nullable=False, default="")
-    programme = Column(String, nullable=False, default="")
+    programme = Column(String, nullable=False, default="")    # no longer asked for; kept for old courses
     created = Column(String, nullable=False, default=now)
+    icon = Column(String, nullable=False, default="book", server_default="book")   # a Font Awesome name
+    end_action = Column(String)                           # asked for: "archive" or "delete", at end_at
+    end_at = Column(String)
+    archived_at = Column(String)                          # archived: its RATs kept, read-only
 
 
 class User(Base):
@@ -140,6 +148,26 @@ class Rat(Base):
     state = Column(String, nullable=False, default="draft")   # draft, printed, closed
     created = Column(String, nullable=False, default=now)
     closed_at = Column(String)
+    number = Column(Integer)                              # RAT 4: the 4 (older RATs: read from the title)
+    revision = Column(Integer, nullable=False, default=0, server_default="0")   # raised on every save
+    updated = Column(String)                              # last saved in the editor, and by whom
+    updated_by = Column(Integer, ForeignKey("users.id"))
+    scores_changed = Column(String)                       # a question's scoring was adjusted at
+    exported = Column(String)                             # the scores CSV was last downloaded at
+
+
+class RatChange(Base):
+    __tablename__ = "rat_changes"
+    id = Column(Integer, primary_key=True)
+    rat_id = Column(String, ForeignKey("rats.id"), nullable=False, index=True)
+    at = Column(String, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    kind = Column(String, nullable=False)                 # text, scoring, unlock
+    question_id = Column(String)
+    summary = Column(Text, nullable=False)                # "Question 3: the text", "Question 3: scoring"
+    old = Column(Text)
+    new = Column(Text)
+    reason = Column(Text)
 
 
 class Build(Base):

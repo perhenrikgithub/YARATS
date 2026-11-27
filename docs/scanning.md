@@ -9,8 +9,9 @@ yarats-web --rat examples/test_example.json --key out/ttm4100-2027v-rat03_key.js
 `--rat` and `--key` add that RAT and the answer key of its printed sheets to the
 course the RAT file names (created if needed: TTM4100 2027V is `ttm4100-2027v`),
 once; the database keeps them. The key must be the one built together with the
-sheets you printed: sheet IDs are random, so a rebuilt PDF has new IDs. A course
-admin can also add a RAT (and its key) in the site: *Add a RAT* on the course page.
+sheets you printed: sheet IDs are random, so a rebuilt PDF has new IDs. That is
+for development and tests; in the site, a course admin writes a RAT in the editor
+(*New RAT* on the course page).
 
 Everything lives in `data/`: the database, uploaded PDFs, scan images, and the
 key that signs session cookies (`secret_key`). Behind HTTPS, set `YARATS_HTTPS=1`
@@ -26,7 +27,7 @@ per course:
 | --- | --- |
 | TA | upload scans, review, mark students without a sheet, download results |
 | Admin (course responsible) | the same, and add or remove staff, change roles, add RATs, close RATs |
-| Site admin | create courses (with their first admin); admin on every course |
+| Site admin | create and delete courses; admin on every course |
 
 Nobody sets a password for someone else. Adding a person who has no account
 (*Staff* on the course page) creates one and shows a one-time link, valid 7 days,
@@ -35,6 +36,25 @@ same for a forgotten password, but only for someone who works on no course the
 admin doesn't run (a site admin can always). The first account is made on the
 command line with `yarats-web adduser … --site-admin`; `adduser` can also put an
 account on a course (`--course ttm4100-2027v --role admin`).
+
+The home page has a card per course with its open RATs and what is left in each
+(flagged, waiting to be accepted, pages that couldn't be read, not scanned). A site
+admin creates a course there (*Create a course*: code, semester, and optionally
+an icon, a name and its first admin); for others the button is greyed out.
+
+A course ends at the bottom of its page (*End the course*), in one of two ways:
+
+| | Archive (the course's admins) | Delete (site admins) |
+| --- | --- | --- |
+| Kept | the course and its RATs (questions, options), read-only, listed under *Archived courses* | nothing |
+| Deleted | the roster, sheets, scans, answers, scores, uploads and built PDFs | everything |
+
+Archiving is the normal end of a semester: the questions can be reused in a later
+course, the students' data doesn't outlive the course. It warns about RATs that
+aren't closed yet, with their score CSVs. Neither happens at once: 24 hours later,
+and until then everyone on the course sees when, and a site admin or the course's
+admin can *Keep the course*. An archived course can still be deleted. Accounts
+always stay.
 
 Someone who isn't on a course gets "not found" for its pages, scans and images.
 Every form and API call carries a CSRF token, and five wrong passwords for one
@@ -50,14 +70,45 @@ are matched on their Canvas id; "Team 3" becomes team 3. A student missing from 
 new file is marked as having left: their sheets and scores stay, they get no new
 sheets.
 
+**Writing a RAT** (course page, admins): *New RAT* makes a draft with the next
+number and opens the editor (`/rats/<id>/edit`): number, topic and date, then up to
+20 questions, each with its text, 2 to 5 options (one marked correct) and a note
+that is never printed. Text takes math as on the sheets (`$…$`, `$$…$$`) and
+`**bold**`, `*italic*` and `` `code` ``, with a live preview under each field. It
+saves a second after the last change; if another admin saved in between, it stops
+and asks to reload. Problems (an empty text or option, no correct option, a formula
+that isn't closed or doesn't read, a number another RAT has) are listed beside the
+questions and stop *Build sheets*. A question can have one image (PNG or JPG,
+small, half or full width), between its text and its options. *Preview sheet* builds one sample sheet with
+the real LaTeX (the questions in the order written) and says how long a sheet is;
+a RAT may run over one A4 sheet (each student's sheet then starts on a new A4
+sheet, and only the first page is scanned). A draft can be deleted. TAs see the
+editor read-only.
+
+**After the sheets are built** the editor still takes text, notes and images (a
+typo; printed sheets keep the old text), but nothing can be added, removed or
+moved; every change goes in the RAT's change log, shown under the questions.
+Before anything is scanned, *Edit the questions* throws the built sheets away to
+change the questions freely (build and print again). Once answers are in, each
+question's **Scoring** says which options give the point: tick more than one
+(a badly worded question), another one (a wrong key), or *This question doesn't
+count*, which leaves it out of every student's points and maximum. A reason is
+required and logged; before saving, it says how many scores change and the average
+before and after. Everything is recomputed at once; the RAT's page then reminds
+that the CSV for Canvas is out of date, and lists scores entered by hand before the
+change (they were given out of the old maximum and stay as they are).
+
+**Copying a RAT** (course page, admins): *Copy a RAT* lists the RATs of every
+course you are admin on, archived ones too, the same course code first; the copy
+is a draft here with the next number, the same topic, questions, options and notes.
+
 **Building sheets** (a RAT's page, admins): *Build sheets* gives every active
 student a personal sheet (name and team, questions and options in their own
 order, a new sheet id) and stores the answer key; the PDF is built with pdflatex
 in the background and can be downloaded by the course's staff. Print it two-sided.
 Students who join later get *Build sheets for N students without one*: only their
 sheets are added. *Build all again* is possible until the first answer is in
-(printed sheets then stop scanning: new ids). A RAT whose sheets were built with
-`yarats-build` comes in with its answer key instead (*Add a RAT*).
+(printed sheets then stop scanning: new ids).
 
 ## Uploading and reviewing
 
@@ -65,7 +116,10 @@ A stack of sheets scanned on a printer comes as one PDF. The course page
 (`/courses/<id>`) takes one or more PDFs; they are read in the background (about 0.2 s a page) and
 the page shows progress. Page order and orientation don't matter, and one stack
 can hold several of the course's RATs: each sheet's QR code says whose it is and
-which RAT. Sheets of another course's RATs are set aside.
+which RAT. Sheets of another course's RATs are set aside, and so are sheets printed
+from an older build of a RAT (building again gives new sheet ids). When the sheets
+all belong to one RAT the site goes on to its sheet list; otherwise the reading page
+stays and says what each PDF held, also when it held no sheet of the course.
 
 Each RAT has its sheet list (`/rats/<rat id>`): every student, by surname, in
 sections, with a progress bar and a **Review** button.

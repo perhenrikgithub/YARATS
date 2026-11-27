@@ -6,34 +6,64 @@
   <p class="fine">The link is shown once. Anyone with it can set the password, so send it only to that person.</p>{% endif %}</div>{% endif %}
 {% if error %}<div class="card error">{{ error }}</div>{% endif %}
 
+<div class="staffgrid">
+<div>
 <ul class="list actionlist">
 {% for s in staff %}
-  <li><span class="who"><b>{{ s.name }}</b><small>{{ s.email }}{% if not s.password_hash %} · hasn't set a password yet{% endif %}</small></span>
+  <li><span class="who"><b>{{ s.name }}{% if s.id == me.id %} <span class="tag">you</span>{% endif %}</b><small>{{ s.email }}{% if not s.password_hash %} · hasn't set a password yet{% endif %}</small></span>
     <span class="rowactions">
       <form method="post" action="/courses/{{ course.id }}/staff/{{ s.id }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <select name="role" onchange="this.form.submit()" aria-label="Role of {{ s.name }}">
           <option value="ta" {{ 'selected' if s.role == 'ta' }}>TA</option>
           <option value="admin" {{ 'selected' if s.role == 'admin' }}>Admin</option>
-          <option value="remove">Remove from course</option>
         </select>
       </form>
       <form method="post" action="/courses/{{ course.id }}/staff/{{ s.id }}/link">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn small" type="submit">New password link</button></form>
+        <button class="btn small" type="submit" title="A one-time link for setting a new password">
+          <i class="fa-solid fa-key" aria-hidden="true"></i>New password link</button></form>
+      <form method="post" action="/courses/{{ course.id }}/staff/{{ s.id }}"
+            data-confirm="Remove {{ s.name }} from {{ course.code }} {{ course.semester }}? Their account stays; they just no longer see this course.">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="role" value="remove">
+        <button class="btn small bad-text" type="submit" aria-label="Remove {{ s.name }} from the course" title="Remove from the course">
+          <i class="fa-solid fa-user-xmark" aria-hidden="true"></i>Remove</button></form>
     </span></li>
 {% endfor %}
 </ul>
 
 <form class="card" method="post" action="/courses/{{ course.id }}/staff" style="margin-top: 20px">
   <h2>Add someone</h2>
-  <p class="meta">TAs upload and review scans. Admins also add staff and RATs, and close RATs.</p>
+  <p class="meta">Someone without an account gets one, and you get a link to send them for setting their password.</p>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="formrow">
-    <label>E-mail <input name="email" type="email" required></label>
-    <label>Name <input name="name" placeholder="needed for a new account"></label>
-    <label>Role <select name="role"><option value="ta">TA</option><option value="admin">Admin</option></select></label>
-    <button class="btn primary" type="submit">Add</button>
+    <label>E-mail <input name="email" type="email" placeholder="staffname@stud.ntnu.no" required></label>
+    <label>Name <input name="name" placeholder="Staffname" required></label>
+    <label>Role
+      <select name="role">
+        <option value="ta">TA</option>
+        <option value="admin">Admin</option>
+      </select>
+    </label>
+    <button class="btn primary" type="submit"><i class="fa-solid fa-user-plus" aria-hidden="true"></i>Add</button>
   </div>
 </form>
+</div>
+
+<aside class="card roles">
+  <h2><i class="fa-solid fa-circle-info" aria-hidden="true"></i>The roles</h2>
+  <dl>
+    <dt><span class="badge muted">TA</span></dt>
+    <dd>Uploads scanned PDFs, reviews flagged sheets, marks students without a sheet (0 or a score by hand),
+      prints the sheets and downloads the results.</dd>
+    <dt><span class="badge info">Admin</span></dt>
+    <dd>The course responsible. Everything a TA does, and also adds and removes staff, changes roles, makes new
+      password links, uploads the student roster, adds RATs, builds their sheets and closes RATs.</dd>
+    <dt><span class="badge muted">Site admin</span></dt>
+    <dd>Not set here. Creates and deletes courses, and is admin on every course.</dd>
+  </dl>
+  <p class="fine">A course always keeps at least one admin.</p>
+</aside>
+</div>
 {% endblock %}
+{% block script %}<script>initToggles(document);</script>{% endblock %}

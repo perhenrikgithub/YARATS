@@ -27,6 +27,17 @@ from .layout import load_layout
 from .ratfile import Rat, Student, load_rat, load_roster
 from .sheet_ids import display, new_sheet_id, qr_payload
 
+IMAGE_WIDTHS = {"small": 0.35, "half": 0.6, "full": 1.0}     # share of the column width
+
+
+def copy_images(rat: Rat, source: Path, target: Path) -> None:
+    """Put the RAT's images next to the .tex that \\includegraphics reads them from."""
+    for q in rat.questions.values():
+        if q.image and (source / q.image).is_file():
+            dest = target / q.image
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / q.image, dest)
+
 
 def plan_sheet(rat: Rat, student: Student, sheet_id: str | None = None,
                seed: int | None = None) -> KeySheet:
@@ -58,7 +69,9 @@ def render_sheet(rat: Rat, sheet: KeySheet) -> str:
     for q in sheet.questions:
         question = rat.questions[q.question_id]
         by_id = {o.id: o for o in question.options}
-        lines.append(f"  \\begin{{iratquestion}}{{{to_latex(question.stem)}}}")
+        image = (f"[\\iratimage{{{IMAGE_WIDTHS.get(question.image_size, 0.6)}}}{{{question.image}}}]"
+                 if question.image else "")
+        lines.append(f"  \\begin{{iratquestion}}{image}{{{to_latex(question.stem)}}}")
         for oid in q.options:
             lines.append(f"    \\opt{{{to_latex(by_id[oid].text)}}}")
         lines.append(r"  \end{iratquestion}")
@@ -105,6 +118,7 @@ def build(rat_path: str | Path, roster_path: str | Path, out_dir: str | Path,
     AnswerKey(rat.id, load_layout().version, sheets).save(key_path)   # the reader uses the layout
     result = {"tex": tex, "key": key_path, "pdf": None}
     if compile:
+        copy_images(rat, Path(rat_path).parent, out)          # images sit next to the RAT file
         result["pdf"] = compile_pdf(tex)
     return result
 

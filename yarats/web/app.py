@@ -3,11 +3,13 @@ reader flagged; course admins add staff and RATs.
 
     auth.py     accounts, sign-in, roles per course, CSRF, password links
     pages.py    courses, uploads, a RAT's sheets, review, how to scan, CSV, images
-    admin.py    staff and RATs of a course; courses (site admins)
+    admin.py    staff, students and sheets of a course; courses (site admins)
+    editor.py   writing a RAT: new drafts, the editor, saving
     api.py      JSON API for desk.js
     rats.py     the RATs with their answer keys and sheet states
     uploads.py  uploaded PDFs, read page by page in the background
     builds.py   a RAT's sheets built with pdflatex in the background
+    courses.py  course icons, deleting a course (after a day), the home page's cards
     sheets.py   each sheet's state (status, section, rows, score)
     status.py   statuses and sections
     store.py    reads and writes; db.py: the tables and migrations
@@ -24,15 +26,26 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import admin, api, auth, pages
+from . import admin, api, auth, editor, pages
 from .builds import Builds
 from .context import Context
+from .courses import Courses, local_time
 from .media import Media
 from .rats import Rats
 from .store import Store
 from .uploads import Uploads
 
 HERE = Path(__file__).resolve().parent
+
+
+def static_url(path: str) -> str:
+    """/static/<path>?v=<when the file last changed>: a browser fetches a changed
+    stylesheet or script again instead of using the copy it has cached."""
+    try:
+        version = int((HERE / "static" / path).stat().st_mtime)
+    except OSError:
+        version = 0
+    return f"/static/{path}?v={version}"
 
 
 def secret_key(data: Path) -> str:
@@ -59,16 +72,20 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
         rats.import_files(rat_path, key_path)
     uploads = Uploads(rats, store, media, data / "uploads")
     builds = Builds(rats, store, data / "builds")
+    courses = Courses(store, rats, media, data / "uploads", data / "builds")
+    courses.start_timer()                          # courses whose deletion time has come
     templates = Jinja2Templates(directory=HERE / "templates", context_processors=[auth.template_context])
+    templates.env.filters["localtime"] = local_time
+    templates.env.globals["static"] = static_url
     if https is None:
         https = os.environ.get("YARATS_HTTPS") == "1"
 
     app = FastAPI(title="YARATS", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.yarats = Context(store, media, rats, uploads, builds, templates, data)
+    app.state.yarats = Context(store, media, rats, uploads, builds, courses, templates, data)
     app.add_middleware(SessionMiddleware, secret_key=secret_key(data), session_cookie="yarats_session",
                        max_age=auth.SESSION_HOURS * 3600, same_site="lax", https_only=https)
     app.add_exception_handler(auth.NotSignedIn, auth.not_signed_in)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-    for r in (auth.router, pages.router, admin.router, api.router):
+    for r in (auth.router, pages.router, admin.router, editor.router, api.router):
         app.include_router(r)
     return app
