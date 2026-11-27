@@ -199,7 +199,7 @@ Pattern: **A, B, C, D, A, B, C, D, … down the rows**. A row too short for its 
 | ---: | --- | ---: | --- |
 | 1 | **A**, normal | 11 | **C**, normal |
 | 2 | fill **B**, then X in **A** and write A beside the row | 12 | fill **C**, then X in **A** and write A beside the row *last* |
-| 3 | **C**, normal | 13 | **A**, normal |
+| 3 | **C**, normal | 13 | **B**, normal |
 | 4 | fill **D**, then X in **A** and write A beside the row | 14 | fill **B**, then X in **A** and write A beside the row |
 | 5 | **A**, normal | 15 | **C**, normal |
 | 6 | fill **B**, then X in **C** and write C beside the row | 16 | fill **D**, then X in **E** and write E beside the row |
@@ -222,9 +222,9 @@ Pattern: **A on rows 1 to 5, B on 6 to 10, C on 11 to 15, D on 16 to 20**. A row
 | 3 | leave empty | 13 | **C and D**, both filled |
 | 4 | **A**, normal | 14 | **C**, normal |
 | 5 | **A and B**, both filled | 15 | leave empty |
-| 6 | **B**, normal | 16 | **D**, normal |
+| 6 | **A**, normal | 16 | **D**, normal |
 | 7 | leave empty | 17 | **C and A**, both filled *last* |
-| 8 | **B**, normal | 18 | **C**, normal *last* |
+| 8 | **A**, normal | 18 | **C**, normal *last* |
 | 9 | **B and C**, both filled | 19 | leave empty |
 | 10 | **B**, normal | 20 | **D**, normal |
 
@@ -274,7 +274,6 @@ Put the PDF here, with exactly this name:
 
 and the optional black-and-white scan as `tests/scans/testbed_scan_bw.pdf`. Then
 tell me. I'll read it, compare every row with `expected.json`, tune the reader if
-it needs it, pin the readings in a test, and retire the old phone photos in
-`tests/images`.
+it needs it, and pin the readings in a test (`golden.json`).
 
 Keep the paper sheets until that's done, in case a row needs a second look.

@@ -2,8 +2,8 @@
 
 > **Status 2026-11-27.** Phases 1 to 3 are done (the editor in
 > [rat-editor-plan.md](rat-editor-plan.md), Markdown import too). Next: phase 4,
-> calibrating the reader on real printer scans (the testbed in `tests/scans/`),
-> then phase 5, the server. Built differently from the sketches below: there is
+> calibrating the reader on real printer scans, done the same day (the testbed in
+> `tests/scans/`). Next: phase 5, the server. Built differently from the sketches below: there is
 > no single start page but a home page with a card per course and a page per
 > course (upload, RATs, *New RAT*), no htmx, and a RAT is one JSON document rather
 > than question and option tables. [scanning.md](scanning.md) describes what exists.
@@ -223,7 +223,11 @@ until phase 3.
 | 5 | Server | Docker Compose and the campus VM (architecture plan, "Running it") | The site runs on campus with real data |
 | later | | Markdown import; Canvas; tRAT | |
 
-Done: phase 1 on 2026-11-21; phase 2 on 2026-11-22 (the database with migrations,
+Phase 4 was done on 2026-11-27: the testbed in `tests/scans` (14 sheets, four pens,
+faint to blacked-in, changed and double answers, four empty sheets, one missing)
+scanned at 300 dpi grayscale on a campus printer; the thresholds were lowered to
+fit (empty bubbles read within +0.002), and every row reads as it should.
+Done before: phase 1 on 2026-11-21; phase 2 on 2026-11-22 (the database with migrations,
 several RATs, accounts and courses, the roster from Canvas, building sheets in the
 site, review holds); phase 3 on 2026-11-26 and 27 ([rat-editor-plan.md](rat-editor-plan.md)).
 

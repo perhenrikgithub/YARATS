@@ -1,0 +1,3124 @@
+{
+ "4RBMFZ2YX": {
+  "blank": false,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.138,
+     -0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F...."
+   },
+   "10": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.096,
+     0.185,
+     -0.0
+    ],
+    "states": ".FF."
+   },
+   "11": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.157,
+     0.0,
+     0.0
+    ],
+    "states": "..F.."
+   },
+   "12": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.11,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "13": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.128,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "14": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.145
+    ],
+    "states": "..F"
+   },
+   "15": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.17,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "16": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.164,
+     0.084
+    ],
+    "states": "FF"
+   },
+   "17": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.08,
+     -0.0
+    ],
+    "states": "...F."
+   },
+   "18": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.137
+    ],
+    "states": "..F"
+   },
+   "19": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     -0.0,
+     0.0,
+     0.0,
+     0.045
+    ],
+    "states": "...F"
+   },
+   "2": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.146,
+     -0.001,
+     -0.0,
+     -0.001,
+     -0.0
+    ],
+    "states": "F...."
+   },
+   "20": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.09
+    ],
+    "states": "..F"
+   },
+   "3": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.115,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "4": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.138,
+     0.185,
+     -0.0,
+     0.0
+    ],
+    "states": "FF.."
+   },
+   "5": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.151,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "6": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.133,
+     0.0
+    ],
+    "states": ".F."
+   },
+   "7": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.001,
+     0.109
+    ],
+    "states": ".F"
+   },
+   "8": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.057,
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": ".F..."
+   },
+   "9": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.068,
+     0.0,
+     0.0
+    ],
+    "states": ".F.."
+   }
+  }
+ },
+ "5PTVX9XN0": {
+  "blank": false,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.291,
+     -0.001,
+     -0.001,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "10": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.202,
+     -0.0,
+     -0.0,
+     0.0
+    ],
+    "states": ".F..."
+   },
+   "11": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     -0.0,
+     0.284,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "12": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.171
+    ],
+    "states": "...F"
+   },
+   "13": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.242,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F..."
+   },
+   "14": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.19,
+     0.001,
+     0.001
+    ],
+    "states": ".F.."
+   },
+   "15": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.165,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "16": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.001,
+     0.0,
+     0.113,
+     0.0
+    ],
+    "states": "...F."
+   },
+   "17": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.172,
+     0.0,
+     0.0
+    ],
+    "states": "F.."
+   },
+   "18": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     -0.0,
+     0.158,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": ".F..."
+   },
+   "19": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     0.0,
+     0.194,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "2": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.268,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": ".F..."
+   },
+   "20": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     -0.0,
+     -0.0,
+     -0.001,
+     0.195
+    ],
+    "states": "...F"
+   },
+   "3": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.001,
+     -0.0,
+     0.195
+    ],
+    "states": "..F"
+   },
+   "4": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     -0.0,
+     0.225
+    ],
+    "states": "..F"
+   },
+   "5": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.158,
+     -0.0,
+     0.0
+    ],
+    "states": "F.."
+   },
+   "6": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     -0.0,
+     0.189,
+     0.0,
+     0.0
+    ],
+    "states": ".F.."
+   },
+   "7": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.169,
+     0.0,
+     0.0
+    ],
+    "states": "..F.."
+   },
+   "8": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.165
+    ],
+    "states": ".F"
+   },
+   "9": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.204,
+     0.0
+    ],
+    "states": "F."
+   }
+  }
+ },
+ "60MZXYS3M": {
+  "blank": true,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "10": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "11": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.001,
+     0.0,
+     0.001
+    ],
+    "states": "...."
+   },
+   "12": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "13": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "14": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "15": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0
+    ],
+    "states": ".."
+   },
+   "16": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "17": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "18": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "19": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     -0.001,
+     -0.0
+    ],
+    "states": "..."
+   },
+   "2": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     -0.0,
+     -0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "20": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "..."
+   },
+   "3": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0
+    ],
+    "states": ".."
+   },
+   "4": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "5": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "states": "..."
+   },
+   "6": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.001,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "7": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "8": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "..."
+   },
+   "9": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   }
+  }
+ },
+ "7EY3AJPVX": {
+  "blank": false,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.725,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "10": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.736,
+     0.0,
+     -0.0
+    ],
+    "states": ".F.."
+   },
+   "11": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.714
+    ],
+    "states": "..F"
+   },
+   "12": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.722
+    ],
+    "states": ".F"
+   },
+   "13": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.723,
+     0.0,
+     -0.0
+    ],
+    "states": "..F.."
+   },
+   "14": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.729,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "15": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.721,
+     -0.0,
+     0.0
+    ],
+    "states": "..F.."
+   },
+   "16": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.001,
+     0.0,
+     0.0,
+     0.715
+    ],
+    "states": "...F"
+   },
+   "17": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     -0.0,
+     0.738
+    ],
+    "states": "..F"
+   },
+   "18": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.746
+    ],
+    "states": "...F"
+   },
+   "19": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     -0.0,
+     -0.0,
+     0.747,
+     -0.001
+    ],
+    "states": "...F."
+   },
+   "2": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.736,
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "20": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.736,
+     -0.0
+    ],
+    "states": "...F."
+   },
+   "3": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.713,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "4": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.745,
+     -0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F...."
+   },
+   "5": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.736,
+     0.0
+    ],
+    "states": "F."
+   },
+   "6": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.713,
+     -0.0,
+     0.0
+    ],
+    "states": ".F.."
+   },
+   "7": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.65,
+     0.0,
+     -0.0
+    ],
+    "states": ".F.."
+   },
+   "8": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.7,
+     0.0
+    ],
+    "states": ".F."
+   },
+   "9": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.707,
+     0.0
+    ],
+    "states": ".F."
+   }
+  }
+ },
+ "8QW555TWA": {
+  "blank": true,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "10": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "11": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "12": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "..."
+   },
+   "13": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.001
+    ],
+    "states": ".."
+   },
+   "14": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "15": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "16": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "17": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "18": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "..."
+   },
+   "19": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0
+    ],
+    "states": ".."
+   },
+   "2": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.001,
+     -0.001,
+     -0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "20": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.001
+    ],
+    "states": "...."
+   },
+   "3": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "states": "....."
+   },
+   "4": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    "states": "..."
+   },
+   "5": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "6": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "7": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "8": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "9": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.0,
+     0.0
+    ],
+    "states": "..."
+   }
+  }
+ },
+ "8WWWHBBVX": {
+  "blank": false,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.064,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F..."
+   },
+   "10": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.115,
+     0.0,
+     0.0
+    ],
+    "states": ".F.."
+   },
+   "11": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.001,
+     0.0,
+     0.123
+    ],
+    "states": "..F"
+   },
+   "12": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.078,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "13": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.098,
+     -0.0
+    ],
+    "states": "..F."
+   },
+   "14": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.001,
+     0.081
+    ],
+    "states": ".F"
+   },
+   "15": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.128
+    ],
+    "states": "..F"
+   },
+   "16": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.001,
+     0.0,
+     0.091
+    ],
+    "states": "..F"
+   },
+   "17": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.124,
+     0.0
+    ],
+    "states": "...F."
+   },
+   "18": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.001,
+     0.001,
+     0.001,
+     0.079,
+     0.0
+    ],
+    "states": "...F."
+   },
+   "19": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.001,
+     0.001,
+     0.0,
+     0.104
+    ],
+    "states": "...F"
+   },
+   "2": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.063,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "20": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.001,
+     0.001,
+     -0.0,
+     0.132,
+     0.001
+    ],
+    "states": "...F."
+   },
+   "3": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.106,
+     0.0
+    ],
+    "states": "F."
+   },
+   "4": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.056,
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F..."
+   },
+   "5": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.142,
+     -0.0,
+     -0.0
+    ],
+    "states": "F.."
+   },
+   "6": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.121,
+     0.0,
+     0.0
+    ],
+    "states": ".F.."
+   },
+   "7": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     -0.0,
+     0.11,
+     -0.0,
+     -0.0
+    ],
+    "states": ".F.."
+   },
+   "8": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     -0.0,
+     0.15,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": ".F..."
+   },
+   "9": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.082,
+     0.0,
+     0.0,
+     0.001
+    ],
+    "states": ".F..."
+   }
+  }
+ },
+ "AAV71YSM0": {
+  "blank": true,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "10": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "....."
+   },
+   "11": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.0,
+     0.001
+    ],
+    "states": "...."
+   },
+   "12": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.0
+    ],
+    "states": "..."
+   },
+   "13": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "14": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.001,
+     0.0
+    ],
+    "states": "....."
+   },
+   "15": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     0.0,
+     0.0,
+     0.001,
+     -0.0
+    ],
+    "states": "....."
+   },
+   "16": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.001
+    ],
+    "states": "....."
+   },
+   "17": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0
+    ],
+    "states": ".."
+   },
+   "18": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "19": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "states": "..."
+   },
+   "2": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.001
+    ],
+    "states": "...."
+   },
+   "20": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "3": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "4": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "states": "...."
+   },
+   "5": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0
+    ],
+    "states": ".."
+   },
+   "6": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "7": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "..."
+   },
+   "8": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "..."
+   },
+   "9": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "...."
+   }
+  }
+ },
+ "D1GRZAF78": {
+  "blank": false,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.81,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "10": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.776,
+     0.0
+    ],
+    "states": "...F."
+   },
+   "11": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.803,
+     -0.0
+    ],
+    "states": "..F."
+   },
+   "12": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.001,
+     0.0,
+     0.0,
+     0.84
+    ],
+    "states": "...F"
+   },
+   "13": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.839,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": ".F..."
+   },
+   "14": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.837
+    ],
+    "states": "..F"
+   },
+   "15": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.809,
+     0.0,
+     0.0
+    ],
+    "states": "F.."
+   },
+   "16": {
+    "reason": "",
+    "result": "E",
+    "scores": [
+     0.0,
+     0.001,
+     0.0,
+     0.0,
+     0.854
+    ],
+    "states": "....F"
+   },
+   "17": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.83,
+     0.001,
+     0.001,
+     0.001
+    ],
+    "states": "F..."
+   },
+   "18": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.001,
+     0.823
+    ],
+    "states": ".F"
+   },
+   "19": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.806,
+     0.001
+    ],
+    "states": "..F."
+   },
+   "2": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.77
+    ],
+    "states": "..F"
+   },
+   "20": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.824
+    ],
+    "states": ".F"
+   },
+   "3": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.781,
+     -0.0
+    ],
+    "states": "..F."
+   },
+   "4": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     -0.0,
+     0.784,
+     -0.0,
+     -0.0
+    ],
+    "states": "..F.."
+   },
+   "5": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.795,
+     0.0
+    ],
+    "states": ".F."
+   },
+   "6": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.789,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "7": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.826,
+     0.0
+    ],
+    "states": "...F."
+   },
+   "8": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.813
+    ],
+    "states": "...F"
+   },
+   "9": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.79,
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   }
+  }
+ },
+ "F2370PW7G": {
+  "blank": false,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.203,
+     0.288,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "FF..."
+   },
+   "10": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     -0.0,
+     0.231,
+     -0.0,
+     -0.0
+    ],
+    "states": ".F.."
+   },
+   "11": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "12": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     -0.0,
+     0.179,
+     0.0,
+     -0.0
+    ],
+    "states": "..F.."
+   },
+   "13": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.0,
+     0.166,
+     0.211
+    ],
+    "states": "..FF"
+   },
+   "14": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.145
+    ],
+    "states": "..F"
+   },
+   "15": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "16": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     -0.0,
+     0.211
+    ],
+    "states": "...F"
+   },
+   "17": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.242,
+     0.0,
+     0.31
+    ],
+    "states": "F.F"
+   },
+   "18": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.001,
+     -0.0,
+     0.195
+    ],
+    "states": "..F"
+   },
+   "19": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     -0.0
+    ],
+    "states": ".."
+   },
+   "2": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.245,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F..."
+   },
+   "20": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.0,
+     0.225
+    ],
+    "states": "...F"
+   },
+   "3": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "4": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.227,
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F..."
+   },
+   "5": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.232,
+     0.29,
+     0.0
+    ],
+    "states": "FF."
+   },
+   "6": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.186,
+     -0.0
+    ],
+    "states": "F."
+   },
+   "7": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "states": "....."
+   },
+   "8": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.211,
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F..."
+   },
+   "9": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.218,
+     0.185,
+     0.0,
+     0.0
+    ],
+    "states": ".FF.."
+   }
+  }
+ },
+ "H1618TQ3S": {
+  "blank": false,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.595,
+     -0.001,
+     -0.0,
+     -0.0,
+     -0.001
+    ],
+    "states": "F...."
+   },
+   "10": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     -0.0,
+     0.726,
+     0.287,
+     0.0
+    ],
+    "states": ".FF."
+   },
+   "11": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.001,
+     0.0,
+     0.789,
+     0.001
+    ],
+    "states": "..F."
+   },
+   "12": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.29,
+     0.0,
+     0.651
+    ],
+    "states": "F.F"
+   },
+   "13": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.774,
+     0.0,
+     0.0
+    ],
+    "states": ".F.."
+   },
+   "14": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.26,
+     0.659
+    ],
+    "states": "FF"
+   },
+   "15": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     -0.0,
+     0.601
+    ],
+    "states": "..F"
+   },
+   "16": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.0,
+     -0.0,
+     -0.0,
+     0.615,
+     0.253
+    ],
+    "states": "...FF"
+   },
+   "17": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.52,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F..."
+   },
+   "18": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.5,
+     0.0,
+     0.0
+    ],
+    "states": ".F.."
+   },
+   "19": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.581,
+     -0.0
+    ],
+    "states": "..F."
+   },
+   "2": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.275,
+     0.623
+    ],
+    "states": "FF"
+   },
+   "20": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.0,
+     0.515,
+     -0.0
+    ],
+    "states": "...F."
+   },
+   "3": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.626
+    ],
+    "states": "..F"
+   },
+   "4": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.246,
+     -0.0,
+     -0.0,
+     0.64
+    ],
+    "states": "F..F"
+   },
+   "5": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.701,
+     -0.0,
+     0.0
+    ],
+    "states": "F.."
+   },
+   "6": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.728,
+     0.257,
+     -0.0
+    ],
+    "states": ".FF."
+   },
+   "7": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.756,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "8": {
+    "reason": "multiple",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.74,
+     0.255
+    ],
+    "states": "...FF"
+   },
+   "9": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.674,
+     0.0,
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    "states": "F...."
+   }
+  }
+ },
+ "MJ7VE699A": {
+  "blank": false,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     -0.0,
+     0.608,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "10": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.584
+    ],
+    "states": "..F"
+   },
+   "11": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.583,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "12": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.001,
+     0.0,
+     0.0,
+     0.62,
+     0.0
+    ],
+    "states": "...F."
+   },
+   "13": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     0.0,
+     0.607,
+     0.001
+    ],
+    "states": "..F."
+   },
+   "14": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     -0.0,
+     0.692
+    ],
+    "states": ".F"
+   },
+   "15": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.669,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": ".F..."
+   },
+   "16": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.64,
+     0.0,
+     0.0
+    ],
+    "states": ".F.."
+   },
+   "17": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.639,
+     0.0
+    ],
+    "states": "F."
+   },
+   "18": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.635,
+     0.001
+    ],
+    "states": ".F."
+   },
+   "19": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.656,
+     0.001,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F...."
+   },
+   "2": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.001,
+     0.485
+    ],
+    "states": "...F"
+   },
+   "20": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.001,
+     0.648,
+     0.0,
+     0.001
+    ],
+    "states": ".F.."
+   },
+   "3": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     -0.0,
+     0.655,
+     -0.0
+    ],
+    "states": ".F."
+   },
+   "4": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.64
+    ],
+    "states": "..F"
+   },
+   "5": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.001,
+     0.679,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": ".F..."
+   },
+   "6": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     -0.0,
+     -0.0,
+     -0.0,
+     0.678
+    ],
+    "states": "...F"
+   },
+   "7": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.585,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "8": {
+    "reason": "",
+    "result": "E",
+    "scores": [
+     0.001,
+     0.0,
+     0.0,
+     0.0,
+     0.648
+    ],
+    "states": "....F"
+   },
+   "9": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.734,
+     -0.0
+    ],
+    "states": "..F."
+   }
+  }
+ },
+ "N1X0H7KAW": {
+  "blank": false,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.571
+    ],
+    "states": "...F"
+   },
+   "10": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.606,
+     0.0,
+     0.0
+    ],
+    "states": "F.."
+   },
+   "11": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     -0.0,
+     0.619,
+     -0.0,
+     -0.0
+    ],
+    "states": ".F.."
+   },
+   "12": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.001,
+     0.0,
+     0.625,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "13": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     -0.0,
+     0.0,
+     -0.0,
+     0.504
+    ],
+    "states": "...F"
+   },
+   "14": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     -0.0,
+     0.526,
+     -0.0
+    ],
+    "states": ".F."
+   },
+   "15": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.001,
+     0.001,
+     0.52,
+     0.001,
+     0.0
+    ],
+    "states": "..F.."
+   },
+   "16": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     -0.0,
+     0.582,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "17": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.606
+    ],
+    "states": ".F"
+   },
+   "18": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.589,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F..."
+   },
+   "19": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.001,
+     0.6,
+     0.0,
+     0.0
+    ],
+    "states": ".F.."
+   },
+   "2": {
+    "reason": "",
+    "result": "E",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.001,
+     0.438
+    ],
+    "states": "....F"
+   },
+   "20": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.001,
+     0.001,
+     0.647,
+     0.0,
+     0.0
+    ],
+    "states": "..F.."
+   },
+   "3": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.637,
+     -0.0,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F...."
+   },
+   "4": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.538,
+     0.0
+    ],
+    "states": "..F."
+   },
+   "5": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     0.0,
+     0.512,
+     0.0,
+     0.001
+    ],
+    "states": "..F.."
+   },
+   "6": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.574,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "F..."
+   },
+   "7": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.431,
+     0.0,
+     0.0
+    ],
+    "states": "F.."
+   },
+   "8": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.6,
+     -0.0
+    ],
+    "states": "F."
+   },
+   "9": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     -0.0,
+     0.577
+    ],
+    "states": "..F"
+   }
+  }
+ },
+ "R4YT4C1S2": {
+  "blank": true,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "10": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.001,
+     0.0
+    ],
+    "states": "...."
+   },
+   "11": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "..."
+   },
+   "12": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "..."
+   },
+   "13": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.001,
+     0.001,
+     0.001,
+     0.0
+    ],
+    "states": "....."
+   },
+   "14": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0
+    ],
+    "states": ".."
+   },
+   "15": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.001,
+     0.001,
+     0.0
+    ],
+    "states": "...."
+   },
+   "16": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.0
+    ],
+    "states": ".."
+   },
+   "17": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.001,
+     0.001,
+     0.001,
+     0.001
+    ],
+    "states": "....."
+   },
+   "18": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.001,
+     0.0,
+     0.001
+    ],
+    "states": "...."
+   },
+   "19": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.001,
+     0.001
+    ],
+    "states": "..."
+   },
+   "2": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.001,
+     0.001,
+     0.0
+    ],
+    "states": "...."
+   },
+   "20": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "3": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "4": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.001,
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "....."
+   },
+   "5": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.001,
+     0.001
+    ],
+    "states": "...."
+   },
+   "6": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     -0.0,
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": "...."
+   },
+   "7": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "....."
+   },
+   "8": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.001,
+     0.001
+    ],
+    "states": "....."
+   },
+   "9": {
+    "reason": "empty",
+    "result": "review",
+    "scores": [
+     0.001,
+     0.001,
+     0.001
+    ],
+    "states": "..."
+   }
+  }
+ },
+ "T05ZDFHSB": {
+  "blank": false,
+  "markers": 4,
+  "rows": {
+   "1": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.563,
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "states": "F..."
+   },
+   "10": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.362,
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    "states": ".F..."
+   },
+   "11": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     -0.0,
+     0.497
+    ],
+    "states": "..F"
+   },
+   "12": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.001,
+     0.001,
+     0.0,
+     0.441
+    ],
+    "states": "...F"
+   },
+   "13": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.466,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F..."
+   },
+   "14": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.401,
+     -0.0,
+     0.0
+    ],
+    "states": ".F.."
+   },
+   "15": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.471
+    ],
+    "states": ".F"
+   },
+   "16": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.506
+    ],
+    "states": "...F"
+   },
+   "17": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.471,
+     -0.0,
+     -0.0,
+     -0.001
+    ],
+    "states": "F..."
+   },
+   "18": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.413,
+     -0.0,
+     -0.001
+    ],
+    "states": ".F.."
+   },
+   "19": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.366
+    ],
+    "states": "..F"
+   },
+   "2": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.33,
+     0.0,
+     0.0
+    ],
+    "states": ".F.."
+   },
+   "20": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     -0.001,
+     -0.001,
+     -0.001,
+     0.535
+    ],
+    "states": "...F"
+   },
+   "3": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.406
+    ],
+    "states": "..F"
+   },
+   "4": {
+    "reason": "",
+    "result": "D",
+    "scores": [
+     0.0,
+     0.0,
+     0.0,
+     0.446,
+     -0.0
+    ],
+    "states": "...F."
+   },
+   "5": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.41,
+     -0.0,
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F...."
+   },
+   "6": {
+    "reason": "",
+    "result": "B",
+    "scores": [
+     0.0,
+     0.457
+    ],
+    "states": ".F"
+   },
+   "7": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     0.0,
+     0.0,
+     0.387,
+     0.0,
+     0.0
+    ],
+    "states": "..F.."
+   },
+   "8": {
+    "reason": "",
+    "result": "C",
+    "scores": [
+     -0.0,
+     0.0,
+     0.443
+    ],
+    "states": "..F"
+   },
+   "9": {
+    "reason": "",
+    "result": "A",
+    "scores": [
+     0.349,
+     -0.0,
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "states": "F...."
+   }
+  }
+ }
+}

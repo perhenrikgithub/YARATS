@@ -68,7 +68,7 @@ def test_fit_letter_ignores_ring_darkness():
 
 
 def test_thresholds_can_be_passed():
-    # a light mark at 0.08: uncertain with the defaults, filled with a lower cut-off
+    # a light mark at 0.08: uncertain with the phone-era cut-offs, filled with today's
     row = [0.08, 0.0, 0.0, 0.0]
-    assert classify_row(1, row).reason == "faint"
-    assert classify_row(1, row, t=Thresholds(filled=0.05, uncertain=0.02, margin=0.01)).result == "A"
+    assert classify_row(1, row, t=Thresholds(filled=0.10, uncertain=0.06, margin=0.02)).reason == "faint"
+    assert classify_row(1, row).result == "A"

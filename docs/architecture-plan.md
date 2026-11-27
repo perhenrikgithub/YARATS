@@ -22,7 +22,7 @@ The site grows out of today's scanning app; there is no rewrite.
 | | Consequence |
 | --- | --- |
 | About 100 students, 15–20 teams, one RAT a week | One process, one SQLite file; nothing to scale |
-| The reader (OpenCV) and the sheets (LaTeX) are Python, calibrated on real pen photos and pinned by tests | They stay as they are; the site calls them |
+| The reader (OpenCV) and the sheets (LaTeX) are Python, calibrated on hand-filled sheets scanned on a printer and pinned by tests | They stay as they are; the site calls them |
 | Staff log in over eduroam Wi-Fi | Accounts with hashed passwords, sessions, CSRF protection, HTTPS |
 | Staff can change any data, every change logged (FR16) | All writes go through one place that records who, when, old and new |
 | Scratchcard: the server decides every scratch, under 0.5 s | A transaction with a uniqueness rule per attempt |

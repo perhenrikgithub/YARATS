@@ -93,9 +93,11 @@ SHEETS = {
     7: {"pen": ROLLER, "kind": "normal", "about": "wet ink from a roller pen"},
     8: {"pen": ROLLER, "kind": "strong", "about": "roller ink blacked in, which may show through the paper"},
     9: {"pen": BLACK, "kind": "normal", "about": "changed answers (one bubble filled, X in another)",
-        "rows": {r: "changed" for r in (2, 4, 6, 8, 10, 12, 14, 16)}},
+        "rows": {r: "changed" for r in (2, 4, 6, 8, 10, 12, 14, 16)},
+        "marks": {13: {"letter": "B", "type": "normal"}}},
     10: {"pen": BLUE, "kind": "normal", "about": "two answers on a row, and rows left empty",
-         "rows": {**{r: "double" for r in (1, 5, 9, 13, 17)}, **{r: "blank" for r in (3, 7, 11, 15, 19)}}},
+         "rows": {**{r: "double" for r in (1, 5, 9, 13, 17)}, **{r: "blank" for r in (3, 7, 11, 15, 19)}},
+         "marks": {6: {"letter": "A", "type": "normal"}, 8: {"letter": "A", "type": "normal"}}},
     # 11 to 15 were planned with marks (dots and ticks, a usual student upside down and
     # folded, sloppy fills); 11 to 14 are handed in empty instead, 15 not at all.
     11: {"pen": "none", "kind": "blank", "about": "handed in empty", "blank": True},
@@ -288,8 +290,7 @@ Put the PDF here, with exactly this name:
 
 and the optional black-and-white scan as `tests/scans/testbed_scan_bw.pdf`. Then
 tell me. I'll read it, compare every row with `expected.json`, tune the reader if
-it needs it, pin the readings in a test, and retire the old phone photos in
-`tests/images`.
+it needs it, and pin the readings in a test (`golden.json`).
 
 Keep the paper sheets until that's done, in case a row needs a second look.
 """

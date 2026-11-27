@@ -162,9 +162,10 @@ its scan images, and uploaded PDFs that hold nothing of an open RAT any more.
 Answers, readings and the change log stay. A sheet of a closed RAT in a later
 upload is set aside.
 
-Scan at 300 dpi in grayscale; black-and-white modes erase faint marks. The blank
-cut-off and the thresholds are still those calibrated on pen photos
-(`tests/images`) until real printer scans have been checked.
+Scan at 300 dpi in grayscale, with the original set to two-sided; black-and-white
+modes erase faint marks. The thresholds are calibrated on printer scans of the
+testbed in `tests/scans` (see [sheet-layout.md](sheet-layout.md)). Full colour
+reads as well, but faint pencil comes out lighter, so a few more rows go to the TA.
 
 From the command line, without the site:
 

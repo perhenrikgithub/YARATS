@@ -33,22 +33,25 @@
 ## Thresholds and calibration
 
 A bubble's darkness is measured on its inner disk, relative to the sheet's empty
-level (the 25th percentile of all its bubbles). Above `filled` (0.10) it is a
-mark, above `uncertain` (0.06) something is there, and within `margin` (0.02) of
-either cut-off the row goes to the TA as borderline. The values are
-`yarats.scan.rules.Thresholds`, calibrated on ballpoint photos (2026-11-16).
+level (the 25th percentile of all its bubbles). Above `filled` (0.03) it is a
+mark, above `uncertain` (0.015) something is there, and within `margin` (0.008)
+of either cut-off the row goes to the TA as borderline. The values are
+`yarats.scan.rules.Thresholds`, calibrated on 2026-11-27 on the printer-scan
+testbed: on a campus printer at 300 dpi grayscale, empty bubbles stay within
++0.002 and the lightest pencil stroke reads 0.045. (The first thresholds, 0.10 /
+0.06 / 0.02, came from phone photos, which are far noisier.)
 
-To check or tune them on printer scans, use the testbed in `tests/scans`: sheets
-to fill in by hand as `INSTRUCTIONS.md` says, scanned into `testbed_scan.pdf`, with
-what was marked in `expected.json` (format in `yarats/scan/calibrate.py`). Then
+The testbed is `tests/scans`: sheets filled in by hand as `INSTRUCTIONS.md` says
+(made by `make_testbed.py`), scanned into `testbed_scan.pdf`, with what was marked
+in `expected.json` (format in `yarats/scan/calibrate.py`). Then
 
 ```
-python -m yarats.scan.calibrate tests/scans      # or tests/images, the first photos
+python -m yarats.scan.calibrate          # tests/scans, or another folder like it
 ```
 
 It prints every row (expected, read, darkness) and the darkness range per kind
 of mark (strong, normal, faint, very faint, tick, X, empty, …).
-`tests/test_printer_scans.py` checks the rules on the scan, `tests/test_real_images.py`
-on the photos; `tests/test_golden.py` pins every number, so a
+`tests/test_printer_scans.py` checks the rules on the scan, and `tests/test_golden.py`
+pins every number (`tests/scans/golden.json`), so a
 restructuring of the reader can't change a reading unnoticed (regenerate with
 `YARATS_UPDATE_GOLDEN=1` when a change is meant to).

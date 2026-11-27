@@ -30,14 +30,15 @@ from .result import RowRead
 
 @dataclass(frozen=True)
 class Thresholds:
-    """Darkness above the sheet's empty-bubble level. Calibrated on ballpoint-pen
-    tests (2026-11-16): solid fills read ~0.6-0.75, scribbled fills 0.18-0.4, a few
-    light strokes 0.13-0.2, a ballpoint X 0.12-0.25; empty bubbles stay within
-    +-0.03 on a sheet photographed on a plain surface (up to ~0.06 when marks on a
-    sheet underneath show through)."""
-    filled: float = 0.10      # above: F (clearly marked)
-    uncertain: float = 0.06   # above: ? (something there)
-    margin: float = 0.02      # guard band around both cut-offs
+    """Darkness above the sheet's empty-bubble level. Calibrated on the printer-scan
+    testbed (tests/scans, 2026-11-27: 300 dpi grayscale on a campus printer): empty
+    bubbles stay within +0.002 (the scanner whitens the paper); blacked-in fills read
+    0.65-0.85, usual fills 0.33-0.79 (pencil from 0.08), an X 0.16-0.29, light strokes
+    0.045-0.17 (pencil the lowest). A scanner that leaves more noise sends more rows to
+    the TA as faint or borderline, rather than reading a wrong letter."""
+    filled: float = 0.03      # above: F (clearly marked)
+    uncertain: float = 0.015  # above: ? (something there)
+    margin: float = 0.008     # guard band around both cut-offs
 
 
 DEFAULT = Thresholds()

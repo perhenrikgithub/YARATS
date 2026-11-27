@@ -10,7 +10,7 @@ rows (rules.py explains the rules).
     read.py      read_image / read_rows / read_sheet / find_sheet_id
     pdf.py       a PDF of scanned pages: one outcome per page (yarats-scan-pdf)
     images.py    overlay and row crops shown to the TA
-    calibrate.py report on real pen-filled sheets in tests/images (python -m yarats.scan.calibrate)
+    calibrate.py report on hand-filled, scanned sheets in tests/scans (python -m yarats.scan.calibrate)
 """
 from .images import block_overlay, row_crop
 from .read import find_sheet_id, read_image, read_rows, read_sheet

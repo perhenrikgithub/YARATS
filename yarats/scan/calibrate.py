@@ -41,7 +41,7 @@ from .rules import DEFAULT, Thresholds
 
 STROKES = ("strong", "normal", "faint", "very faint", "tick", "x only", "sloppy", "erased")
 LENIENT = ("very faint", "tick", "x only", "sloppy", "erased")     # the letter or the TA, never another
-DEFAULT_FOLDER = Path(__file__).resolve().parents[2] / "tests" / "images"
+DEFAULT_FOLDER = Path(__file__).resolve().parents[2] / "tests" / "scans"
 
 
 def load_cases(folder: Path = DEFAULT_FOLDER) -> list[dict]:
