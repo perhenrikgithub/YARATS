@@ -13,7 +13,6 @@ if not shutil.which("pdflatex"):
 
 from fastapi.testclient import TestClient
 
-from yarats.build_sheets import build
 from yarats.web import auth
 from yarats.web.app import create_app
 
@@ -21,10 +20,10 @@ from .conftest import PASSWORD, sign_in
 
 
 @pytest.fixture
-def site(filled_rat, roster, tmp_path):
+def site(built_class, tmp_path):
     """A site with course "test" (from the filled RAT, sheets built) and an empty
     course "other"; a fresh client and the sheet ids."""
-    res = build(filled_rat, roster, tmp_path / "out")
+    res, filled_rat = built_class, built_class["rat"]
     app = create_app(tmp_path / "data", rat_path=filled_rat, key_path=res["key"])
     app.state.yarats.store.add_course("other", "OTHER", "2027V", "Another course")
     auth.BY_EMAIL._failures.clear()

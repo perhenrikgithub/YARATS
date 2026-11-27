@@ -1,4 +1,7 @@
-# The website: scanned PDFs
+# The website
+
+How the site works, for whoever runs it. Staff see the same in short in the site's
+*Help* tab.
 
 ```
 yarats-web adduser you@example.com --name "Your Name" --site-admin     # once: asks for a password
@@ -25,9 +28,9 @@ per course:
 
 | Role | May |
 | --- | --- |
-| TA | upload scans, review, mark students without a sheet, download results |
-| Admin (course responsible) | the same, and add or remove staff, change roles, add RATs, close RATs |
-| Site admin | create and delete courses; admin on every course |
+| TA | upload scans, review, mark students without a sheet, print sheets, download results, see the questions |
+| Admin (course responsible) | the same, and add or remove TAs, upload the roster, write, copy, import and build RATs, fix them and adjust their scoring, close RATs, create courses (becoming their admin), archive a course |
+| Site admin | admin on every course; the only one who makes, changes or removes admins, and who deletes courses |
 
 Nobody sets a password for someone else. Adding a person who has no account
 (*Staff* on the course page) creates one and shows a one-time link, valid 7 days,
@@ -38,9 +41,11 @@ command line with `yarats-web adduser … --site-admin`; `adduser` can also put 
 account on a course (`--course ttm4100-2027v --role admin`).
 
 The home page has a card per course with its open RATs and what is left in each
-(flagged, waiting to be accepted, pages that couldn't be read, not scanned). A site
-admin creates a course there (*Create a course*: code, semester, and optionally
-an icon, a name and its first admin); for others the button is greyed out.
+(flagged, waiting to be accepted, pages that couldn't be read, not scanned). Site
+admins and anyone who is admin on a course create courses there (*Create a
+course*: code, semester, and optionally an icon and a name). An admin who creates a
+course becomes its admin; a site admin may name its first admin instead. For TAs
+the button is greyed out.
 
 A course ends at the bottom of its page (*End the course*), in one of two ways:
 
@@ -78,8 +83,8 @@ that is never printed. Text takes math as on the sheets (`$…$`, `$$…$$`) and
 saves a second after the last change; if another admin saved in between, it stops
 and asks to reload. Problems (an empty text or option, no correct option, a formula
 that isn't closed or doesn't read, a number another RAT has) are listed beside the
-questions and stop *Build sheets*. A question can have one image (PNG or JPG,
-small, half or full width), between its text and its options. *Preview sheet* builds one sample sheet with
+questions and stop *Build sheets*. A question can have one image (PNG or JPG, printed as
+wide as the column), between its text and its options. *Preview sheet* builds one sample sheet with
 the real LaTeX (the questions in the order written) and says how long a sheet is;
 a RAT may run over one A4 sheet (each student's sheet then starts on a new A4
 sheet, and only the first page is scanned). A draft can be deleted. TAs see the
@@ -97,6 +102,13 @@ required and logged; before saving, it says how many scores change and the avera
 before and after. Everything is recomputed at once; the RAT's page then reminds
 that the CSV for Canvas is out of date, and lists scores entered by hand before the
 change (they were given out of the old maximum and stay as they are).
+
+**RATs in Markdown** (course page, admins): *Import .md / .zip* takes any number of
+`.md` files with their images, or `.zip` files of them, and makes each `.md` a
+draft; what it didn't understand is listed per file with line numbers. *Download
+.md* in the editor gives a RAT back in the same syntax (a `.zip` with `images/` when
+it has images), and the course page has an empty template. The syntax is in
+`yarats/ratmd.py` and on the site's help page `/help/markdown`.
 
 **Copying a RAT** (course page, admins): *Copy a RAT* lists the RATs of every
 course you are admin on, archived ones too, the same course code first; the copy

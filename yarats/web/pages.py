@@ -1,6 +1,6 @@
 """HTML pages for course staff.
 
-    /                         your courses (straight to the course if you have one)
+    /                         your courses, a card each
     /courses/<id>             a course: upload scans, its RATs
     /uploads?ids=             reading uploads
     /rats/<id>                a RAT's sheets (sections and progress); /review, /close, CSV

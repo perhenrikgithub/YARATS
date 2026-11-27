@@ -14,6 +14,7 @@ if not shutil.which("pdflatex"):
 
 from fastapi.testclient import TestClient
 
+from yarats.canvas import scores_from_results
 from yarats.web.app import create_app
 
 from . import scan_sim as sim
@@ -23,9 +24,8 @@ COURSE = "test"                    # the filled RAT's file names course code TES
 
 
 @pytest.fixture
-def env(filled_rat, roster, tmp_path):
-    from yarats.build_sheets import build
-    res = build(filled_rat, roster, tmp_path / "out")
+def env(built_class, tmp_path):
+    res, filled_rat = built_class, built_class["rat"]
     key = json.loads(res["key"].read_text())
 
     def make_app(role="ta"):
@@ -46,7 +46,8 @@ def env(filled_rat, roster, tmp_path):
     def pdf(*pages):
         return sim.scanner_pdf([sim.scanner_image(p, rng, angle=float(rng.uniform(-1, 1))) for p in pages])
 
-    return {"make_app": make_app, "key": key, "front": front, "pdf": pdf, "rat": key["rat_id"],
+    return {"make_app": make_app, "key": key, "rat_path": filled_rat, "front": front, "pdf": pdf,
+            "rat": key["rat_id"],
             "back": lambda: sim.render_page(res["pdf"], 2), "scans": tmp_path / "data" / "scans"}
 
 
@@ -124,7 +125,7 @@ def test_upload_review_and_accept(env):
     assert state(c2, sids[0])["image"] and list(env["scans"].glob(f"{sids[0]}-*.jpg"))
 
 
-def test_students_without_a_sheet(env):
+def test_students_without_a_sheet(env, tmp_path):
     c, key = env["make_app"](), env["key"]
     sids = [s["sheet_id"] for s in key["sheets"]]
     upload(c, env["pdf"](env["front"](0)[0]))
@@ -142,6 +143,10 @@ def test_students_without_a_sheet(env):
     assert progress(c, env["rat"])["finished"] == 3
     csv = c.get(f"/rats/{env['rat']}/export.csv").text
     assert "Marked 0" in csv and ",9," in csv
+    (tmp_path / "scores.csv").write_text(csv, encoding="utf-8")
+    ids = [s["student"]["id"] for s in env["key"]["sheets"]]          # what the Canvas step reads
+    scores = scores_from_results(tmp_path / "scores.csv", 100)
+    assert len(scores) == 3 and (scores[ids[1]], scores[ids[2]]) == (0.0, 9 / 14 * 100)   # the 3 finished
 
     c.post(f"/sheet/{sids[2]}/no-sheet/undo")
     assert state(c, sids[2])["section"] == "not_scanned"
@@ -188,7 +193,7 @@ def test_two_rats_in_one_upload_and_closing(env, tmp_path, roster):
     RAT scanned later is set aside."""
     from yarats.build_sheets import build
     c = env["make_app"]("admin")
-    data = json.loads((tmp_path / "rat.json").read_text())
+    data = json.loads(env["rat_path"].read_text())
     data["rat"]["id"], data["rat"]["title"] = "test-rat-2", "Test RAT 2"
     (tmp_path / "rat2.json").write_text(json.dumps(data))
     res2 = build(tmp_path / "rat2.json", roster, tmp_path / "out2")

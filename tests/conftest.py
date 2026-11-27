@@ -42,6 +42,16 @@ def roster() -> Path:
     return EXAMPLES / "test_roster.json"
 
 
+@pytest.fixture(scope="session")
+def built_class(tmp_path_factory) -> dict:
+    """The filled RAT and the example roster, built once for the whole run (pdflatex
+    takes a couple of seconds): {"rat", "pdf", "key"} paths. Read them, don't change them."""
+    from yarats.build_sheets import build
+    folder = tmp_path_factory.mktemp("class")
+    rat = write_filled_rat(folder)
+    return {"rat": rat, **build(rat, EXAMPLES / "test_roster.json", folder / "out")}
+
+
 PASSWORD = "correct horse battery"
 
 

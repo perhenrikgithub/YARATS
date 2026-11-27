@@ -8,6 +8,7 @@ Canvas).
 yarats/
   latex/yarats-irat.sty       sheet design (LaTeX); scan block geometry lives here
   yarats/ratfile.py           load + validate RAT files and rosters
+  yarats/ratmd.py             RATs as Markdown: the syntax, read and written (help: /help/markdown)
   yarats/key.py               the answer key: what was printed on each sheet
   yarats/latex_text.py        question text -> LaTeX, keeping $...$ math
   yarats/sheet_ids.py         random sheet ids with a check character
@@ -17,14 +18,19 @@ yarats/
                               scanned stack, images for the TA, calibrate: report on tests/images)
   yarats/grading.py           printed letters -> canonical options -> points
   yarats/canvas.py            Canvas CSV files: gradebook and group exports in, grade upload out
-  yarats/web/                 website (FastAPI): app, auth (accounts, roles per course), pages,
-                              admin (staff, RATs, courses), courses (icons, deleting after a
-                              day, the home page's cards), api, rats (the RATs and
-                              their keys), uploads (PDFs read in the background), sheets, status,
-                              db (SQLAlchemy models) + migrations (Alembic), store, media;
-                              static/desk.js is the review screen; static/fa is Font
-                              Awesome Free (solid), served from the site
+  yarats/web/                 website (FastAPI): app, auth (accounts, roles per course), pages
+                              (home, course, sheet list, review, help), admin (staff, roster,
+                              building sheets, creating and ending courses), courses (icons,
+                              ending after a day, the home page's cards), editor (writing,
+                              copying and scoring RATs), mdfiles (Markdown import and export),
+                              builds (pdflatex in the background), api, rats (the RATs and
+                              their keys), uploads (PDFs read in the background), sheets,
+                              status, db (SQLAlchemy models) + migrations (Alembic), store,
+                              media; static/desk.js is the review screen, static/editor.js
+                              the RAT editor; static/fa (Font Awesome Free, solid) and
+                              static/katex (KaTeX with mhchem) are served from the site
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)
+  examples/test_example.md    the same RAT in the Markdown syntax
   examples/test_roster.json   four fictional students (teams are numbers)
   tests/                      pytest suite, incl. simulated scanned PDFs (scan_sim.py);
                               tests/demo.py builds a fictional class and its scanned stack
@@ -41,18 +47,30 @@ PDFs are read and rendered with pypdfium2 (no poppler needed).
 
 ```
 pip install -e ".[dev]"      # or just "." to build sheets, ".[web]" for the website
-yarats-build examples/test_example.json examples/test_roster.json -o out
 yarats-web adduser you@example.com --name "Your Name" --site-admin    # the first account
-yarats-web --rat examples/test_example.json --key out/ttm4100-2027v-rat03_key.json
-yarats-scan-pdf scans.pdf --key out/ttm4100-2027v-rat03_key.json   # read a scanned stack
-python -m pytest
+yarats-web                   # the site on http://localhost:8000/ (data in data/)
+python -m pytest             # (the front-end tests need once: cd tests/js && npm install)
 ruff check yarats tests      # lint (no auto-formatting: aligned comments are kept)
 ```
 
-`yarats-build` is the same as `python -m yarats.build_sheets`; `yarats-web` the
-same as `python -m yarats.web`.
+In the site: create a course on the home page, upload its roster from Canvas
+(*Students*), write a RAT (*New RAT*, or *Import .md / .zip*), build and print its
+sheets, then upload the scanned stack on the course page. The site's *Help* tab
+explains the rest; [docs/scanning.md](docs/scanning.md) is the full description.
 
-Output in `out/`: `<rat id>_irat.pdf` (one A4 sheet per student, print duplex),
+Without the site, from the command line:
+
+```
+yarats-build examples/test_example.json examples/test_roster.json -o out
+yarats-scan-pdf scans.pdf --key out/ttm4100-2027v-rat03_key.json   # read a scanned stack
+yarats-web --rat examples/test_example.json --key out/ttm4100-2027v-rat03_key.json
+```
+
+The last line adds a RAT file and the key of its printed sheets to the site (for
+development and the demo, see scanning.md). `yarats-build` is the same as
+`python -m yarats.build_sheets`; `yarats-web` the same as `python -m yarats.web`.
+
+Output of `yarats-build` in `out/`: `<rat id>_irat.pdf` (one A4 sheet per student, print duplex),
 the `.tex` source, and `<rat id>_key.json` with each sheet's id, student, seed,
 question order (π) and option order (σ). The key is what decodes a scan.
 Unfilled questions give a warning and print empty; `--strict` refuses them.
@@ -65,12 +83,14 @@ Unfilled questions give a warning and print empty; `--strict` refuses them.
   versions, thresholds and calibration
 - [docs/canvas.md](docs/canvas.md): roster and teams from Canvas exports, scores back by
   Grades > Import (no API)
-- [docs/scanning.md](docs/scanning.md): the website: accounts and courses, uploading
-  scanned PDFs, review, sections, closing a RAT, a demo class, the database
+- [docs/scanning.md](docs/scanning.md): the website: accounts, roles and courses, writing
+  and importing RATs, uploading scanned PDFs, review, closing a RAT, a demo class, the database
 - [docs/architecture-plan.md](docs/architecture-plan.md): the website (FastAPI, SQLite, Canvas
   by CSV) around the library, running it on campus, phased plan
 - [docs/pdf-scanning-plan.md](docs/pdf-scanning-plan.md): scanned PDFs from the campus
   printers, the RAT editor, the front end, phases
 - [docs/rat-editor-plan.md](docs/rat-editor-plan.md): making RATs in the site (editor,
   preview, Markdown import and export)
-- [docs/code-cleanup-plan.md](docs/code-cleanup-plan.md): the cleanup of 2026-11-16
+
+The plans keep the decisions and their reasons; each starts with a status saying
+what was built and where the build went another way.

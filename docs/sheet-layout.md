@@ -21,6 +21,7 @@
   - `borderline`: a bubble's darkness is within the margin of a cut-off.
   - `unstable`: the row read differently when the sheet was fitted from each
     set of three of the four corner markers.
+  - `rescan`: the sheet was scanned again and this row read differently.
 - Questions fill the rest of the left column, the right column and the back.
 - Change geometry only in `yarats-irat.sty`; `layout.py` reads it from there.
 - Layout versions: the answer key records the layout its sheets were printed

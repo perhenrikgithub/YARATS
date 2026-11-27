@@ -8,10 +8,11 @@ pages upside down. Most sheets are clean; some have a changed answer or an empty
 row (flagged), a few are blank, one has a scuffed QR code (couldn't read), and a few
 students' sheets are missing (not scanned). Then:
 
-    python -m yarats.web --rat examples/test_example.json \
-        --key out/demo/ttm4100-2027v-rat03_key.json --data out/demo/data
+    python -m yarats.web --data out/demo/data adduser you@example.com --name You --site-admin
+    python -m yarats.web --data out/demo/data --rat examples/test_example.json \
+        --key out/demo/ttm4100-2027v-rat03_key.json
 
-and upload out/demo/scans.pdf on the start page.
+then sign in and upload out/demo/scans.pdf on the course page (TTM4100 2027V).
 """
 from __future__ import annotations
 

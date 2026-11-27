@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import and_, delete, func, insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.dialects.sqlite import insert as upsert
 from sqlalchemy.engine import RowMapping
 
@@ -390,9 +390,6 @@ class Store:
     def latest_scan(self, sheet_id: str) -> Row | None:
         return self._one(select(S).where(S.c.sheet_id == sheet_id).order_by(S.c.id.desc()).limit(1))
 
-    def has_answers(self, sheet_id: str) -> bool:
-        return self._one(select(A.c.sheet_id).where(A.c.sheet_id == sheet_id).limit(1)) is not None
-
     def changes(self, sheet_id: str) -> list[Row]:
         return self._all(select(CH, US.c.name.label("user_name")).outerjoin(US, US.c.id == CH.c.user_id)
                          .where(CH.c.sheet_id == sheet_id).order_by(CH.c.id.desc()))
@@ -583,6 +580,3 @@ class Store:
         rows = self._all(select(HO, US.c.name).join(US, US.c.id == HO.c.user_id).where(HO.c.until > now()))
         return {r["sheet_id"]: r for r in rows}
 
-    def release(self, sheet_id: str, user: int) -> None:
-        with self._write() as c:
-            c.execute(delete(HO).where(and_(HO.c.sheet_id == sheet_id, HO.c.user_id == user)))

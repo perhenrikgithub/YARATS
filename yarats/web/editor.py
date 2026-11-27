@@ -1,4 +1,4 @@
-"""Writing a RAT in the site (docs/rat-editor-plan.md, steps 1 and 2).
+"""Writing a RAT in the site (docs/rat-editor-plan.md).
 
     POST /courses/<id>/rats/new   a new draft (the next number, one empty question),
                                   opened in the editor

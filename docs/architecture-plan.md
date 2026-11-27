@@ -1,5 +1,15 @@
 # Architecture and plan
 
+> **Status 2026-11-27.** What exists is described in [scanning.md](scanning.md); this
+> plan keeps the decisions. Phases: 0 (Docker) not started; 1 done, without the
+> generic change-log hook and sqladmin (each sheet's answers and each RAT's text and
+> scoring have their own change log instead); 2 done for the roster, the gradebook
+> upload not; 3, 4 and 6 done (the RAT editor, without a question bank); 5 partly
+> (the scores CSV; the Canvas file is made with `python -m yarats.canvas`); 7 and 8
+> not started. Built differently from the sketch below: `yarats/web/` is flat
+> modules (auth.py, editor.py, …) rather than subpackages, there is no htmx, and a
+> RAT is one JSON document in `rats` rather than question and option tables.
+
 Revised 2026-11-17. Decided: a website in **Python with FastAPI**, data in
 **SQLite**, Canvas by **CSV upload and download** (no API), staff accounts in
 the app (no Feide to start), later on a **campus server** used from PCs on the
@@ -37,7 +47,7 @@ yarats/web/              the website (FastAPI), grows from today's scanning app
   scanning/              TA dashboard, scan, sheets, enter by hand  (today's app)
   trat/                  team sheets, team links, scratchcard, live view
   grades/                results, Canvas download, what changed since the last one
-  templates/, static/    Jinja pages, app.js (scanning), scratchcard.js
+  templates/, static/    Jinja pages, desk.js (review), editor.js, scratchcard.js
 ```
 
 Rule: `yarats/` never imports from `yarats/web/`. The library stays usable from
@@ -66,7 +76,7 @@ FastAPI leaves accounts, forms and admin to the application. Each is kept small:
   admin go through it, so nothing escapes the log.
 - **Forms**: Jinja templates posting to routes that validate with Pydantic; htmx
   for partial updates (lists, live view, inline edits). No front-end build step.
-  Plain scripts only where the browser does real work: scanning (`app.js`, with
+  Plain scripts only where the browser does real work: review (`desk.js`, with
   its jsdom test), the scratchcard, the KaTeX preview.
 - **Scratch check**: `BEGIN IMMEDIATE` (SQLite serialises writers) and a unique
   constraint on (team, RAT, question, attempt). The phone sends the row state it
@@ -141,9 +151,8 @@ same Docker Compose setup, or `yarats-web` directly, on localhost.
 
 ## Plan
 
-> **2026-11-21:** scanned PDFs from the campus printers become the main TA flow,
-> at a PC; on 2026-11-22 the phone-camera scanning was dropped. [pdf-scanning-plan.md](pdf-scanning-plan.md)
-> has the new phase order; the table below still describes the content of
+> **2026-11-21:** scanned PDFs from the campus printers became the TA flow, at a
+> PC. [pdf-scanning-plan.md](pdf-scanning-plan.md) has the new phase order; the table below still describes the content of
 > accounts, course data, Canvas and the tRAT.
 
 Each phase ends with something usable in class, and today's scanning keeps

@@ -11,7 +11,9 @@ Columns `name, canvas_user_id, login_id, sections, group_name, canvas_group_id`
 (plus `user_id` where an SIS is used). One row per student; students without a
 group have an empty `group_name`.
 
-Use it directly as the roster when building sheets:
+In the site, upload it under *Students* on the course page: it shows who is new,
+who changed team and who left before saving. On the command line it is the
+roster for `yarats-build`:
 
 ```
 yarats-build examples/test_example.json roster_from_canvas.csv -o out
@@ -45,7 +47,8 @@ python -m yarats.canvas upload --gradebook grades_export.csv \
     --assignment "Individual Quiz Unit 3" --results irat_results.csv -o canvas_upload.csv
 ```
 
-`--results` is the scanning site's *Download results* CSV. The file written:
+`--results` is the scores CSV from a RAT's page in the site (*Download results*).
+This step isn't in the site yet. The file written:
 
 - keeps the gradebook's own identity columns (`Student, ID, SIS Login ID, Section`)
   and adds the chosen assignment column with its id, so Canvas fills the existing
@@ -67,13 +70,16 @@ Files with special characters should be UTF-8, which is what YARATS writes.
 
 ## Weighting
 
+Planned with the tRAT, which isn't built: today YARATS exports only the iRAT.
+
 The final grade is computed in Canvas, not in YARATS. Put the *Individual Quiz*
 columns in one assignment group and the *Team Quiz* columns in another, and turn
 on "Weight final grade based on assignment groups" (e.g. 70% and 30%). YARATS
 exports the two columns per RAT and never a weighted total, which Canvas would
 count as one more assignment.
 
-- A student who missed the iRAT gets no tRAT score from YARATS (spec, section 7).
+- A student who missed the iRAT gets no tRAT score from YARATS (decided
+  2026-11-17, see architecture-plan.md).
 - If a tRAT is cancelled but the iRAT was held (rare: normally both are
   cancelled together), YARATS exports each student's iRAT percentage in that
   week's *Team Quiz* column too. The week then counts 70% × iRAT + 30% × iRAT,
@@ -83,6 +89,7 @@ count as one more assignment.
 
 ## Later
 
-The website will do the same from its pages: upload the two exports, link each
-RAT to its *Individual* and *Team* columns, and download one file with both
-(phases 2 and 5 in `docs/architecture-plan.md`).
+The website will do the upload step from its pages: upload the gradebook export,
+link each RAT to its *Individual* and *Team* columns, and download one file with
+both (phase 5 in `docs/architecture-plan.md`). The roster step is in the site
+already.

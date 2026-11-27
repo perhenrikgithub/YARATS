@@ -1,5 +1,10 @@
 # Making RATs in the site: plan
 
+> **Status 2026-11-27: done**, all eight steps below. Changed on the way: images
+> always fill the column (no sizes), questions can't be moved (every sheet is
+> shuffled anyway), and Markdown import came with its own syntax rather than the
+> course's files. [scanning.md](scanning.md) describes what exists.
+
 Drafted 2026-11-26. Replaces "The RAT editor" in
 [pdf-scanning-plan.md](pdf-scanning-plan.md) (phase 3 there).
 
@@ -10,9 +15,9 @@ Today a RAT gets into the site only as a RAT file (`yarats/rat-v1` JSON), on
   sample sheet built with the real LaTeX.
 - **Copy a RAT** from another course or semester (last year's RAT 3), which
   opens as a draft in the same editor.
-- **Import from Markdown**, later: upload a `.md` file (and its images). Waits
-  until the course's own Markdown files are available, so the importer reads
-  their layout (decided 2026-11-26).
+- **Import from Markdown**: upload `.md` files (and their images), or `.zip`
+  files. Planned to wait for the course's own files; built on 2026-11-27 with its
+  own syntax (below).
 
 Uploading a RAT file goes away from the site. The JSON format stays as the way
 a RAT is stored, and for the command line and the tests (`yarats-build`,
@@ -40,18 +45,18 @@ the tRAT settings (the tRAT uses the iRAT's questions), and the Canvas ids.
 | Field | Required | Notes |
 | --- | --- | --- |
 | Text | yes | Plain text with math, as today: `$…$` inline, `$$…$$` display (see [rat-file-format.md](rat-file-format.md)), and `**bold**`, `*italic*` and `` `code` `` (nothing else of Markdown). The same in options. |
-| Image | no | One at most, PNG or JPG, between the text and the options. Size: small, half width or full width. |
+| Image | no | One at most, PNG or JPG, between the text and the options, printed as wide as the column. |
 | Options | yes | 2 to 5, 4 to start with. Each needs text. No letters and no order: they are shuffled per student. |
 | Correct | yes | Exactly one option, marked by clicking its circle. |
 | Note | no | For the authors: an explanation, a source, why an option is wrong. Never printed; copied with the RAT. |
 
 Questions are shuffled per student as well, so their order in the editor doesn't
-matter either. They can still be moved, to keep related ones together while writing.
+matter either, and they can't be moved.
 
 ## Where it starts
 
 On the course page (admins), *Run the course* gets **New RAT** and **Copy a RAT**
-in place of *Add a RAT* (and **Import from Markdown** later).
+in place of *Add a RAT*, and **Import .md / .zip**.
 
 - **New RAT** creates a draft at once (next number, no topic, one empty question)
   and opens the editor. There is no separate "create" form.
@@ -61,10 +66,10 @@ in place of *Add a RAT* (and **Import from Markdown** later).
   draft in this course: next number, the same topic, questions, options, images
   and notes, no date. Nothing of the old course's students or scores comes along.
   Any RAT can be copied, drafts too, and RATs of archived courses.
-- **Import from Markdown** (later) takes a `.md` file, and optionally its images
-  picked together with it. It shows what it found ("10 questions, 1 problem:
-  question 4 has no correct option") and opens the draft in the editor. Problems
-  don't stop the import; they show in the editor like any other.
+- **Import .md / .zip** takes `.md` files with their images, or `.zip` files, and
+  makes each `.md` a draft. One that imports cleanly opens in the editor; otherwise
+  a page lists per file what wasn't understood, with line numbers. Problems such as
+  a missing correct option don't stop the import; they show in the editor.
 
 Drafts are listed on the course page as today, and on the home page card as
 *No sheets yet*. A draft can be deleted; a RAT with sheets can't.
@@ -76,7 +81,7 @@ Drafts are listed on the course page as today, and on the home page card as
 │ RAT 4 · Transport    │ RAT 4                                                     │
 │ Draft · Saved ✓      │ Number [ 4 ]  Topic [ Transport layer      ]  Date [    ] │
 │                      │                                                           │
-│ Questions 9 / 20     │ 1 ───────────────────────────────────────────── ↑ ↓ 🗑    │
+│ Questions 9 / 20     │ 1 ─────────────────────────────────────────────────── 🗑    │
 │  1 ✓ Which layer…    │ ┌───────────────────────────────────────────────────────┐ │
 │  2 ✓ A TCP segment…  │ │ If $R = \frac{1}{2}$ and $k = 4$, then $n$ is         │ │
 │  3 ! If R = ½ and…   │ └───────────────────────────────────────────────────────┘ │
@@ -87,7 +92,7 @@ Drafts are listed on the course page as today, and on the home page card as
 │  3: no correct option│   ○ [ $\infty$             ]  ∞                           │
 │                      │   [ + Option ]   Options are shuffled on every sheet.     │
 │ [ Preview sheet ]    │                                                           │
-│ [ Build sheets ]     │ 2 ───────────────────────────────────────────── ↑ ↓ 🗑    │
+│ [ Build sheets ]     │ 2 ─────────────────────────────────────────────────── 🗑    │
 │ [ Download .md ]     │ …                                                         │
 └──────────────────────┴───────────────────────────────────────────────────────────┘
 ```
@@ -103,7 +108,7 @@ Drafts are listed on the course page as today, and on the home page card as
   leaves the question with a problem until another is marked.
 - **Problems** lists everything that stops *Build sheets*, each a link to its
   field: an empty text or option, no correct option, an odd number of `$`, a
-  KaTeX error, an image that is missing, more than 20 questions. The question
+  number another RAT has; the editor adds the formulas KaTeX can't read. The question
   list marks each question ✓ or !.
 - **Saved as you type**: a second after the last keystroke the whole RAT is
   saved, and the sidebar says *Saving…* / *Saved*. Two admins editing the same
@@ -247,9 +252,9 @@ If $R = \frac{1}{2}$ and $k = 4$, then $n$ is
   without the fields listed as gone above). Everything that builds sheets,
   grades and scans already reads that format, so the editor only has to write
   it. New columns on `rats`: `number`, `revision` (raised on every save; the
-  "changed by someone else" check), `updated_by`. New table `rat_images`
-  (RAT, file, type, size); the files go in `data/images/`, and are deleted with
-  the RAT or its course. Questions and options get their own tables only if a
+  "changed by someone else" check), `updated_by`. Images are files in
+  `data/images/<rat id>/` named in the document (no table), deleted with the RAT
+  or its course. Questions and options get their own tables only if a
   question bank comes later.
 - **Routes**:
   - `POST /courses/<id>/rats/new` creates the draft and opens `/rats/<id>/edit`.
@@ -258,8 +263,8 @@ If $R = \frac{1}{2}$ and $k = 4$, then $n$ is
   - `POST /api/rats/<id>/images` uploads an image.
   - `POST /rats/<id>/preview` builds the sample sheet, which `GET` then serves.
   - `POST /courses/<id>/rats/copy` copies a RAT (with its images) into the course as a draft.
-  - `POST /courses/<id>/rats/import` takes the Markdown (later).
-  - `GET /rats/<id>/export.md` gives the Markdown back.
+  - `POST /courses/<id>/rats/import` takes the Markdown (`mdfiles.py`).
+  - `GET /rats/<id>/markdown` gives the Markdown back; `GET /courses/<id>/rats/template.md` an empty one.
   - `POST /rats/<id>/delete` removes a draft.
 - **Sheets**: images need `\includegraphics` in `yarats-irat.sty` and
   `build_sheets.py` (which ignores `image` today); the build copies the RAT's
@@ -271,15 +276,15 @@ If $R = \frac{1}{2}$ and $k = 4$, then $n$ is
 - **Text formatting**: `latex_text.py` turns `**…**`, `*…*` and `` `…` `` into
   `\textbf`, `\emph` and `\texttt`, outside math; the editor's preview does the
   same. A test pins that both agree on the tricky cases (`*` in math, `\*`).
-- **Markdown** (later): `yarats/markdown.py`, both ways (import and export), and
-  a test that an export imports back unchanged.
+- **Markdown**: `yarats/ratmd.py`, both ways (import and export), and a test that
+  an export imports back unchanged; the routes in `yarats/web/mdfiles.py`.
 
 ## Steps
 
 | # | Step | Done when |
 | --- | --- | --- |
 | 1 | Server side: draft creation, save with revision and validation, problems, delete a draft; *Add a RAT* (JSON upload) removed | A RAT can be made and changed through the API |
-| 2 | The editor: fields, notes, bold/italic/code, KaTeX preview, problems, autosave, reordering | A RAT is written in the site and its sheets built without touching a file |
+| 2 | The editor: fields, notes, bold/italic/code, KaTeX preview, problems, autosave | A RAT is written in the site and its sheets built without touching a file |
 | 3 | Copy a RAT | Last semester's RAT 3 is this semester's draft RAT 3 in two clicks |
 | 4 | Preview sheet, and the page count (also on *Build sheets*) | LaTeX errors and a sheet's length show before printing |
 | 5 | Images: upload, in the preview and on the sheets | A question with a figure prints and scans |
@@ -289,7 +294,7 @@ If $R = \frac{1}{2}$ and $k = 4$, then $n$ is
 
 Steps 1 and 2 together replace *Add a RAT*; the rest can follow in any order.
 
-**Status 2026-11-26: steps 1 to 7 are done** (Markdown waits for the course's files).
+**Status 2026-11-27: steps 1 to 8 are done.**
 Images: PNG or JPG, one per question, printed as wide as the column (sizes dropped 2026-11-27),
 kept in `data/images/<rat id>/`; copied with the RAT, kept when its course is archived.
 

@@ -1,10 +1,16 @@
 # PDF scanning and the RAT editor: plan
 
+> **Status 2026-11-27.** Phases 1 to 3 are done (the editor in
+> [rat-editor-plan.md](rat-editor-plan.md), Markdown import too). Next: phase 4,
+> calibrating the reader on real printer scans (the testbed in `tests/scans/`),
+> then phase 5, the server. Built differently from the sketches below: there is
+> no single start page but a home page with a card per course and a page per
+> course (upload, RATs, *New RAT*), no htmx, and a RAT is one JSON document rather
+> than question and option tables. [scanning.md](scanning.md) describes what exists.
+
 Drafted 2026-11-21. The campus printers can feed a whole stack of sheets
 through their scanner in a minute or two. That makes **uploading one PDF of
-scanned iRATs** the way TAs get sheets into YARATS, at a PC. (The earlier
-phone-camera scanning was dropped on 2026-11-22; it is in git history up to
-commit de346c8.)
+scanned iRATs** the way TAs get sheets into YARATS, at a PC.
 
 The service ends up on a server (see [architecture-plan.md](architecture-plan.md)).
 Personal sheets are built from a RAT and a roster, so the server has to hold the
@@ -160,8 +166,8 @@ and uploads.
 
 | | A. Server pages + plain JS modules *(chosen)* | B. TypeScript single-page app (Svelte or React, Vite) |
 | --- | --- | --- |
-| Most pages | Jinja + htmx, as today | Components calling a JSON API |
-| Editor and review | Two ES modules (like today's `app.js`), KaTeX vendored | Components, typed state |
+| Most pages | Jinja templates (htmx was planned, not needed) | Components calling a JSON API |
+| Editor and review | Two plain scripts (`desk.js`, `editor.js`), KaTeX vendored | Components, typed state |
 | Build step | None | `npm run build`, a Node stage in the Docker build |
 | Languages to maintain | Python (+ a little JS) | Python + TypeScript, API contract between them |
 | Tests | pytest + the existing jsdom setup | pytest + Vitest/Playwright |
@@ -217,24 +223,9 @@ until phase 3.
 | 5 | Server | Docker Compose and the campus VM (architecture plan, "Running it") | The site runs on campus with real data |
 | later | | Markdown import; Canvas; tRAT | |
 
-**Phase 1, status 2026-11-21:** done, apart from what needs phase 2: holding a
-sheet for one TA while another reviews (needs logins) and closing a RAT (needs
-several RATs). Until phase 2 there are no accounts: anyone with the access link
-can upload and review, and forms have no CSRF protection. Use test data only.
-
-**2026-11-22:** the phone-camera flow is removed; the site is for scanned PDFs only.
-Phase 2 has started: the database is SQLAlchemy with Alembic migrations, RATs and
-their answer keys are in it, each RAT has its own sheet list and review queue, an
-upload is sorted into RATs by the sheets' QR codes, and a RAT can be closed
-(its scan images and, once nothing open is in them, its uploaded PDFs are
-deleted). Later the same day: accounts and courses. Each RAT belongs to a course,
-people have a role per course (admin: course responsible; TA), admins add staff
-(by one-time password links) and add RATs from their files, site admins create
-courses. Sign-in with sessions and CSRF protection replaces the access code.
-Then the rest of phase 2: the course roster from the Canvas group export (with a
-preview of what changes), building a RAT's sheets in the site (and late joiners'
-sheets on their own), and review holds so two TAs don't review the same sheet.
-**Phase 2 is done.** Next: phase 3, the RAT editor.
+Done: phase 1 on 2026-11-21; phase 2 on 2026-11-22 (the database with migrations,
+several RATs, accounts and courses, the roster from Canvas, building sheets in the
+site, review holds); phase 3 on 2026-11-26 and 27 ([rat-editor-plan.md](rat-editor-plan.md)).
 
 Phase 4 can move up as soon as a printer is available. It changes thresholds,
 not code, so it fits between any two phases. It must come before the first real
