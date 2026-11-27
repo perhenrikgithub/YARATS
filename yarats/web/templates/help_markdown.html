@@ -1,0 +1,86 @@
+{% extends "base.html" %}{% set active = "help" %}
+{% block title %}RATs in Markdown{% endblock %}
+{% block content %}
+<article class="card prose">
+<h1>RATs in Markdown</h1>
+<p>A RAT can be written in any text editor and imported (<i>Import .md</i> on the course page), and every RAT can
+  be downloaded the same way (<i>Download .md</i> in the editor). It reads well on GitHub and in Obsidian too.
+  To start from scratch, download the <i>Markdown template</i> on the course page. Several RATs can be
+  imported at once (<a href="#importing">Importing</a>).</p>
+
+<h2>Example</h2>
+<pre class="mdexample">{% raw %}# RAT 4 · Transport layer
+date: 2027-02-10
+
+## 1
+Which layer delivers data **between processes**?
+
+- [ ] Network layer
+- [x] Transport layer
+- [ ] Link layer
+- [ ] Application layer
+
+> Note for the staff, never printed: chapter 3.1.
+
+## 2
+With a window of $N = 4$ and $k = 3$ bits, the sender can have
+
+![](window.png)
+
+- [x] 4 segments outstanding
+- [ ] $2^k$ segments
+    outstanding
+- [ ] one segment{% endraw %}</pre>
+
+<h2>The rules</h2>
+<table>
+  <tr><th><code># RAT 4 · Topic</code></th><td>The first line: number and topic. The number is used if it's free in the
+    course, otherwise the next one.</td></tr>
+  <tr><th><code>date: 2027-02-10</code></th><td>Optional, below the title.</td></tr>
+  <tr><th><code>## …</code></th><td>Starts a question. The rest of the line is ignored: the order is what counts.</td></tr>
+  <tr><th>text</th><td>Every line up to the options. Line breaks are kept.</td></tr>
+  <tr><th><code>- [x]</code> <code>- [ ]</code></th><td>The options, 2 to 5. <code>[x]</code> is the correct one. A line
+    indented by two or more spaces continues the option above.</td></tr>
+  <tr><th><code>&gt; …</code></th><td>The question's note. Never printed.</td></tr>
+  <tr><th><code>![](file.png)</code></th><td>One image per question, on its own line before the options. Printed as wide
+    as the column.</td></tr>
+  <tr><th><code>&lt;!-- … --&gt;</code></th><td>A comment, ignored.</td></tr>
+</table>
+
+<h2>In the text</h2>
+<table>
+  <tr><th><code>$x^2$</code> <code>$$…$$</code></th><td>Math, inline and on its own line. <code>\ce{H2O}</code> for chemistry.</td></tr>
+  <tr><th><code>**bold**</code> <code>*italic*</code> <code>`code`</code></th><td>Nothing else of Markdown is printed.</td></tr>
+  <tr><th><code>\$</code> <code>\*</code> <code>\`</code></th><td>A plain dollar sign, star or backtick.</td></tr>
+  <tr><th><code>\#</code> <code>\-</code> <code>\&gt;</code></th><td>At the start of a line: a text line that would
+    otherwise be read as a question, an option or a note.</td></tr>
+</table>
+
+<h2 id="importing">Importing</h2>
+<p><i>Import .md / .zip</i> on the course page. <b>Every .md file becomes its own draft</b>, so several RATs can be
+  imported at once. Choose any of:</p>
+<ul>
+  <li>one or more <b>.md files</b>, together with the images they use;</li>
+  <li>one or more <b>.zip files</b>, with any number of .md files and their images inside.</li>
+</ul>
+<p>A .zip can be laid out like this, which is also what <i>Download .md</i> gives for a RAT with images.
+  Unzip it, edit, and compress the folder again (on a Mac: right-click › Compress):</p>
+<pre class="mdexample">rats.zip
+├── rat01.md
+├── rat02/
+│   ├── rat02.md              ![](images/mpls.png)
+│   └── images/
+│       └── mpls.png
+└── rat03.md</pre>
+<p>An image is looked for at its path from the .md file, then by its file name anywhere in the same .zip (or
+  among the files chosen with it). PNG or JPG, up to 5 MB each. A .md that can't be read is reported and the
+  others are still imported. Numbers: each RAT keeps the number in its title if that is free in the course,
+  otherwise it gets the next free one. At most 30 RATs per import.</p>
+
+<h2>What isn't in the file</h2>
+<p>The scoring adjustments made after a RAT (extra options that give the point, questions that don't count), the
+  change log and anything about students. An import always starts as a draft.</p>
+<p class="fine">Anything not understood is listed with its line number after the import, and the rest is
+  imported.</p>
+</article>
+{% endblock %}

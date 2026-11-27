@@ -23,8 +23,8 @@
   <form class="card upload" method="post" action="/courses/{{ course.id }}/uploads" enctype="multipart/form-data" id="upload">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <h2>Upload scans</h2>
-    <p class="meta">PDFs from the printer's scanner, one or several. Pages can be in any order and any way up;
-      each sheet says whose it is and which of {{ course.code }}'s RATs it belongs to.</p>
+    <p class="meta">PDFs from the printer's scanner, one or several. Pages can be in any order and any way up. Each sheet
+      says whose it is and which RAT it belongs to.</p>
     <label class="drop" for="files">
       <span class="big">Drop PDFs here</span>
       <span>or click to choose files</span>
@@ -56,12 +56,22 @@
   {% if role == 'admin' %}
   <div class="card">
     <h2>Run the course</h2>
-    <div class="actions">
+    <div class="actions runrow">
       <form method="post" action="/courses/{{ course.id }}/rats/new"><input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn primary" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i>New RAT</button></form>
       <a class="btn" href="/courses/{{ course.id }}/rats/copy" title="From this or another course or semester, archived ones too">
         <i class="fa-solid fa-copy" aria-hidden="true"></i>Copy a RAT</a>
+      <form method="post" action="/courses/{{ course.id }}/rats/import" enctype="multipart/form-data" class="importmd">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="btn" title="One or more .md files with their images, or .zip files: each .md becomes a draft">
+          <i class="fa-solid fa-file-import" aria-hidden="true"></i>Import .md / .zip
+          <input type="file" name="files" accept=".md,.markdown,.txt,.zip,image/png,image/jpeg" multiple hidden
+            onchange="this.form.submit()"></label>
+      </form>
     </div>
+    <p class="fine"><i>Import</i> takes .md files with their images, or .zip files, several at once: each .md
+      becomes a draft. Writing from scratch? Start from <a href="/courses/{{ course.id }}/rats/template.md" download>the
+        Markdown template</a>. <a href="/help/markdown">The syntax and the .zip layout</a>.</p>
     <div class="actions">
       <a class="btn" href="/courses/{{ course.id }}/students"><i class="fa-solid fa-users" aria-hidden="true"></i>Students</a>
       <a class="btn" href="/courses/{{ course.id }}/staff"><i class="fa-solid fa-user-shield" aria-hidden="true"></i>Staff</a>

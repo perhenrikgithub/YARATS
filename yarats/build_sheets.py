@@ -27,8 +27,6 @@ from .layout import load_layout
 from .ratfile import Rat, Student, load_rat, load_roster
 from .sheet_ids import display, new_sheet_id, qr_payload
 
-IMAGE_WIDTHS = {"small": 0.35, "half": 0.6, "full": 1.0}     # share of the column width
-
 
 def copy_images(rat: Rat, source: Path, target: Path) -> None:
     """Put the RAT's images next to the .tex that \\includegraphics reads them from."""
@@ -69,8 +67,7 @@ def render_sheet(rat: Rat, sheet: KeySheet) -> str:
     for q in sheet.questions:
         question = rat.questions[q.question_id]
         by_id = {o.id: o for o in question.options}
-        image = (f"[\\iratimage{{{IMAGE_WIDTHS.get(question.image_size, 0.6)}}}{{{question.image}}}]"
-                 if question.image else "")
+        image = f"[\\iratimage{{{question.image}}}]" if question.image else ""
         lines.append(f"  \\begin{{iratquestion}}{image}{{{to_latex(question.stem)}}}")
         for oid in q.options:
             lines.append(f"    \\opt{{{to_latex(by_id[oid].text)}}}")

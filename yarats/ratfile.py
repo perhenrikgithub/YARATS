@@ -41,7 +41,6 @@ class Question:
     tags: list[str] = field(default_factory=list)
     image: str | None = None
     note: str = ""                    # for the authors; never printed
-    image_size: str = "half"          # small, half, full (of the text width)
     accepted: list[str] = field(default_factory=list)   # scoring adjusted: the options giving the point
     counts: bool = True               # scoring adjusted: False = the question doesn't count
     scoring_reason: str = ""
@@ -107,7 +106,7 @@ def parse_rat(data: dict, strict: bool = False) -> Rat:
             raise RatFileError(f"{where}: correct option '{correct}' is not one of {ids}")
         accepted = [a for a in q.get("accepted") or [] if a in ids]
         question = Question(qid, q.get("stem", ""), opts, correct, q.get("tags", []), q.get("image"),
-                            q.get("note") or "", q.get("image_size") or "half", accepted,
+                            q.get("note") or "", accepted,
                             bool(q.get("counts", True)), q.get("scoring_reason") or "")
         for text in [question.stem] + [o.text for o in opts]:
             if unbalanced_dollars(text):

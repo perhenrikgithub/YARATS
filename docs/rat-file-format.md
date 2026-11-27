@@ -12,7 +12,7 @@ One JSON file per RAT, with the questions it uses:
 | `rat.trat.questions` | `null` = same as the iRAT, or its own list |
 | `rat.trat.scoring` | `first_attempt` (1 point if the first scratch is right) |
 | `rat.weighting` | `irat` + `trat` = 1, e.g. 0.7 / 0.3 |
-| `questions[]` | `id`, `stem`, `options[]` (2–5, each `{id, text}`), `correct` (an option id), `note` (never printed), `image` (a file next to the RAT file) and `image_size` (`small`, `half`, `full`) |
+| `questions[]` | `id`, `stem`, `options[]` (2–5, each `{id, text}`), `correct` (an option id), `note` (never printed), `image` (a file next to the RAT file) (printed as wide as the column) |
 | scoring, set after the RAT | `accepted` (the option ids that give the point, when more than `correct` or another one), `counts` (`false`: the question is left out of points and maximum), `scoring_reason` |
 
 Options have stable ids (`a`, `b`, …) rather than positions, so stored answers

@@ -195,11 +195,17 @@ The correct option itself can also be changed (the key was simply wrong): that i
 - **Later, the tRAT**: the same adjustment will have to apply to the team's
   scratch cards.
 
-## Markdown (later)
+## Markdown
 
-Waits for the course's own Markdown files: the importer should read the layout
-they are written in. Until then, the layout below is a sketch. **Download .md**
-gives the same layout back, for writing elsewhere and for keeping a copy.
+Built on 2026-11-27, before the course's own Markdown files were available, with
+the syntax below (`yarats/ratmd.py`, `yarats/web/mdfiles.py`; for users:
+/help/markdown). **Import .md** on the course page makes a draft; **Download .md**
+in the editor gives the same syntax back (a .zip with `images/` when the RAT has
+images). [examples/test_example.md](../examples/test_example.md) is the example RAT
+in this syntax. Beyond the sketch: `>` lines are the note, an option continues on
+lines indented by two spaces, `<!-- -->` is a comment, and a text line that would
+read as a question, option or note starts with `\`. The scoring adjustments are
+not in the file.
 
 ```markdown
 # RAT 4 · Transport layer
@@ -216,7 +222,7 @@ Which layer is responsible for end-to-end delivery between processes?
 ## 2
 If $R = \frac{1}{2}$ and $k = 4$, then $n$ is
 
-![](figures/sliding-window.png){width=half}
+![](figures/sliding-window.png)
 
 - [x] 8
 - [ ] 4
@@ -229,7 +235,7 @@ If $R = \frac{1}{2}$ and $k = 4$, then $n$ is
   This is also how GitHub and Obsidian show a checklist, so the file reads well there.
 - The text is everything between the `##` line and the options, including line
   breaks. Math as in the editor.
-- An image is `![](file)`, with `{width=small|half|full}` (half if left out).
+- An image is `![](file)`, printed as wide as the column.
   If the file isn't among the uploaded images, the question gets a "missing
   image" problem and the image can be added in the editor.
 - Anything the importer doesn't understand is reported with its line number,
@@ -279,12 +285,12 @@ If $R = \frac{1}{2}$ and $k = 4$, then $n$ is
 | 5 | Images: upload, in the preview and on the sheets | A question with a figure prints and scans |
 | 6 | Changes after the sheets are built: the locks, fixing text, the change log | A typo found after printing is fixed in the site, logged |
 | 7 | Adjusting the scoring of a question: another correct option, more than one accepted, or not counted, with a reason | Accepting B as well as A after scanning rescores the class, logged with the reason; a question that doesn't count is left out of every student's max |
-| later | Markdown import and export | The course's Markdown files import |
+| 8 | Markdown import and export (2026-11-27) | A downloaded RAT imports back the same |
 
 Steps 1 and 2 together replace *Add a RAT*; the rest can follow in any order.
 
 **Status 2026-11-26: steps 1 to 7 are done** (Markdown waits for the course's files).
-Images: PNG or JPG, one per question, small (35 %), half (60 %) or full column width,
+Images: PNG or JPG, one per question, printed as wide as the column (sizes dropped 2026-11-27),
 kept in `data/images/<rat id>/`; copied with the RAT, kept when its course is archived.
 
 Before that the same day: steps 1 to 4. *New RAT* and the editor replace
@@ -299,7 +305,8 @@ built (step 6: until then the questions are locked once built).
 ## Decided on 2026-11-26
 
 - Text: `**bold**`, `*italic*` and `` `code` `` work, in the editor and on the sheets.
-- Markdown import waits for the course's Markdown files.
+- Markdown import waited for the course's Markdown files; built on 2026-11-27 with
+  its own syntax instead (the course's files may need converting to it).
 - RATs can be copied from other courses and semesters.
 - Each question has a note that is never printed.
 - A RAT may run over one A4 sheet; the preview and the build say how long it is.

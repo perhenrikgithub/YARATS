@@ -251,3 +251,8 @@ def not_signed_in(request: Request, _exc: NotSignedIn):
                              "hint": "You are signed out. Reload the page."}, status_code=401)
     target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
     return RedirectResponse(f"/login?next={quote(target)}", status_code=303)
+
+
+def can_create(store, user) -> bool:
+    """Site admins, and anyone who is admin on a course, create courses."""
+    return bool(user["site_admin"]) or "admin" in store.roles(user["id"]).values()

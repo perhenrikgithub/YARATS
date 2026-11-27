@@ -350,10 +350,10 @@ def test_images(site):
     up = c.post(f"/api/rats/{rat_id}/images", files={"image": ("figure.png", png)}).json()
     assert re.fullmatch(r"[0-9a-f]{16}\.png", up["name"]) and c.get(up["url"]).content == png
     doc = filled(c.get(f"/api/rats/{rat_id}").json(), 2)
-    doc["questions"][1].update(image=up["name"], image_size="full")
+    doc["questions"][1].update(image=up["name"])
     c.put(f"/api/rats/{rat_id}", json=doc)
     got = c.get(f"/api/rats/{rat_id}").json()["questions"][1]
-    assert (got["image"], got["image_size"], got["image_url"]) == (up["name"], "full", up["url"])
+    assert (got["image"], got["image_url"]) == (up["name"], up["url"])
     assert c.put(f"/api/rats/{rat_id}", json={**doc, "questions": [
         dict(doc["questions"][0], image="../../secret.png")]}).status_code == 422
 
@@ -368,6 +368,6 @@ def test_images(site):
         build = store.builds(rat_id)[0]["id"]
         assert app.state.yarats.builds.wait(build) == "done"
         tex = (app.state.yarats.builds.folder / str(build) / "sheets.tex").read_text()
-        assert rf"\begin{{iratquestion}}[\iratimage{{1.0}}{{{up['name']}}}]" in tex
+        assert rf"\begin{{iratquestion}}[\iratimage{{{up['name']}}}]" in tex
     assert c.post(f"/rats/{copied}/delete", follow_redirects=False).status_code == 303
     assert not (app.state.yarats.data / "images" / copied).exists()

@@ -57,6 +57,7 @@ function setup(start = doc(), reply = null) {
 {
   const { w, ed, $, $$, type, puts } = setup();
   assert.equal($("#ed-count").textContent, "1 / 20");
+  assert.ok(!$("#editor").textContent.includes("null"), "no stray null");
   assert.match($("#ed-problems").textContent, /No correct option marked/);
   type($('[data-field="q:q01:text"]'), "If $R = 2$ then");
   assert.match($('[data-field="q:q01:text"]').parentElement.querySelector(".preview").innerHTML, /katex/);
@@ -74,8 +75,8 @@ function setup(start = doc(), reply = null) {
   assert.equal($$(".edq").length, 2);
   assert.equal(w.document.activeElement.dataset.field, "q:q02:text");
   type($('[data-field="q:q02:text"]'), "Second");
-  $$('[aria-label="Move up"]')[1].click();
-  assert.equal(ed.doc.questions[0].id, "q02");
+  assert.equal($('[aria-label="Move up"]'), null, "no moving: every sheet is shuffled");
+  ed.doc.questions.reverse(); ed.render();                              // (the order the tests below expect)
   $$(".edq")[1].querySelector(".edopts > .btn").click();                // a fifth option, then no more
   assert.equal(ed.doc.questions[1].options.length, 5);
   assert.equal($$(".edq")[1].querySelector(".edopts > .btn"), null);

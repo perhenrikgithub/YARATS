@@ -5,7 +5,9 @@
     /uploads?ids=             reading uploads
     /rats/<id>                a RAT's sheets (sections and progress); /review, /close, CSV
     /review/<sheet id>        one sheet; the flagged ones one after another
+    /help                     how to use the site (who can do what)
     /help/scanning            how to scan on the printers
+    /help/markdown            the Markdown syntax for RATs
 
 Forms post here for uploads, Mark as 0 / Sheet missing, assigning a page nobody
 could identify, and closing a RAT (admins). Plus scan images, only for the
@@ -19,7 +21,7 @@ import io
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
-from .auth import csrf_protect, require_course, require_user, role_in
+from .auth import can_create, csrf_protect, require_course, require_user, role_in
 from .context import Context, ctx
 from .courses import DEFAULT_ICON, ICONS
 from .db import now
@@ -47,7 +49,7 @@ def favicon():
 # ---- courses and uploads ---------------------------------------------------------
 def home_page(request: Request, status: int = 200, **values) -> HTMLResponse:
     """The home page: a card per course with what is left to do in its RATs, and
-    (site admins) the form for creating a course, open when `values` has `form`."""
+    (site admins and course admins) the form for creating a course, open when `values` has `form`."""
     c = ctx(request)
     user = require_user(request)
     roles = c.store.roles(user["id"])
@@ -56,7 +58,8 @@ def home_page(request: Request, status: int = 200, **values) -> HTMLResponse:
     return c.templates.TemplateResponse(request, "home.html", {
         "cards": [k for k in cards if not k["course"]["archived_at"]],
         "archived": [k for k in cards if k["course"]["archived_at"]], "roles": roles, "active": "courses",
-        "icons": ICONS, "default_icon": DEFAULT_ICON, "form": None, "error": "", "note": "", "link": "",
+        "icons": ICONS, "default_icon": DEFAULT_ICON,
+        "can_create": can_create(c.store, user), "form": None, "error": "", "note": "", "link": "",
         **values}, status_code=status)
 
 
@@ -135,10 +138,30 @@ def uploads_page(request: Request, ids: str = "", error: str = ""):
                 course=course)
 
 
+@router.get("/help", response_class=HTMLResponse)
+def help_page(request: Request):
+    """How to use the site: the same for everyone, each task marked with who can do it."""
+    c = ctx(request)
+    user = require_user(request)
+    roles = c.store.roles(user["id"])
+    courses = {co["id"]: co for co in c.store.courses()}
+    mine = set(roles.values()) | ({"admin", "site"} if user["site_admin"] else set())
+    my_courses = [{"code": courses[cid]["code"], "semester": courses[cid]["semester"], "role": role}
+                  for cid, role in sorted(roles.items()) if cid in courses]
+    return page(request, c, "help.html", mine=mine, my_courses=my_courses,
+                role_names={"ta": "TA", "admin": "Admin", "site": "Site admin"})
+
+
 @router.get("/help/scanning", response_class=HTMLResponse)
 def scanning_help(request: Request):
     require_user(request)
     return page(request, ctx(request), "help_scanning.html")
+
+
+@router.get("/help/markdown", response_class=HTMLResponse)
+def help_markdown(request: Request):
+    require_user(request)
+    return page(request, ctx(request), "help_markdown.html")
 
 
 # ---- a RAT ---------------------------------------------------------------------

@@ -51,7 +51,7 @@ def test_sign_in_and_out(site):
     sign_in(c, "ta@example.com", course="test")
     home = c.get("/").text                               # a card per course, the TA's one only
     assert 'href="/courses/test"' in home and 'href="/courses/other"' not in home
-    assert "Needs the site admin role" in home and 'action="/admin/courses"' not in home
+    assert "Needs the admin role on a course" in home and 'action="/admin/courses"' not in home
     page = c.get("/courses/test").text
     assert "Ta" in page and "Sign out" in page
     c.post("/logout", data={"csrf": csrf_of(page)})
@@ -144,7 +144,7 @@ def test_adding_a_ta_and_the_password_link(site):
                                       "csrf": token}, follow_redirects=False).status_code == 303
 
     # adding someone who has an account: no link, just the role
-    r = admin.post("/courses/test/staff", data={"email": "new.ta@example.com", "role": "admin"})
+    r = admin.post("/courses/test/staff", data={"email": "new.ta@example.com", "role": "ta"})
     assert "already has an account" in r.text and "/invite/" not in r.text
 
 
@@ -170,17 +170,54 @@ def test_password_links_reach_no_further_than_the_admin(site):
 
 
 def test_a_course_keeps_an_admin(site):
+    root = site["client"]()
+    sign_in(root, "root@example.com", site_admin=True)
     admin = site["client"]()
     me = sign_in(admin, "boss@example.com", course="test", role="admin")
-    r = admin.post(f"/courses/test/staff/{me}", data={"role": "ta"})
+    r = root.post(f"/courses/test/staff/{me}", data={"role": "ta"})
     assert r.status_code == 409 and "at least one admin" in r.text
     other = sign_in(site["client"](), "second@example.com", course="test", role="admin")
-    assert admin.post(f"/courses/test/staff/{other}", data={"role": "remove"},
-                      follow_redirects=False).status_code == 303
+    assert root.post(f"/courses/test/staff/{other}", data={"role": "remove"},
+                     follow_redirects=False).status_code == 303
     assert "second@example.com" not in admin.get("/courses/test/staff").text
     page = admin.get("/courses/test/staff").text
-    assert "Remove from course" not in page and 'value="remove"' in page and "data-confirm" in page
     assert "The roles" in page and "The course responsible" in page
+
+
+def test_only_site_admins_make_admins(site):
+    admin = site["client"]()
+    me = sign_in(admin, "boss@example.com", course="test", role="admin")
+    ta = sign_in(site["client"](), "ta@example.com", course="test")
+    other = sign_in(site["client"](), "second@example.com", course="test", role="admin")
+    page = admin.get("/courses/test/staff").text
+    assert "Add a TA" in page and 'value="admin"' not in page            # no role choice, no admin option
+    assert page.count('value="remove"') == 1                            # the TA's Remove only
+    r = admin.post("/courses/test/staff", data={"email": "x@example.com", "name": "X", "role": "admin"})
+    assert r.status_code == 403
+    for uid, role in ((ta, "admin"), (other, "ta"), (other, "remove"), (me, "ta")):
+        assert admin.post(f"/courses/test/staff/{uid}", data={"role": role}).status_code == 403
+    assert admin.post(f"/courses/test/staff/{ta}", data={"role": "remove"},
+                      follow_redirects=False).status_code == 303          # a TA can be removed
+    root = site["client"]()
+    sign_in(root, "root@example.com", site_admin=True)
+    assert 'value="admin"' in root.get("/courses/test/staff").text
+
+
+def test_course_admins_create_and_archive_but_not_delete(site):
+    store = site["app"].state.yarats.store
+    admin = site["client"]()
+    me = sign_in(admin, "boss@example.com", course="test", role="admin")
+    home = admin.get("/").text
+    assert 'action="/admin/courses"' in home and "admin_email" not in home and "You become its admin" in home
+    r = admin.post("/admin/courses", data={"code": "TTM4200", "semester": "2027V",
+                                          "admin_email": "someone@example.com"})
+    assert "You are its admin" in r.text
+    assert store.roles(me)["ttm4200-2027v"] == "admin" and store.user_by_email("someone@example.com") is None
+    assert admin.post("/courses/ttm4200-2027v/archive", follow_redirects=False).status_code == 303
+    assert admin.post("/courses/test/delete").status_code in (403, 404)
+    ta = site["client"]()
+    sign_in(ta, "ta@example.com", course="test")
+    assert ta.post("/admin/courses", data={"code": "X", "semester": "2027V"}).status_code == 403
 
 
 def test_site_admin_creates_a_course(site):
@@ -222,3 +259,16 @@ def test_adduser_command(tmp_path, capsys):
     assert c.post("/login", data={"email": "root@example.com", "password": PASSWORD, "csrf": token},
                   follow_redirects=False).status_code == 303
     assert c.get("/admin/courses").status_code == 200
+
+
+def test_help_says_who_can_do_what(site):
+    ta = site["client"]()
+    sign_in(ta, "ta@example.com", course="test")
+    page = ta.get("/help").text
+    assert "Using YARATS" in page and "TA on TEST" in page
+    assert 'class="rolechip ta mine"' in page and 'class="rolechip admin mine"' not in page
+    assert "Review keys" in page and 'href="/help/scanning"' in page
+    root = site["client"]()
+    sign_in(root, "root@example.com", site_admin=True)
+    page = root.get("/help").text
+    assert "site admin (admin on every course)" in page and '<th class="mine">Site admin</th>' in page

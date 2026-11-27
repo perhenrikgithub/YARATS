@@ -28,12 +28,14 @@
   <h2>{{ 'Update' if students else 'Add' }} the roster</h2>
   <p class="meta">Download it from Canvas:</p>
   <ol class="path" aria-label="Where to find it in Canvas">
-    <li>People</li><li>Groups</li><li class="yours" title="The group set that holds the teams">your team group set</li>
-    <li>Import</li><li class="last"><i class="fa-solid fa-file-csv" aria-hidden="true"></i>Download Course Roster CSV</li>
+    <li class="yours" title="Your course">Your course</li>
+    <li>People</li>
+    <li>Teams</li>
+    <li>⋮</li>
+    <li class="last"><i class="fa-solid fa-file-csv" aria-hidden="true"></i>Download Group Category Roster CSV</li>
   </ol>
-  <p class="meta">Students are matched on their Canvas id; teams named "Team 3" (or Group, Gruppe, Lag) become 3.
-    You see what changes before anything is saved.</p>
-  <label>Roster file <small>the Canvas group roster (.csv), or a roster .json</small>
+  <p class="meta">Students are matched on their Canvas id. You can see what changes before anything is saved.</p>
+  <label>Roster file
     <input name="roster" type="file" accept=".csv,.json,text/csv,application/json" required></label>
   <div class="actions"><button class="btn primary" type="submit">Show what changes</button></div>
 </form>
@@ -42,8 +44,10 @@
 <div class="pagehead"><h2>{{ students|selectattr("active")|list|length }} students in {{ teams|length }} team{{ 's' if teams|length != 1 }}</h2></div>
 {% if no_team %}
 <div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>{{ no_team|length }} without a team</b>
-  <p class="meta">{% for s in no_team %}{{ s.name }}{{ ", " if not loop.last }}{% endfor %}. Their sheets print without a
-    team; put them in a group in Canvas and upload the roster again.</p></div>
+  <p class="meta">These students was not assigned a team:
+    {% for s in no_team %}{{ s.name }}{{ ", " if not loop.last }}{% endfor %}.
+    Their sheets will print without a team. Put them in a group in Canvas and upload the roster again.</p>
+  </div>
 {% endif %}
 <div class="teamgrid">
 {% for team, members in teams.items() %}

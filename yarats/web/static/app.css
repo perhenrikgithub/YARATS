@@ -184,8 +184,8 @@ details.inline[open] > summary { background: var(--bg); }
 .signout button:hover { background: rgba(255,255,255,.22); }
 .card.narrow { max-width: 420px; margin: 40px auto; }
 .card.narrow.wide-ish { max-width: 640px; }
-.card label:not(.drop) { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 0; }
-.card label:not(.drop) small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.card label:not(.drop):not(.btn) { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 0; }
+.card label:not(.drop):not(.btn) small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
 .card input[type=email], .card input[type=password], .card input:not([type]), .card select {
   display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 15px;
   border: 1px solid var(--line); border-radius: 8px; background: #fff; }
@@ -470,8 +470,42 @@ dialog.pdfview .fine { margin: 0; }
 .changelog .reason { color: var(--ink); font-style: italic; }
 .edimage { margin: 10px 0 0; }
 .edimage.add { display: flex; align-items: center; gap: 8px; }
-.edimage img { display: block; max-width: 100%; max-height: 260px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-.edimage.size-small img { width: 35%; } .edimage.size-half img { width: 60%; } .edimage.size-full img { width: 100%; }
-.imgtools { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
-.imgtools select { min-height: 32px; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; }
-.card .imgtools select { display: inline-block; width: auto; margin: 0; }
+.edimage img { display: block; width: 100%; height: auto; max-height: 360px; object-fit: contain; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; }
+.imgtools { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 6px; }
+
+/* help */
+.helpmain { display: flex; flex-direction: column; gap: 16px; max-width: 860px; line-height: 1.5; }
+.helpmain > .card, .helpmain section.card { margin: 0; }
+.helpmain section > h2, .helpmain .card > h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.helphead p { margin: 6px 0 0; }
+.rolechip { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+            border: 1px solid var(--line); color: var(--muted); background: #fff; white-space: nowrap; }
+.rolechip.mine { background: var(--brand); border-color: var(--brand); color: #fff; }
+.who-can { display: inline-flex; gap: 4px; vertical-align: 2px; }
+.roletable { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+.roletable th, .roletable td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: center; }
+.roletable td:first-child { text-align: left; }
+.roletable thead th { font-size: 13px; color: var(--muted); }
+.roletable thead th.mine { color: var(--brand); }
+.roletable .fa-check { color: var(--ok); }
+.steps { list-style: none; counter-reset: step; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.steps > li { counter-increment: step; position: relative; margin: 0; padding-left: 56px; }
+.steps > li::before { content: counter(step); position: absolute; left: 14px; top: 14px; width: 28px; height: 28px;
+  border-radius: 50%; background: #e6edf6; color: var(--brand); font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+.stephead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.desk .stephead h3 { margin: 0; font-size: 16px; display: flex; gap: 8px; align-items: center; }
+.stephead h3 i { color: var(--brand); width: 18px; }
+.steps p { margin: 6px 0 0; }
+kbd { font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 1px 6px; border: 1px solid var(--line);
+      border-bottom-width: 2px; border-radius: 5px; background: #fff; }
+.keyrow { line-height: 2; }
+#trouble details { border-top: 1px solid var(--line); }
+#trouble details p { margin: 0 0 10px; }
+/* RATs in Markdown */
+.importmd { display: contents; }
+.runrow { align-items: center; }
+.runrow > form:not(.importmd) .btn { width: 100%; }
+pre.mdexample { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+  overflow-x: auto; font-size: 13px; line-height: 1.5; }
+.prose th code { white-space: nowrap; }

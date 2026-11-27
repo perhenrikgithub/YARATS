@@ -1,0 +1,199 @@
+"""RATs as Markdown: the syntax (yarats/ratmd.py), and importing and downloading in the site."""
+import io
+import json
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from yarats.ratmd import MarkdownError, from_markdown, to_markdown
+
+EXAMPLE = Path(__file__).parent.parent / "examples" / "test_example.md"
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
+
+SAMPLE = r"""<!-- written by hand -->
+# RAT 4 · Transport layer
+date: 2027-02-10
+
+## 1
+Which layer is **responsible** for $\frac{1}{2}$?
+
+\- [x] a text line, not an option
+\## not a question
+
+![](figs/layers.png){width=small}
+
+- [ ] Network
+- [x] Transport
+  layer
+- [ ] Link
+
+> note one
+> note two
+
+## anything here
+Second
+- [x] yes
+- [ ] no
+"""
+
+
+def test_reading():
+    r = from_markdown(SAMPLE)
+    assert (r.number, r.topic, r.date, r.warnings) == (4, "Transport layer", "2027-02-10", [])
+    q1, q2 = r.questions
+    assert q1["text"] == ("Which layer is **responsible** for $\\frac{1}{2}$?\n\n"
+                          "- [x] a text line, not an option\n## not a question")
+    assert [o["text"] for o in q1["options"]] == ["Network", "Transport\nlayer", "Link"]
+    assert (q1["correct"], q1["note"], q1["image"]) == ("b", "note one\nnote two", "figs/layers.png")
+    assert (q2["id"], q2["text"], q2["correct"], q2["image"]) == ("q02", "Second", "a", None)
+
+
+def test_what_isnt_understood_is_listed_and_the_rest_read():
+    r = from_markdown("# Untitled\nauthor: me\ndate: soon\n\n## 1\nText\n- [x] a\n- [x] b\nstray\n"
+                      "- [ ] c\n- [ ] d\n- [ ] e\n- [ ] f\n## 2\nNo options\n## 3\n- [ ] only one\n")
+    assert (r.number, r.topic, r.date) == (None, "Untitled", "")
+    assert r.warnings == [
+        "Line 2: not understood before the first question (## starts one); ignored",
+        "Line 3: the date must be YYYY-MM-DD; left out",
+        "Question 1 (line 9): text after the options is ignored (indent it to continue the option above)",
+        "Question 1 (line 5): 6 options: at most 5; the rest are left out",
+        "Question 1 (line 5): 2 options marked [x]: the first is the correct one",
+        "Question 2 (line 14): no options (lines like “- [ ] …”); empty ones are added",
+        "Question 3 (line 16): fewer than 2 options; an empty one is added"]
+    assert [len(q["options"]) for q in r.questions] == [5, 4, 2]
+    assert [q["correct"] for q in r.questions] == ["a", None, None]
+    with pytest.raises(MarkdownError):
+        from_markdown("# RAT 1\nNo questions here.\n")
+
+
+def test_writing_reads_back_the_same():
+    r = from_markdown(SAMPLE)
+    again = from_markdown(to_markdown(r.number, r.topic, r.date, r.questions))
+    assert (again.number, again.topic, again.date, again.questions, again.warnings) == (
+        r.number, r.topic, r.date, r.questions, [])
+    tricky = [{"id": "q01", "text": "# looks like a title\n> looks like a note\n\\# escaped already\n$5",
+               "note": "", "correct": "a",
+               "options": [{"id": "a", "text": "- [x] odd"}, {"id": "b", "text": "b"}],
+               "image": None}]
+    assert from_markdown(to_markdown(None, "", None, tricky)).questions == tricky
+
+
+def test_the_example_rat_is_kept_in_markdown_too():
+    """examples/test_example.md is examples/test_example.json written as Markdown."""
+    data = json.loads(EXAMPLE.with_suffix(".json").read_text())
+    r = from_markdown(EXAMPLE.read_text())
+    assert r.warnings == [] and len(r.questions) == len(data["questions"])
+    for q, src in zip(r.questions, data["questions"]):
+        assert q["text"] == src["stem"].strip()
+        assert [o["text"] for o in q["options"]] == [o["text"] for o in src["options"]]
+        assert q["options"][[o["id"] for o in src["options"]].index(src["correct"])]["id"] == q["correct"]
+
+
+# ---- in the site ------------------------------------------------------------------------
+pytest.importorskip("fastapi")
+from .test_editor import COURSE, site  # noqa: E402,F401  (the fixture)
+
+
+def _import(c, *files):
+    return c.post(f"/courses/{COURSE}/rats/import", files=[("files", f) for f in files],
+                  follow_redirects=False)
+
+
+def test_import_and_download(site):  # noqa: F811
+    c, store = site["admin"], site["store"]
+    md = SAMPLE.replace("Second\n", "Second\n\n![](missing.png)\n")
+    r = _import(c, ("rat4.md", md.encode()), ("layers.png", PNG))
+    assert r.status_code == 200 and "Imported 1 RAT" in r.text and "RAT 4 · Transport layer" in r.text
+    assert "missing.png wasn" in r.text                                   # listed, the rest imported
+    rat_id = f"{COURSE}-rat04"
+    doc = c.get(f"/api/rats/{rat_id}").json()
+    assert (doc["number"], doc["date"], doc["state"], len(doc["questions"])) == (4, "2027-02-10", "draft", 2)
+    q1 = doc["questions"][0]
+    assert c.get(q1["image_url"]).content == PNG
+    assert doc["questions"][1]["image"] is None
+
+    z = c.get(f"/rats/{rat_id}/markdown")                                   # with an image: a .zip
+    assert z.headers["content-type"] == "application/zip"
+    with zipfile.ZipFile(io.BytesIO(z.content)) as f:
+        names = f.namelist()
+        text = f.read(f"{rat_id}.md").decode()
+    assert f"images/{q1['image']}" in names and f"![](images/{q1['image']})" in text
+
+    again = _import(c, ("back.zip", z.content))                             # a .zip imports back
+    assert "RAT 4 exists already in the course: this is RAT 5" in again.text
+    doc5 = c.get(f"/api/rats/{COURSE}-rat05").json()
+    assert [q["text"] for q in doc5["questions"]] == [q["text"] for q in doc["questions"]]
+    assert c.get(doc5["questions"][0]["image_url"]).content == PNG
+    assert doc5["questions"][0]["image"] != q1["image"]                      # its own copy
+
+    plain = _import(c, ("plain.md", b"# RAT 9\n## 1\nQ\n- [x] a\n- [ ] b\n"))
+    assert plain.status_code == 303 and plain.headers["location"] == f"/rats/{COURSE}-rat09/edit"
+    md9 = c.get(f"/rats/{COURSE}-rat09/markdown")
+    assert md9.headers["content-type"].startswith("text/markdown") and md9.text.startswith("# RAT 9\n")
+
+    bad = _import(c, ("x.md", b"no questions"))
+    assert bad.status_code == 422 and "No questions found" in bad.text
+    assert _import(c, ("x.md", b"\xff\xfe\x00")).status_code == 422
+    assert _import(c, ("x.pdf", b"%PDF")).status_code == 422
+    assert store.rat(f"{COURSE}-rat10") is None
+
+
+def _zip(files: dict) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+def test_several_rats_at_once(site):  # noqa: F811
+    c = site["admin"]
+    other_png = PNG + b"other"
+    semester = _zip({
+        "rats/rat02/rat02.md": "# RAT 2 · Routing\n## 1\nQ\n![](images/fig.png)\n- [x] a\n- [ ] b\n",
+        "rats/rat02/images/fig.png": PNG,
+        "rats/rat03/rat03.md": "# RAT 3 · MPLS\n## 1\nQ\n![](images/fig.png)\n- [x] a\n- [ ] b\n",
+        "rats/rat03/images/fig.png": other_png,                   # the same name: each finds its own
+        "rats/notes.md": "Just notes, no questions",
+        "__MACOSX/rats/._rat02.md": "junk",
+    })
+    r = _import(c, ("semester.zip", semester), ("untitled.md", b"## 1\nQ\n- [x] a\n- [ ] b\n"),
+                ("broken.zip", b"PK\x03\x04 not really"))
+    assert r.status_code == 200 and "Imported 3 RATs" in r.text
+    assert "semester.zip › rats/notes.md: not imported" in r.text and "No questions found" in r.text
+    assert "broken.zip: not imported" in r.text
+    two, three = (c.get(f"/api/rats/{COURSE}-rat0{n}").json() for n in (2, 3))
+    assert (two["topic"], three["topic"]) == ("Routing", "MPLS")
+    assert c.get(two["questions"][0]["image_url"]).content == PNG
+    assert c.get(three["questions"][0]["image_url"]).content == other_png
+    assert c.get(f"/api/rats/{COURSE}-rat04").json()["number"] == 4    # no number: after the others
+
+    only_images = _import(c, ("fig.png", PNG))
+    assert only_images.status_code == 422 and "No .md file" in only_images.text
+    assert "No .md file in the .zip" in _import(c, ("x.zip", _zip({"a.png": PNG}))).text
+
+
+def test_the_template_imports_as_it_is(site):  # noqa: F811
+    c = site["admin"]
+    t = c.get(f"/courses/{COURSE}/rats/template.md")
+    assert t.headers["content-disposition"] == f'attachment; filename="{COURSE}-rat01.md"'
+    got = from_markdown(t.text)
+    assert (got.number, got.topic, len(got.questions)) == (1, "Topic", 2)
+    assert got.warnings == ["Line 13: the date must be YYYY-MM-DD; left out"]     # until it is filled in
+    assert "Markdown template" in c.get(f"/courses/{COURSE}").text
+
+
+def test_only_admins_import(site):  # noqa: F811
+    from fastapi.testclient import TestClient
+
+    from .conftest import sign_in
+    ta = TestClient(site["app"])
+    sign_in(ta, "ta@example.com", course=COURSE)
+    assert _import(ta, ("rat.md", b"## 1\nQ\n- [x] a\n- [ ] b\n")).status_code == 403
+    assert ta.get(f"/courses/{COURSE}/rats/template.md").status_code == 403
+    new = site["admin"].post(f"/courses/{COURSE}/rats/new", follow_redirects=False)
+    rat_id = new.headers["location"].split("/")[2]
+    assert ta.get(f"/rats/{rat_id}/markdown").status_code == 200           # TAs see the questions anyway
+    assert "Import .md / .zip" in site["admin"].get(f"/courses/{COURSE}").text
+    assert "<pre" in ta.get("/help/markdown").text

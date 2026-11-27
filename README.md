@@ -72,5 +72,5 @@ Unfilled questions give a warning and print empty; `--strict` refuses them.
 - [docs/pdf-scanning-plan.md](docs/pdf-scanning-plan.md): scanned PDFs from the campus
   printers, the RAT editor, the front end, phases
 - [docs/rat-editor-plan.md](docs/rat-editor-plan.md): making RATs in the site (editor,
-  preview, Markdown import)
+  preview, Markdown import and export)
 - [docs/code-cleanup-plan.md](docs/code-cleanup-plan.md): the cleanup of 2026-11-16

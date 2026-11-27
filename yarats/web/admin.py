@@ -1,11 +1,12 @@
-"""Running a course: its staff and its RATs (course admins), and courses (site admins).
+"""Running a course: its staff and its RATs (course admins), and courses.
 
-    /courses/<id>/staff       add a TA or admin, change a role, remove, new password link
+    /courses/<id>/staff       add or remove a TA, new password link; site admins also
+                              make, change and remove admins
     /courses/<id>/students    the roster: upload the Canvas group roster, see what changes,
                               confirm (teams change, new students join, others leave)
     /rats/<id>/build          build the RAT's sheets (all, or only students without one)
-    /admin/courses            create a course and its first admin (site admins; the form is
-                              on the home page)
+    /admin/courses            create a course (the form is on the home page): a course admin
+                              becomes its admin; a site admin may name its first admin
     /courses/<id>/archive     archive a course a day from now (its admins): RATs kept,
                               students' data deleted
     /courses/<id>/delete      delete a course a day from now (site admins); /keep undoes either
@@ -26,7 +27,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from ..ratfile import RatFileError, Student, load_roster
-from .auth import ROLES, csrf_protect, new_invite, require_site_admin, require_user, role_in
+from .auth import ROLES, can_create, csrf_protect, new_invite, require_site_admin, require_user, role_in
 from .context import ctx
 from .courses import DEFAULT_ICON, ICONS
 from .editor import rat_problems
@@ -63,7 +64,11 @@ def add_staff(request: Request, course_id: str, email: str = Form(""), name: str
     email, name = email.strip().lower(), name.strip()
     if role not in ROLES or "@" not in email:
         return _staff_page(request, course_id, 422, error="Give an e-mail address and a role.")
+    if role == "admin" and not me["site_admin"]:
+        return _staff_page(request, course_id, 403, error="Only a site admin makes someone admin.")
     person = c.store.user_by_email(email)
+    if person and not me["site_admin"] and c.store.roles(person["id"]).get(course_id) == "admin":
+        return _staff_page(request, course_id, 403, error=f"{person['name']} is admin here already.")
     link = None
     if person is None:
         if not name:
@@ -82,9 +87,12 @@ def add_staff(request: Request, course_id: str, email: str = Form(""), name: str
 def change_staff(request: Request, course_id: str, user_id: int, role: str = Form(...)):
     """role: "admin", "ta", or "remove"."""
     c = ctx(request)
-    c.course(request, course_id, need="admin")
+    _course, me = c.course(request, course_id, need="admin")
     if role not in (*ROLES, "remove"):
         raise HTTPException(422, "Unknown role")
+    if not me["site_admin"] and (role == "admin" or user_id in _admins(c, course_id)):
+        return _staff_page(request, course_id, 403, error="Only a site admin makes someone admin, or changes "
+                           "or removes an admin.")
     if role != "admin" and _admins(c, course_id) == [user_id]:
         return _staff_page(request, course_id, 409, error="A course needs at least one admin. Make someone "
                            "else admin first.")
@@ -195,7 +203,7 @@ def roster_apply(request: Request, course_id: str, token: str = Form(...)):
     return RedirectResponse(f"/courses/{course_id}/students", status_code=303)
 
 
-# ---- courses (site admins) -----------------------------------------------------------
+# ---- courses (admins create and archive; site admins delete) ------------------------
 @router.get("/admin/courses")
 def courses_page(request: Request):
     """Courses are made on the home page now."""
@@ -207,8 +215,10 @@ def courses_page(request: Request):
 def create_course(request: Request, code: str = Form(""), semester: str = Form(""), name: str = Form(""),
                   icon: str = Form(DEFAULT_ICON), admin_email: str = Form(""),
                   admin_name: str = Form("")):
-    me = require_site_admin(request)
+    me = require_user(request)
     c = ctx(request)
+    if not can_create(c.store, me):
+        raise HTTPException(403, "Creating a course needs the admin role on a course")
     form = {"code": code, "semester": semester, "name": name, "icon": icon,
             "admin_email": admin_email, "admin_name": admin_name}
     code, semester = code.strip().upper(), semester.strip().upper()
@@ -220,8 +230,11 @@ def create_course(request: Request, code: str = Form(""), semester: str = Form("
         return home_page(request, 409, form=form, error=f"{code} {semester} exists already.")
     c.store.add_course(cid, code, semester, name.strip(), icon=icon if icon in ICONS else DEFAULT_ICON)
     link, note = "", f"{code} {semester} is created."
-    email = admin_email.strip().lower()
-    if email:
+    email = admin_email.strip().lower() if me["site_admin"] else me["email"]
+    if not me["site_admin"]:
+        c.store.set_role(cid, me["id"], "admin")
+        note += " You are its admin."
+    elif email:
         person = c.store.user_by_email(email)
         if person is None:
             uid = c.store.add_user(email, admin_name.strip() or email)

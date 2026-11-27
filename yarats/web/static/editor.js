@@ -100,13 +100,14 @@ class RatEditor {
 
   render(focus) {
     const ro = this.mode === "readonly", draft = this.mode === "draft";
-    this.el.replaceChildren(this.mode === "fix" ? this.fixNotice() : null, this.details(ro),
+    this.el.replaceChildren(...[this.mode === "fix" ? this.fixNotice() : null, this.details(ro),
       ...this.doc.questions.map((q, i) => this.question(q, i)),
       !draft || this.doc.questions.length >= this.limits.questions ? null
         : h("button", { class: "btn addq", type: "button", onclick: () => this.addQuestion(this.doc.questions.length) },
           h("i", { class: "fa-solid fa-plus", "aria-hidden": "true" }), "Question"),
       draft ? h("p", { class: "fine" }, "Ctrl+Enter (⌘+Enter) adds a question after the one you are in.") : null,
-      h("section", { class: "card edchanges", id: "ed-changes", hidden: !this.doc.changes?.length || null }, this.changeLog()));
+      h("section", { class: "card edchanges", id: "ed-changes", hidden: !this.doc.changes?.length || null }, this.changeLog())]
+      .filter(Boolean));                                     // replaceChildren would print a null as "null"
     this.side();
     if (focus) { const f = this.el.querySelector(focus); if (f) { f.focus(); f.scrollIntoView?.({ block: "nearest" }); } }
   }
@@ -159,9 +160,7 @@ class RatEditor {
     return h("section", { class: "card edq" + (q.counts === false ? " void" : ""), id: `q-${q.id}`, "data-q": i },
       h("header", {}, h("h2", {}, `Question ${i + 1}`), this.scoringBadge(q),
         h("span", { class: "tools" },
-          draft ? [tool("arrow-up", "Move up", () => this.move(i, -1), i === 0),
-            tool("arrow-down", "Move down", () => this.move(i, 1), i === n - 1),
-            tool("trash-can", "Delete the question", () => this.removeQuestion(i), n === 1)] : null,
+          draft ? tool("trash-can", "Delete the question", () => this.removeQuestion(i), n === 1) : null,
           this.mode === "fix" ? h("button", { class: "btn small", type: "button", "aria-expanded": String(this.scoringOpen.has(q.id)),
             onclick: () => { this.scoringOpen.has(q.id) ? this.scoringOpen.delete(q.id) : this.scoringOpen.add(q.id); this.render(); } },
             h("i", { class: "fa-solid fa-scale-balanced", "aria-hidden": "true" }), "Scoring") : null)),
@@ -195,12 +194,10 @@ class RatEditor {
       return h("div", { class: "edimage add" }, input, h("button", { class: "btn small", type: "button", onclick: () => input.click() },
         h("i", { class: "fa-solid fa-image", "aria-hidden": "true" }), "Image"), h("span", { class: "fine" }, " PNG or JPG, between the text and the options"));
     }
-    const sizes = { small: "Small", half: "Half width", full: "Full width" };
-    return h("div", { class: `edimage size-${q.image_size || "half"}` },
+    return h("div", { class: "edimage" },
       h("img", { src: q.image_url, alt: `The image of question` }),
       ro ? null : h("div", { class: "imgtools" },
-        h("select", { "aria-label": "Image size", onchange: (e) => { q.image_size = e.target.value; this.changed(true); } },
-          Object.entries(sizes).map(([v, label]) => h("option", { value: v, selected: (q.image_size || "half") === v || null }, label))),
+        h("span", { class: "fine" }, "Printed as wide as the column."),
         h("button", { class: "btn small bad-text", type: "button", onclick: () => {
           if (confirm("Remove the image from this question?")) { q.image = null; q.image_url = null; this.changed(true); } } },
           h("i", { class: "fa-solid fa-xmark", "aria-hidden": "true" }), "Remove")));
@@ -212,7 +209,7 @@ class RatEditor {
     this.setStatus("Uploading the image…");
     const res = await api(`/api/rats/${this.doc.id}/images`, { method: "POST", body: form, headers: { "X-CSRF-Token": csrf() } });
     if (!res.name) { this.setStatus(`Image not added: ${res.hint || res.error}`, true); return; }
-    q.image = res.name; q.image_url = res.url; q.image_size = q.image_size || "half";
+    q.image = res.name; q.image_url = res.url;
     this.changed(true);
   }
 
@@ -347,12 +344,6 @@ class RatEditor {
     this.changed(true);
   }
 
-  move(i, step) {
-    const qs = this.doc.questions, j = i + step;
-    [qs[i], qs[j]] = [qs[j], qs[i]];
-    this.changed(true, `#q-${qs[j].id} [aria-label="${step < 0 ? "Move up" : "Move down"}"]`);
-  }
-
   addOption(q) {
     const used = new Set(q.options.map((o) => o.id));
     const id = [..."abcdefghij"].find((c) => !used.has(c));
@@ -384,7 +375,7 @@ class RatEditor {
     const d = this.doc;
     const body = { revision: this.revision, number: d.number, topic: d.topic, date: d.date,
       questions: d.questions.map((q) => ({ id: q.id, text: q.text, note: q.note, correct: q.correct, options: q.options,
-        image: q.image || null, image_size: q.image_size || "half" })) };
+        image: q.image || null })) };
     const res = await api(`/api/rats/${d.id}`, { method: "PUT", body: JSON.stringify(body),
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() } });
     this.saving = false;

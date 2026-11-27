@@ -41,6 +41,7 @@ from pydantic import BaseModel, Field
 
 from ..latex_text import unbalanced_dollars
 from ..ratfile import FORMAT, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, parse_rat
+from ..ratmd import DEFAULT_OPTIONS, MAX_TEXT, split_title, title_of
 from .auth import csrf_protect, require_user, role_in
 from .context import Context, ctx
 from .db import now
@@ -50,9 +51,6 @@ router = APIRouter(dependencies=[Depends(csrf_protect)])
 
 ID = re.compile(r"^[A-Za-z0-9_-]{1,20}$")
 IMAGE = re.compile(r"^[0-9a-f]{16}\.(png|jpg)$")
-IMAGE_SIZES = ("small", "half", "full")
-MAX_TEXT = 5000
-DEFAULT_OPTIONS = 4
 
 
 # ---- the editor's shape ----------------------------------------------------------
@@ -68,7 +66,6 @@ class QuestionIn(BaseModel):
     correct: str | None = None
     options: list[OptionIn]
     image: str | None = None
-    image_size: str = "half"
 
 
 class RatIn(BaseModel):
@@ -77,18 +74,6 @@ class RatIn(BaseModel):
     topic: str = Field("", max_length=200)
     date: str = ""
     questions: list[QuestionIn]
-
-
-def title_of(number: int | None, topic: str) -> str:
-    """"RAT 4 · Transport layer", "RAT 4", or the topic alone without a number."""
-    head = f"RAT {number}" if number else ""
-    return " · ".join(p for p in (head, topic.strip()) if p) or "Untitled RAT"
-
-
-def split_title(title: str) -> tuple[int | None, str]:
-    """"RAT 3 · Transport layer" -> (3, "Transport layer"); RATs from files have only a title."""
-    m = re.match(r"\s*RAT\s*(\d+)\s*(?:[·:\-–—]\s*)?(.*)$", title or "", re.I | re.S)
-    return (int(m.group(1)), m.group(2).strip()) if m else (None, (title or "").strip())
 
 
 def doc_of(row: Row, data: dict) -> dict:
@@ -105,7 +90,7 @@ def doc_of(row: Row, data: dict) -> dict:
         "questions": [{"id": q["id"], "text": q.get("stem", ""), "note": q.get("note", ""),
                        "correct": q.get("correct"),
                        "options": [{"id": o["id"], "text": o.get("text", "")} for o in q.get("options", [])],
-                       "image": q.get("image"), "image_size": q.get("image_size") or "half",
+                       "image": q.get("image"),
                        "image_url": image_url(row["id"], q["image"]) if q.get("image") else None,
                        "accepted": q.get("accepted") or [], "counts": q.get("counts", True),
                        "scoring_reason": q.get("scoring_reason") or ""}
@@ -140,8 +125,7 @@ def apply(data: dict, rat: RatIn, course: Row) -> dict:
         questions.append({**kept, "id": q.id, "stem": q.text, "note": q.note,
                           "correct": q.correct if q.correct in ids else None,
                           "options": [{"id": o.id, "text": o.text} for o in q.options],
-                          **({"image": q.image, "image_size": q.image_size if q.image_size in IMAGE_SIZES
-                              else "half"} if q.image else {})})
+                          **({"image": q.image} if q.image else {})})
     out = copy.deepcopy(data)
     out["format"] = FORMAT
     out["course"] = {**(out.get("course") or {}),
@@ -231,10 +215,13 @@ def new_draft_data(course: Row, number: int, rat_id: str) -> dict:
 
 
 # ---- routes -------------------------------------------------------------------------
-def _create(c: Context, course: Row, user: Row, topic: str = "", questions: list[dict] | None = None) -> str:
-    """A new draft in the course with the next free number; returns its id."""
+def _create(c: Context, course: Row, user: Row, topic: str = "", questions: list[dict] | None = None,
+            number: int | None = None, date: str = "") -> str:
+    """A new draft in the course, with `number` if it is free, else the next free one; returns its id."""
     course_id = course["id"]
-    number = max(_other_numbers(c, course_id, ""), default=0) + 1
+    taken = _other_numbers(c, course_id, "")
+    if not number or number in taken:
+        number = max(taken, default=0) + 1
     rat_id = base = f"{course_id}-rat{number:02d}"
     k = 2
     while c.store.rat(rat_id):                     # ids are unique across courses
@@ -243,7 +230,7 @@ def _create(c: Context, course: Row, user: Row, topic: str = "", questions: list
     if questions:
         data["questions"] = questions
         data["rat"]["irat"]["questions"] = [q["id"] for q in questions]
-    data["rat"].update(topic=topic, title=title_of(number, topic))
+    data["rat"].update(topic=topic, title=title_of(number, topic), date=date or None)
     c.store.save_rat(rat_id, course_id, data["rat"]["title"], None, data, number=number, user=user["id"])
     c.rats.changed(rat_id)
     return rat_id
@@ -307,7 +294,7 @@ def copy_rat(request: Request, course_id: str, source: str = Form(...)):
         raise HTTPException(404, "Not found")
     data = json.loads(c.store.rat(source)["data"])
     questions = [{"id": q["id"], "stem": q["text"], "note": q["note"], "correct": q["correct"],
-                  "options": q["options"], **({"image": q["image"], "image_size": q["image_size"]}
+                  "options": q["options"], **({"image": q["image"]}
                                               if q.get("image") else {})}
                  for q in src["questions"]]
     rat_id = _create(c, course, user, doc_of(c.store.rat(source), data)["topic"], questions)
@@ -499,6 +486,12 @@ def unlock(request: Request, rat_id: str):
 MAX_IMAGE = 5 * 1024 * 1024
 
 
+def image_ext(data: bytes) -> str | None:
+    """"png" or "jpg" by the file's first bytes, else None."""
+    return ("png" if data.startswith(b"\x89PNG\r\n\x1a\n")
+            else "jpg" if data.startswith(b"\xff\xd8\xff") else None)
+
+
 def images_dir(c: Context, rat_id: str):
     """data/images/<rat id>/: the files its questions' `image` names."""
     return c.data / "images" / rat_id
@@ -511,8 +504,7 @@ def upload_image(request: Request, rat_id: str, image: UploadFile = File(...)):
     data = image.file.read(MAX_IMAGE + 1)
     if len(data) > MAX_IMAGE:
         raise HTTPException(413, f"The image is larger than {MAX_IMAGE // 2**20} MB")
-    ext = ("png" if data.startswith(b"\x89PNG\r\n\x1a\n")
-           else "jpg" if data.startswith(b"\xff\xd8\xff") else None)
+    ext = image_ext(data)
     if ext is None:
         raise HTTPException(422, "Only PNG and JPG images can be added (save other formats as PNG first)")
     name = f"{secrets.token_hex(8)}.{ext}"

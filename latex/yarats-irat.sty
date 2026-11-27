@@ -255,8 +255,8 @@
 % The optional <image> (\iratimage) goes between the text and the options.
 \RequirePackage{graphicx}
 \newcommand\opt{\item}
-\newcommand\iratimage[2]{%   #1: share of the column width, #2: file
-  {\centering\includegraphics[width=#1\linewidth,height=0.28\textheight,keepaspectratio]{#2}\par}}
+\newcommand\iratimage[1]{%   #1: file; as wide as the column (lower if it would be too tall)
+  {\centering\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{#1}\par}}
 \newenvironment{iratquestion}[2][]{%
   \stepcounter{iratq}%
   \par\noindent\begin{minipage}{\linewidth}%
