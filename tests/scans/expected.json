@@ -6,7 +6,7 @@
   {
    "name": "Testbed 01",
    "sheet_id": "MJ7VE699A",
-   "pen": "black ballpoint",
+   "pen": "black Pilot Hi-Tecpoint V7",
    "about": "the baseline: a normal fill on every row",
    "options": [
     4,
@@ -116,8 +116,8 @@
   {
    "name": "Testbed 02",
    "sheet_id": "N1X0H7KAW",
-   "pen": "blue ballpoint",
-   "about": "the baseline in blue",
+   "pen": "blue ballpoint pen",
+   "about": "the baseline in blue ballpoint",
    "options": [
     4,
     5,
@@ -226,7 +226,7 @@
   {
    "name": "Testbed 03",
    "sheet_id": "D1GRZAF78",
-   "pen": "black ballpoint",
+   "pen": "black Pilot Hi-Tecpoint V7",
    "about": "every bubble blacked in completely",
    "options": [
     4,
@@ -336,7 +336,7 @@
   {
    "name": "Testbed 04",
    "sheet_id": "8WWWHBBVX",
-   "pen": "blue ballpoint",
+   "pen": "blue ballpoint pen",
    "about": "light marks: two or three thin strokes",
    "options": [
     4,
@@ -446,7 +446,7 @@
   {
    "name": "Testbed 05",
    "sheet_id": "5PTVX9XN0",
-   "pen": "pencil (HB or similar)",
+   "pen": "pencil",
    "about": "pencil, a normal fill",
    "options": [
     4,
@@ -556,8 +556,8 @@
   {
    "name": "Testbed 06",
    "sheet_id": "4RBMFZ2YX",
-   "pen": "pencil (HB or similar)",
-   "about": "light pencil, and three rows erased and redone",
+   "pen": "pencil",
+   "about": "light pencil, and three changed answers",
    "options": [
     5,
     5,
@@ -595,8 +595,8 @@
     },
     "4": {
      "letter": "D",
-     "erased": "C",
-     "type": "erased"
+     "was": "C",
+     "type": "normal"
     },
     "5": {
      "letter": "D",
@@ -620,8 +620,8 @@
     },
     "10": {
      "letter": "B",
-     "erased": "A",
-     "type": "erased"
+     "was": "A",
+     "type": "normal"
     },
     "11": {
      "letter": "C",
@@ -645,8 +645,8 @@
     },
     "16": {
      "letter": "B",
-     "erased": "A",
-     "type": "erased"
+     "was": "A",
+     "type": "normal"
     },
     "17": {
      "letter": "D",
@@ -669,8 +669,8 @@
   {
    "name": "Testbed 07",
    "sheet_id": "T05ZDFHSB",
-   "pen": "red ballpoint",
-   "about": "red ink, which is light in a grayscale scan",
+   "pen": "blue Q-Connect ink roller",
+   "about": "wet ink from a roller pen",
    "options": [
     4,
     4,
@@ -779,8 +779,8 @@
   {
    "name": "Testbed 08",
    "sheet_id": "7EY3AJPVX",
-   "pen": "felt-tip pen or marker",
-   "about": "thick ink that may show through the paper",
+   "pen": "blue Q-Connect ink roller",
+   "about": "roller ink blacked in, which may show through the paper",
    "options": [
     4,
     4,
@@ -889,7 +889,7 @@
   {
    "name": "Testbed 09",
    "sheet_id": "H1618TQ3S",
-   "pen": "black ballpoint",
+   "pen": "black Pilot Hi-Tecpoint V7",
    "about": "changed answers (one bubble filled, X in another)",
    "options": [
     5,
@@ -1007,7 +1007,7 @@
   {
    "name": "Testbed 10",
    "sheet_id": "F2370PW7G",
-   "pen": "blue ballpoint",
+   "pen": "blue ballpoint pen",
    "about": "two answers on a row, and rows left empty",
    "options": [
     5,
@@ -1132,7 +1132,7 @@
   {
    "name": "Testbed 11",
    "sheet_id": "60MZXYS3M",
-   "pen": "black ballpoint",
+   "pen": "black Pilot Hi-Tecpoint V7",
    "about": "the hard ones: dots, ticks and a lone X",
    "options": [
     4,
@@ -1353,7 +1353,7 @@
   {
    "name": "Testbed 13",
    "sheet_id": "AAV71YSM0",
-   "pen": "black ballpoint",
+   "pen": "black Pilot Hi-Tecpoint V7",
    "about": "a usual student, scanned upside down",
    "handling": "Put this sheet into the stack upside down (turned 180 degrees).",
    "options": [
@@ -1465,7 +1465,7 @@
   {
    "name": "Testbed 14",
    "sheet_id": "R4YT4C1S2",
-   "pen": "blue ballpoint",
+   "pen": "blue ballpoint pen",
    "about": "a usual student, folded",
    "handling": "Fold this sheet in four, then unfold it, before it goes into the stack.",
    "options": [
@@ -1579,7 +1579,7 @@
   {
    "name": "Testbed 15",
    "sheet_id": "RWN9K2285",
-   "pen": "black ballpoint",
+   "pen": "blue Q-Connect ink roller",
    "about": "quick fills that go over the edge of the bubble",
    "options": [
     4,

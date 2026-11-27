@@ -1,19 +1,20 @@
 # The printer-scan testbed: what to do
 
-This testbed checks the reader, and tunes it if needed, on what it will really get: sheets filled in by hand and scanned on a campus
-printer. 15 fictional students, one sheet each, each sheet testing one thing.
+This testbed checks the reader, and tunes it if needed, on what it will really
+get: sheets filled in by hand and scanned on a campus printer. 15 fictional
+students, one sheet each, each sheet testing one thing.
 
 ## 1. Print
 
 Print **`tests/scans/testbed_sheets.pdf`** (30 pages: 15 sheets, two-sided), on the
 printer and settings you would use for a class: **two-sided, black and white, A4,
 actual size (no "fit to page")**. Don't build the sheets again: the answer key in
-`testbed_key.json` belongs to this PDF.
+`testbed_key.json` belongs to this PDF. (Running `make_testbed.py` again keeps them
+and only rewrites this file and expected.json.)
 
 ## 2. Fill in
 
-You need: black, blue and red ballpoint pens, a pencil and an eraser, and a felt-tip
-pen or marker. If you don't have one of them, use what you have and tell me what.
+You need: black Pilot Hi-Tecpoint V7, blue Q-Connect ink roller, blue ballpoint pen, pencil. Each sheet names its pen.
 
 Every sheet below says its pen and, per row, which printed letter to mark and how.
 Rows are the printed question numbers, letters the printed letters above the
@@ -30,13 +31,12 @@ The kinds of mark:
 - *sloppy*: A quick fill that goes over the bubble's edge into the gap beside it (not into the next bubble).
 - *double*: Fill both bubbles normally.
 - *changed*: Fill the first bubble normally, then draw an X in the second and write its letter to the right of the row (as the legend on the sheet shows).
-- *erased*: Fill the first bubble, erase it as well as you can, then fill the second normally.
 - *blank*: Leave the row empty.
 
 
 ## Testbed 01: the baseline: a normal fill on every row
 
-Pen: **black ballpoint**.
+Pen: **black Pilot Hi-Tecpoint V7**.
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it).
 
@@ -53,9 +53,9 @@ Pen: **black ballpoint**.
 | 9 | **C**, normal | 19 | **A**, normal |
 | 10 | **C**, normal | 20 | **B**, normal |
 
-## Testbed 02: the baseline in blue
+## Testbed 02: the baseline in blue ballpoint
 
-Pen: **blue ballpoint**.
+Pen: **blue ballpoint pen**.
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it).
 
@@ -74,7 +74,7 @@ Pen: **blue ballpoint**.
 
 ## Testbed 03: every bubble blacked in completely
 
-Pen: **black ballpoint**.
+Pen: **black Pilot Hi-Tecpoint V7**.
 
 *strong*: Black the bubble in completely, pressing hard.
 
@@ -93,7 +93,7 @@ Pen: **black ballpoint**.
 
 ## Testbed 04: light marks: two or three thin strokes
 
-Pen: **blue ballpoint**.
+Pen: **blue ballpoint pen**.
 
 *faint*: Two or three light, thin strokes in the bubble, little pressure.
 
@@ -112,7 +112,7 @@ Pen: **blue ballpoint**.
 
 ## Testbed 05: pencil, a normal fill
 
-Pen: **pencil (HB or similar)**.
+Pen: **pencil**.
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it).
 
@@ -129,28 +129,28 @@ Pen: **pencil (HB or similar)**.
 | 9 | **A**, normal | 19 | **A**, normal |
 | 10 | **A**, normal | 20 | **B**, normal |
 
-## Testbed 06: light pencil, and three rows erased and redone
+## Testbed 06: light pencil, and three changed answers
 
-Pen: **pencil (HB or similar)**.
+Pen: **pencil**.
 
-*faint*: Two or three light, thin strokes in the bubble, little pressure. *erased*: Fill the first bubble, erase it as well as you can, then fill the second normally.
+*faint*: Two or three light, thin strokes in the bubble, little pressure. *changed*: Fill the first bubble normally, then draw an X in the second and write its letter to the right of the row (as the legend on the sheet shows).
 
 | Row | Mark | Row | Mark |
 | ---: | --- | ---: | --- |
 | 1 | **C**, faint | 11 | **C**, faint |
 | 2 | **D**, faint | 12 | **C**, faint |
 | 3 | **B**, faint | 13 | **D**, faint |
-| 4 | fill **C**, erase it, then fill **D** | 14 | **C**, faint |
+| 4 | fill **C**, then X in **D** and write D beside the row | 14 | **C**, faint |
 | 5 | **D**, faint | 15 | **B**, faint |
-| 6 | **A**, faint | 16 | fill **A**, erase it, then fill **B** |
+| 6 | **A**, faint | 16 | fill **A**, then X in **B** and write B beside the row |
 | 7 | **B**, faint | 17 | **D**, faint |
 | 8 | **E**, faint | 18 | **A**, faint |
 | 9 | **D**, faint | 19 | **B**, faint |
-| 10 | fill **A**, erase it, then fill **B** | 20 | **C**, faint |
+| 10 | fill **A**, then X in **B** and write B beside the row | 20 | **C**, faint |
 
-## Testbed 07: red ink, which is light in a grayscale scan
+## Testbed 07: wet ink from a roller pen
 
-Pen: **red ballpoint**.
+Pen: **blue Q-Connect ink roller**.
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it).
 
@@ -167,9 +167,9 @@ Pen: **red ballpoint**.
 | 9 | **B**, normal | 19 | **C**, normal |
 | 10 | **C**, normal | 20 | **D**, normal |
 
-## Testbed 08: thick ink that may show through the paper
+## Testbed 08: roller ink blacked in, which may show through the paper
 
-Pen: **felt-tip pen or marker**.
+Pen: **blue Q-Connect ink roller**.
 
 *strong*: Black the bubble in completely, pressing hard.
 
@@ -188,7 +188,7 @@ Pen: **felt-tip pen or marker**.
 
 ## Testbed 09: changed answers (one bubble filled, X in another)
 
-Pen: **black ballpoint**.
+Pen: **black Pilot Hi-Tecpoint V7**.
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it). *changed*: Fill the first bubble normally, then draw an X in the second and write its letter to the right of the row (as the legend on the sheet shows).
 
@@ -207,7 +207,7 @@ Pen: **black ballpoint**.
 
 ## Testbed 10: two answers on a row, and rows left empty
 
-Pen: **blue ballpoint**.
+Pen: **blue ballpoint pen**.
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it). *double*: Fill both bubbles normally. *blank*: Leave the row empty.
 
@@ -226,7 +226,7 @@ Pen: **blue ballpoint**.
 
 ## Testbed 11: the hard ones: dots, ticks and a lone X
 
-Pen: **black ballpoint**.
+Pen: **black Pilot Hi-Tecpoint V7**.
 
 *very faint*: A small dot, or one very light stroke, in the bubble. *tick*: A tick mark through the bubble, nothing else. *x only*: Just an X in the bubble, nothing else on the row.
 
@@ -250,7 +250,7 @@ Don't write anything on it. It still goes in the stack.
 
 ## Testbed 13: a usual student, scanned upside down
 
-Pen: **black ballpoint**.
+Pen: **black Pilot Hi-Tecpoint V7**.
 **Put this sheet into the stack upside down (turned 180 degrees).**
 
 *strong*: Black the bubble in completely, pressing hard. *normal*: Fill the bubble the way you usually would (a quick fill covering most of it). *faint*: Two or three light, thin strokes in the bubble, little pressure. *very faint*: A small dot, or one very light stroke, in the bubble. *changed*: Fill the first bubble normally, then draw an X in the second and write its letter to the right of the row (as the legend on the sheet shows). *blank*: Leave the row empty.
@@ -270,7 +270,7 @@ Pen: **black ballpoint**.
 
 ## Testbed 14: a usual student, folded
 
-Pen: **blue ballpoint**.
+Pen: **blue ballpoint pen**.
 **Fold this sheet in four, then unfold it, before it goes into the stack.**
 
 *strong*: Black the bubble in completely, pressing hard. *normal*: Fill the bubble the way you usually would (a quick fill covering most of it). *faint*: Two or three light, thin strokes in the bubble, little pressure. *double*: Fill both bubbles normally.
@@ -290,7 +290,7 @@ Pen: **blue ballpoint**.
 
 ## Testbed 15: quick fills that go over the edge of the bubble
 
-Pen: **black ballpoint**.
+Pen: **blue Q-Connect ink roller**.
 
 *sloppy*: A quick fill that goes over the bubble's edge into the gap beside it (not into the next bubble).
 

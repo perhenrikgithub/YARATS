@@ -1,9 +1,10 @@
 # ruff: noqa: E501  (question and plan data, kept one item a line)
 """The printer-scan testbed: a RAT, 15 fictional students, their sheets, and what to
-mark on each. Run once; the printed sheets belong to the key it writes, so running
-it again means printing again.
+mark on each. The sheets are built once: running it again keeps them (and their
+key) and rewrites only expected.json and INSTRUCTIONS.md. --new-sheets builds new ones,
+which means printing again.
 
-    python -m tests.scans.make_testbed
+    python -m tests.scans.make_testbed [--new-sheets]
 
 Writes in tests/scans/: testbed_rat.json, testbed_roster.json, testbed_sheets.pdf
 (to print), testbed_key.json, expected.json (what the reader must make of every
@@ -76,30 +77,32 @@ ROSTER = {"students": [{"id": f"tb{i:02d}", "name": f"Testbed {i:02d}", "student
 # What to do on each sheet: the pen, the mark on most rows, and the rows that differ.
 # Kinds (rules in yarats/scan/calibrate.py): strong, normal, faint, very faint, tick,
 # x only, sloppy (one bubble each), double, changed, erased, blank.
+BLACK, BLUE, ROLLER, PENCIL = ("black Pilot Hi-Tecpoint V7", "blue ballpoint pen", "blue Q-Connect ink roller",
+                              "pencil")
 SHEETS = {
-    1: {"pen": "black ballpoint", "kind": "normal", "about": "the baseline: a normal fill on every row"},
-    2: {"pen": "blue ballpoint", "kind": "normal", "about": "the baseline in blue"},
-    3: {"pen": "black ballpoint", "kind": "strong", "about": "every bubble blacked in completely"},
-    4: {"pen": "blue ballpoint", "kind": "faint", "about": "light marks: two or three thin strokes"},
-    5: {"pen": "pencil (HB or similar)", "kind": "normal", "about": "pencil, a normal fill"},
-    6: {"pen": "pencil (HB or similar)", "kind": "faint", "about": "light pencil, and three rows erased and redone",
-        "rows": {4: "erased", 10: "erased", 16: "erased"}},
-    7: {"pen": "red ballpoint", "kind": "normal", "about": "red ink, which is light in a grayscale scan"},
-    8: {"pen": "felt-tip pen or marker", "kind": "strong", "about": "thick ink that may show through the paper"},
-    9: {"pen": "black ballpoint", "kind": "normal", "about": "changed answers (one bubble filled, X in another)",
+    1: {"pen": BLACK, "kind": "normal", "about": "the baseline: a normal fill on every row"},
+    2: {"pen": BLUE, "kind": "normal", "about": "the baseline in blue ballpoint"},
+    3: {"pen": BLACK, "kind": "strong", "about": "every bubble blacked in completely"},
+    4: {"pen": BLUE, "kind": "faint", "about": "light marks: two or three thin strokes"},
+    5: {"pen": PENCIL, "kind": "normal", "about": "pencil, a normal fill"},
+    6: {"pen": PENCIL, "kind": "faint", "about": "light pencil, and three changed answers",
+        "rows": {4: "changed", 10: "changed", 16: "changed"}},
+    7: {"pen": ROLLER, "kind": "normal", "about": "wet ink from a roller pen"},
+    8: {"pen": ROLLER, "kind": "strong", "about": "roller ink blacked in, which may show through the paper"},
+    9: {"pen": BLACK, "kind": "normal", "about": "changed answers (one bubble filled, X in another)",
         "rows": {r: "changed" for r in (2, 4, 6, 8, 10, 12, 14, 16)}},
-    10: {"pen": "blue ballpoint", "kind": "normal", "about": "two answers on a row, and rows left empty",
+    10: {"pen": BLUE, "kind": "normal", "about": "two answers on a row, and rows left empty",
          "rows": {**{r: "double" for r in (1, 5, 9, 13, 17)}, **{r: "blank" for r in (3, 7, 11, 15, 19)}}},
-    11: {"pen": "black ballpoint", "kind": "very faint", "about": "the hard ones: dots, ticks and a lone X",
+    11: {"pen": BLACK, "kind": "very faint", "about": "the hard ones: dots, ticks and a lone X",
          "rows": {**{r: "tick" for r in range(2, 21, 3)}, **{r: "x only" for r in range(3, 21, 3)}}},
     12: {"pen": "none", "kind": "blank", "about": "nothing at all: a sheet handed in empty", "blank": True},
-    13: {"pen": "black ballpoint", "kind": "normal", "about": "a usual student, scanned upside down",
+    13: {"pen": BLACK, "kind": "normal", "about": "a usual student, scanned upside down",
          "rows": {3: "changed", 8: "blank", 12: "faint", 17: "strong", 20: "very faint"},
          "handling": "Put this sheet into the stack upside down (turned 180 degrees)."},
-    14: {"pen": "blue ballpoint", "kind": "normal", "about": "a usual student, folded",
+    14: {"pen": BLUE, "kind": "normal", "about": "a usual student, folded",
          "rows": {2: "strong", 6: "strong", 10: "double", 15: "faint"},
          "handling": "Fold this sheet in four, then unfold it, before it goes into the stack."},
-    15: {"pen": "black ballpoint", "kind": "sloppy", "about": "quick fills that go over the edge of the bubble"},
+    15: {"pen": ROLLER, "kind": "sloppy", "about": "quick fills that go over the edge of the bubble"},
 }
 
 HOW = {
@@ -156,13 +159,16 @@ def say(want: dict) -> str:
     return f"**{letter}**, {kind}"
 
 
-def main() -> None:
-    (HERE / "testbed_rat.json").write_text(json.dumps(RAT, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    (HERE / "testbed_roster.json").write_text(json.dumps(ROSTER, indent=1) + "\n", encoding="utf-8")
-    with tempfile.TemporaryDirectory() as tmp:
-        res = build(HERE / "testbed_rat.json", HERE / "testbed_roster.json", Path(tmp))
-        shutil.copyfile(res["pdf"], HERE / "testbed_sheets.pdf")
-        shutil.copyfile(res["key"], HERE / "testbed_key.json")
+def main(new_sheets: bool = False) -> None:
+    """Writes expected.json and INSTRUCTIONS.md for the sheets in testbed_key.json; builds
+    the sheets (and a new key) only if there are none yet, or with `new_sheets`."""
+    if new_sheets or not (HERE / "testbed_key.json").is_file():
+        (HERE / "testbed_rat.json").write_text(json.dumps(RAT, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        (HERE / "testbed_roster.json").write_text(json.dumps(ROSTER, indent=1) + "\n", encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            res = build(HERE / "testbed_rat.json", HERE / "testbed_roster.json", Path(tmp))
+            shutil.copyfile(res["pdf"], HERE / "testbed_sheets.pdf")
+            shutil.copyfile(res["key"], HERE / "testbed_key.json")
     key = AnswerKey.load(HERE / "testbed_key.json")
     by_name = {s.student.name: s for s in key.sheets}
 
@@ -193,7 +199,10 @@ def main() -> None:
                  "(A = leftmost bubble). Rules: yarats/scan/calibrate.py.",
         "pdf": "testbed_scan.pdf", "key": "testbed_key.json", "sheets": sheets}
     (HERE / "expected.json").write_text(json.dumps(expected, indent=1) + "\n", encoding="utf-8")
-    (HERE / "INSTRUCTIONS.md").write_text("\n".join(text) + OUTRO, encoding="utf-8")
+    used = {label(w) for c in sheets for w in c["expected"].values()}
+    intro = INTRO.format(pens=", ".join(sorted({p["pen"] for p in SHEETS.values()} - {"none"})),
+                         kinds="\n".join(f"- *{k}*: {v}" for k, v in HOW.items() if k in used))
+    (HERE / "INSTRUCTIONS.md").write_text("\n".join([intro, *text[1:]]) + OUTRO, encoding="utf-8")
     print(f"wrote {len(sheets)} sheets to {HERE}")
 
 
@@ -208,12 +217,12 @@ students, one sheet each, each sheet testing one thing.
 Print **`tests/scans/testbed_sheets.pdf`** (30 pages: 15 sheets, two-sided), on the
 printer and settings you would use for a class: **two-sided, black and white, A4,
 actual size (no "fit to page")**. Don't build the sheets again: the answer key in
-`testbed_key.json` belongs to this PDF.
+`testbed_key.json` belongs to this PDF. (Running `make_testbed.py` again keeps them
+and only rewrites this file and expected.json.)
 
 ## 2. Fill in
 
-You need: black, blue and red ballpoint pens, a pencil and an eraser, and a felt-tip
-pen or marker. If you don't have one of them, use what you have and tell me what.
+You need: {pens}. Each sheet names its pen.
 
 Every sheet below says its pen and, per row, which printed letter to mark and how.
 Rows are the printed question numbers, letters the printed letters above the
@@ -221,7 +230,8 @@ bubbles: each sheet has its own order, so the tables differ. Mark only what the
 table says; the question text doesn't matter.
 
 The kinds of mark:
-""" + "\n".join(f"- *{k}*: {v}" for k, v in HOW.items()) + "\n"
+{kinds}
+"""
 
 OUTRO = """
 
@@ -252,4 +262,5 @@ Keep the paper sheets until that's done, in case a row needs a second look.
 """
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(new_sheets="--new-sheets" in sys.argv)
