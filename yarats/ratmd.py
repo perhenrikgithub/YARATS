@@ -119,13 +119,15 @@ def from_markdown(text: str) -> Imported:
             if re.fullmatch(r"\d{4}-\d{2}-\d{2}", m.group(2)):
                 date = m.group(2)
             else:
-                warnings.append(f"Line {no}: the date must be YYYY-MM-DD; left out")
+                warnings.append(f"Line {no}: the date must be YYYY-MM-DD, so it is left out")
         else:
-            warnings.append(f"Line {no}: not understood before the first question (## starts one); ignored")
+            warnings.append(f"Line {no}: not understood before the first question (## starts one), "
+                            "so it is ignored")
     if not blocks:
         raise MarkdownError("No questions found. Each question starts with a line beginning with ##.")
     if len(blocks) > MAX_QUESTIONS:
-        warnings.append(f"{len(blocks)} questions: a RAT has at most {MAX_QUESTIONS}; the rest are left out")
+        warnings.append(f"{len(blocks)} questions: a RAT has at most {MAX_QUESTIONS}, "
+                        "so the rest are left out")
         blocks = blocks[:MAX_QUESTIONS]
     questions = [_question(i, start, lines, warnings) for i, (start, lines) in enumerate(blocks, 1)]
     return Imported(number, topic, date, questions, warnings)
@@ -147,7 +149,7 @@ def _question(n: int, start: int, lines: list[tuple[int, str]], warnings: list[s
         elif not options:
             if (m := IMAGE.match(line)):
                 if image:
-                    warn("only one image per question; the others are left out", no)
+                    warn("only one image per question, so the others are left out", no)
                     continue
                 image = m.group(1)
             else:
@@ -160,13 +162,13 @@ def _question(n: int, start: int, lines: list[tuple[int, str]], warnings: list[s
             warn("text after the options is ignored (indent it to continue the option above)", no)
 
     if not options:
-        warn("no options (lines like “- [ ] …”); empty ones are added", start)
+        warn("no options (lines like “- [ ] …”), so empty ones are added", start)
         options = [(False, [""]) for _ in range(DEFAULT_OPTIONS)]
     if len(options) > MAX_OPTIONS:
-        warn(f"{len(options)} options: at most {MAX_OPTIONS}; the rest are left out", start)
+        warn(f"{len(options)} options: at most {MAX_OPTIONS}, so the rest are left out", start)
         options = options[:MAX_OPTIONS]
     while len(options) < MIN_OPTIONS:
-        warn(f"fewer than {MIN_OPTIONS} options; an empty one is added", start)
+        warn(f"fewer than {MIN_OPTIONS} options, so an empty one is added", start)
         options.append((False, [""]))
     marked = [i for i, (x, _) in enumerate(options) if x]
     if len(marked) > 1:

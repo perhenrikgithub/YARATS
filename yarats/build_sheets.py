@@ -85,7 +85,7 @@ def render_document(rat: Rat, sheets: list[KeySheet]) -> str:
 def compile_pdf(tex_path: Path) -> Path:
     exe = shutil.which("pdflatex")
     if not exe:
-        raise RuntimeError("pdflatex not found; the .tex file was written but not compiled")
+        raise RuntimeError("pdflatex not found. The .tex file was written but not compiled")
     env = dict(os.environ, TEXINPUTS=f"{LATEX_DIR}{os.pathsep}" + os.environ.get("TEXINPUTS", ""))
     run = subprocess.run([exe, "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
                          cwd=tex_path.parent, env=env, capture_output=True, text=True)

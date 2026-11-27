@@ -75,8 +75,8 @@ def read_uploads(uploads: list[UploadFile]) -> tuple[list[Bundle], list[Result]]
         data = up.file.read(MAX_UPLOAD + 1 - total)
         total += len(data)
         if total > MAX_UPLOAD:
-            failed.append(Result(name, error=f"The files together are larger than {MAX_UPLOAD // 2**20} MB; "
-                                             "import them in parts."))
+            failed.append(Result(name, error=f"The files together are larger than {MAX_UPLOAD // 2**20} MB. "
+                                             "Import them in parts."))
             break
         if zipfile.is_zipfile(io.BytesIO(data)):
             try:
@@ -135,10 +135,10 @@ def import_one(c, course, user, bundle: Bundle, md: str) -> Result:
             data = bundle.image(md, ref)
             ext = image_ext(data) if data and len(data) <= MAX_IMAGE else None
             if data is None:
-                res.warnings.append(f"Question {n}: the image {ref} wasn't found; add it in the editor")
+                res.warnings.append(f"Question {n}: the image {ref} wasn't found. Add it in the editor")
             elif ext is None:
-                res.warnings.append(f"Question {n}: {ref} isn't a PNG or JPG under {MAX_IMAGE // 2**20} MB; "
-                                    "left out")
+                res.warnings.append(f"Question {n}: {ref} isn't a PNG or JPG under {MAX_IMAGE // 2**20} MB, "
+                                    "so it is left out")
             else:
                 if ref not in stored:
                     stored[ref] = (f"{secrets.token_hex(8)}.{ext}", data)
@@ -173,7 +173,7 @@ def import_rats(request: Request, course_id: str, files: list[UploadFile] = File
     bundles, results = read_uploads(files)
     todo = sorted(((b, md) for b in bundles for md in b.markdown()), key=lambda t: _wanted_number(*t))
     if len(todo) > MAX_RATS:
-        results.append(Result(f"{len(todo)} .md files", error=f"At most {MAX_RATS} RATs at a time; the "
+        results.append(Result(f"{len(todo)} .md files", error=f"At most {MAX_RATS} RATs at a time. The "
                               f"first {MAX_RATS} are imported."))
         todo = todo[:MAX_RATS]
     results = [import_one(c, course, user, b, md) for b, md in todo] + results

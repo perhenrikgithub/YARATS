@@ -82,9 +82,9 @@ class Builds:
                 raise RatFileError("build the RAT's sheets first")
             if view.layout != layout:
                 raise RatFileError(f"the sheet layout changed since this RAT was printed ({view.layout} -> "
-                                   f"{layout}); its sheets can only be built again all together")
+                                   f"{layout}), so its sheets can only be built again all together")
         elif self.store.rat_has_answers(rat_id):
-            raise RatFileError("this RAT has scanned or entered answers; its sheets can't be built again")
+            raise RatFileError("this RAT has scanned or entered answers, so its sheets can't be built again")
         if view.state == "closed":
             raise RatFileError("this RAT is closed")
         students = self.students(rat_id, missing)

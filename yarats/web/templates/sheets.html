@@ -19,7 +19,7 @@
   <p class="meta">Download it again for Canvas: <a href="/rats/{{ rat.id }}/export.csv">scores CSV</a>.</p></div>{% endif %}
 {% if scoring.hand %}<div class="card alert"><b>{{ scoring.hand|length }} score{{ 's' if scoring.hand|length != 1 }} entered by hand
   before the scoring changed.</b>
-  <p class="meta">Out of {{ scoring.max }} points now; check them:
+  <p class="meta">They are out of {{ scoring.max }} points now. Check them:
     {% for st in scoring.hand %}{{ st.student.name }} ({{ st.points }}){{ ", " if not loop.last }}{% endfor %}.</p></div>{% endif %}
 {% if scoring.adjusted %}<div class="card"><b>Scoring adjusted</b>
   <ul class="plainlist">{% for n, q in scoring.adjusted %}<li>Question {{ n }}: {{ "doesn't count" if not q.counts else
@@ -27,7 +27,7 @@
     {% if q.scoring_reason %}<small class="meta">· {{ q.scoring_reason }}</small>{% endif %}</li>{% endfor %}</ul>
   <p class="fine"><a href="/rats/{{ rat.id }}/edit">In the editor</a>, under each question's <i>Scoring</i>.</p></div>{% endif %}
 {% if view.state == "closed" %}<div class="card"><b>This RAT is closed.</b> Its scores are final and its scan images
-  have been deleted. Answers can still be changed; every change is logged.</div>{% endif %}
+  have been deleted. Answers can still be changed, and every change is logged.</div>{% endif %}
 {% if reviewed %}<div class="card ok"><b>All flagged sheets are done.</b>
   {% if progress.not_scanned %} {{ progress.not_scanned }} student{{ 's' if progress.not_scanned != 1 }} still without a sheet, below.{% endif %}</div>{% endif %}
 
@@ -42,7 +42,7 @@
 <section id="unreadable">
   <h2>Couldn't read <span class="count">{{ unreadable|length }}</span></h2>
   <p class="meta">A page with a sheet on it, but its QR code or corner squares couldn't be read. Look at the name on the
-    page and pick the student; the page is then read again, or opened for entering by hand.</p>
+    page and pick the student. The page is then read again, or opened for entering by hand.</p>
   <div class="pages">
   {% for p in unreadable %}
     <form class="card pagecard" method="post" action="/pages/{{ p.id }}/assign"><input type="hidden" name="csrf" value="{{ csrf }}">

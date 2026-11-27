@@ -182,7 +182,7 @@ class Review {
       h("div", { class: "accept" },
         h("button", { class: "btn primary", id: "accept", disabled: open.length ? true : null, onclick: () => this.accept() },
           open.length ? `Answer ${open.length === 1 ? "the open row" : `${open.length} open rows`} first` : label),
-        h("p", { class: "keys" }, "Keys: A–E answer · 0 blank · ↑ ↓ move · Enter accept · ← previous · → skip")));
+        h("p", { class: "keys" }, "Keys: A to E answer · 0 blank · ↑ ↓ move · Enter accept · ← previous · → skip")));
   }
 
   row(s, r) {

@@ -42,7 +42,7 @@
     <div class="card {{ 'alert' if archiving else 'error' }} deleting">
       <i class="fa-solid fa-{{ 'box-archive' if archiving else 'trash-can' }}" aria-hidden="true"></i>
       <div><b>{{ course.code }} {{ course.semester }} will be {{ 'archived' if archiving else 'deleted' }} {{ course.end_at|localtime }}.</b>
-        <p class="meta">{% if archiving %}Its questions are kept; its students, sheets, scans and scores are deleted.
+        <p class="meta">{% if archiving %}Its questions are kept. Its students, sheets, scans and scores are deleted.
           {% else %}Its RATs, sheets, scans and scores go with it.{% endif %}</p>
       </div>
       {% if user.site_admin or user_roles.get(course.id) == 'admin' %}

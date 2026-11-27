@@ -106,7 +106,7 @@ class Rats:
         if row and row["course_id"] != course_id:
             raise RatFileError(f"there is already a RAT with the id {rat.id!r} in another course")
         if row and row["state"] != "draft":
-            raise RatFileError(f"RAT {rat.id} already has sheets; its file can't be replaced")
+            raise RatFileError(f"RAT {rat.id} already has sheets, so its file can't be replaced")
         m = re.match(r"\s*RAT\s*(\d+)", rat.title, re.I)
         self.store.save_rat(rat.id, course_id, rat.title, rat.date, data,
                             number=int(m.group(1)) if m else None)
@@ -125,8 +125,8 @@ class Rats:
             self.changed(key.rat_id)
             return
         if self.store.rat_has_answers(key.rat_id):
-            raise RatFileError(f"RAT {key.rat_id} already has scanned or entered answers; "
-                               "its sheets can't be replaced")
+            raise RatFileError(f"RAT {key.rat_id} already has scanned or entered answers, "
+                               "so its sheets can't be replaced")
         load_layout(key.layout)                        # an unknown layout fails here
         known = self.store.enrollments(row["course_id"])
         new = [s.student for s in key.sheets if s.student.id not in known]

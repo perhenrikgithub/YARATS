@@ -253,7 +253,7 @@ class RatEditor {
     return h("div", { class: "scoring" },
       h("h3", {}, "Which options give the point"),
       h("p", { class: "meta" }, "For a question that turned out unclear: tick every option that should count as right. "
-        + "Every score is recomputed; the printed sheets don't change."),
+        + "Every score is recomputed. The printed sheets don't change."),
       boxes, voidBox, h("label", { class: "flabel" }, "Reason ", h("small", {}, "(kept with the change, shown to the course's staff)"), reason),
       h("div", { class: "actions end" },
         h("button", { class: "btn", type: "button", onclick: () => { this.scoringOpen.delete(q.id); this.render(); } }, "Cancel"),
@@ -262,7 +262,7 @@ class RatEditor {
 
   changeLog() {
     const when = (iso) => { const t = new Date(iso); return isNaN(t) ? iso : t.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }); };
-    const cut = (s) => (s && s.length > 90 ? s.slice(0, 90) + "…" : s || "—");
+    const cut = (s) => (s && s.length > 90 ? s.slice(0, 90) + "…" : s || "(empty)");
     return [h("h2", {}, "Changes since the sheets were built"),
       h("ul", { class: "changelog" }, (this.doc.changes || []).map((c) => h("li", {},
         h("span", { class: "meta" }, `${when(c.at)} · ${c.who || "someone"}`), h("b", {}, c.summary),

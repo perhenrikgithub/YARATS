@@ -234,8 +234,8 @@ def main(argv: list[str] | None = None) -> int:
     if target.points_possible is None:
         raise SystemExit(f"{target.header}: no Points Possible in the export")
     rep = write_upload(gb, [(target, scores_from_results(a.results, target.points_possible))], a.out)
-    print(f"{a.out}: {rep.written} students for {target.header}; "
-          f"{rep.without_score} without a confirmed sheet left out")
+    print(f"{a.out}: {rep.written} students for {target.header}, "
+          f"and {rep.without_score} without a confirmed sheet left out")
     if rep.not_in_gradebook:
         print("not in the gradebook (check the roster):", ", ".join(rep.not_in_gradebook), file=sys.stderr)
     return 0

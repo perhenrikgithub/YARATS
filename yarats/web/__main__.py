@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> None:
     u.add_argument("--data", default=argparse.SUPPRESS)
     u.add_argument("email")
     u.add_argument("--name")
-    u.add_argument("--site-admin", action="store_true", help="may create courses; admin on every course")
+    u.add_argument("--site-admin", action="store_true", help="admin on every course, and may create courses")
     u.add_argument("--course", help="put the account on this course (its id, e.g. ttm4100-2027v) ...")
     u.add_argument("--role", choices=ROLES, default="ta", help="... with this role (default: ta)")
     u.add_argument("--password", help=argparse.SUPPRESS)          # for scripts and tests

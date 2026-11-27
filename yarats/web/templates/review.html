@@ -17,7 +17,7 @@
   <ul>
   {% for c in changes %}
     <li><time>{{ c.at[:16]|replace("T", " ") }}</time>
-      {% if c.position %}Q{{ c.position }}: {{ c.old or "—" }} → {{ c.new or "flagged" }}
+      {% if c.position %}Q{{ c.position }}: {{ c.old or "nothing" }} → {{ c.new or "flagged" }}
       {% else %}{{ c.new }}{% endif %} <small>({{ c.user_name or c.source }})</small></li>
   {% else %}<li>No changes yet.</li>{% endfor %}
   </ul>

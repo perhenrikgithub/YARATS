@@ -4,8 +4,8 @@
 <div class="card danger">
   <h2>End the course</h2>
   {% if not course.archived_at %}
-  <p class="meta"><b>Archive</b> at the end of the semester: the questions are kept for later courses; students,
-    scans and scores are deleted.</p>
+  <p class="meta"><b>Archive</b> at the end of the semester: the questions are kept for later courses, and the
+    students, scans and scores are deleted.</p>
   {% endif %}
   {% if user.site_admin %}
   <p class="meta"><b>Delete</b> removes everything, the questions too. Are you sure you want to delete
@@ -40,7 +40,7 @@
         {% for v in open_rats %}<a href="/rats/{{ v.id }}/export.csv">{{ v.rat.title }}</a>{{ ", " if not loop.last }}{% endfor %}.</p>
     </div>
     {% endif %}
-    <p><b>Nothing happens right away.</b> The course is archived in 24 hours; until then everyone on it sees a
+    <p><b>Nothing happens right away.</b> The course is archived in 24 hours. Until then everyone on it sees a
       notice, and you or another admin can keep it as it is.</p>
     <div class="actions end">
       <button class="btn" type="button" data-close>Cancel</button>

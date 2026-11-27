@@ -54,13 +54,13 @@ def test_what_isnt_understood_is_listed_and_the_rest_read():
                       "- [ ] c\n- [ ] d\n- [ ] e\n- [ ] f\n## 2\nNo options\n## 3\n- [ ] only one\n")
     assert (r.number, r.topic, r.date) == (None, "Untitled", "")
     assert r.warnings == [
-        "Line 2: not understood before the first question (## starts one); ignored",
-        "Line 3: the date must be YYYY-MM-DD; left out",
+        "Line 2: not understood before the first question (## starts one), so it is ignored",
+        "Line 3: the date must be YYYY-MM-DD, so it is left out",
         "Question 1 (line 9): text after the options is ignored (indent it to continue the option above)",
-        "Question 1 (line 5): 6 options: at most 5; the rest are left out",
+        "Question 1 (line 5): 6 options: at most 5, so the rest are left out",
         "Question 1 (line 5): 2 options marked [x]: the first is the correct one",
-        "Question 2 (line 14): no options (lines like “- [ ] …”); empty ones are added",
-        "Question 3 (line 16): fewer than 2 options; an empty one is added"]
+        "Question 2 (line 14): no options (lines like “- [ ] …”), so empty ones are added",
+        "Question 3 (line 16): fewer than 2 options, so an empty one is added"]
     assert [len(q["options"]) for q in r.questions] == [5, 4, 2]
     assert [q["correct"] for q in r.questions] == ["a", None, None]
     with pytest.raises(MarkdownError):
@@ -180,7 +180,7 @@ def test_the_template_imports_as_it_is(site):  # noqa: F811
     assert t.headers["content-disposition"] == f'attachment; filename="{COURSE}-rat01.md"'
     got = from_markdown(t.text)
     assert (got.number, got.topic, len(got.questions)) == (1, "Topic", 2)
-    assert got.warnings == ["Line 13: the date must be YYYY-MM-DD; left out"]     # until it is filled in
+    assert got.warnings == ["Line 13: the date must be YYYY-MM-DD, so it is left out"]   # until filled in
     assert "Markdown template" in c.get(f"/courses/{COURSE}").text
 
 

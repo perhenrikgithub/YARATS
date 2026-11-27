@@ -13,13 +13,13 @@
     <li><b>{{ preview.new|length }} new</b>{% if preview.new %}: {% for s in preview.new %}{{ s.name }}{{ ", " if not loop.last }}{% endfor %}{% endif %}</li>
     <li><b>{{ preview.moved|length }} change team</b>{% if preview.moved %}: {% for s, old in preview.moved %}{{ s.name }} ({{ old or "no team" }} → {{ s.team or "no team" }}){{ ", " if not loop.last }}{% endfor %}{% endif %}</li>
     <li><b>{{ preview.left|length }} not in the file</b>{% if preview.left %}: {% for r in preview.left %}{{ r.name }}{{ ", " if not loop.last }}{% endfor %}.
-      They are marked as having left; their sheets and scores stay, and they get no new sheets{% endif %}</li>
+      They are marked as having left. Their sheets and scores stay, but they get no new sheets{% endif %}</li>
     <li>{{ preview.same }} unchanged</li>
     {% if preview.no_team %}<li class="error">{{ preview.no_team|length }} without a team: {% for s in preview.no_team %}{{ s.name }}{{ ", " if not loop.last }}{% endfor %}</li>{% endif %}
   </ul>
   <div class="actions"><button class="btn primary" type="submit">Save these changes</button>
     <a class="btn" href="/courses/{{ course.id }}/students">Cancel</a></div>
-  <p class="fine">Sheets already built keep the team printed on them; new sheets use the new teams.</p>
+  <p class="fine">Sheets already built keep the team printed on them. New sheets use the new teams.</p>
 </form>
 {% endif %}
 
@@ -59,7 +59,7 @@
 </div>
 {% if left %}
 <details class="card older"><summary>{{ left|length }} left the course</summary>
-  <p class="meta">Not in the last roster. Their sheets and scores stay; they get no new sheets.</p>
+  <p class="meta">Not in the last roster. Their sheets and scores stay, but they get no new sheets.</p>
   <ul class="plainlist">{% for s in left %}<li>{{ s.name }} <small class="meta">{% if s.team %}was in team {{ s.team }}{% endif %}</small></li>{% endfor %}</ul>
 </details>
 {% endif %}
