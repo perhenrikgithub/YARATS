@@ -362,15 +362,15 @@
    ],
    "expected": {
     "1": {
-     "letter": "B",
+     "letter": "A",
      "type": "faint"
     },
     "2": {
-     "letter": "C",
+     "letter": "A",
      "type": "faint"
     },
     "3": {
-     "letter": "B",
+     "letter": "A",
      "type": "faint"
     },
     "4": {
@@ -382,43 +382,43 @@
      "type": "faint"
     },
     "6": {
-     "letter": "C",
+     "letter": "B",
      "type": "faint"
     },
     "7": {
-     "letter": "D",
+     "letter": "B",
      "type": "faint"
     },
     "8": {
-     "letter": "C",
+     "letter": "B",
      "type": "faint"
     },
     "9": {
-     "letter": "D",
+     "letter": "B",
      "type": "faint"
     },
     "10": {
-     "letter": "C",
+     "letter": "B",
      "type": "faint"
     },
     "11": {
-     "letter": "A",
+     "letter": "C",
      "type": "faint"
     },
     "12": {
-     "letter": "A",
+     "letter": "C",
      "type": "faint"
     },
     "13": {
-     "letter": "B",
+     "letter": "C",
      "type": "faint"
     },
     "14": {
-     "letter": "A",
+     "letter": "B",
      "type": "faint"
     },
     "15": {
-     "letter": "B",
+     "letter": "C",
      "type": "faint"
     },
     "16": {
@@ -426,11 +426,11 @@
      "type": "faint"
     },
     "17": {
-     "letter": "B",
+     "letter": "D",
      "type": "faint"
     },
     "18": {
-     "letter": "C",
+     "letter": "D",
      "type": "faint"
     },
     "19": {
@@ -438,7 +438,7 @@
      "type": "faint"
     },
     "20": {
-     "letter": "E",
+     "letter": "D",
      "type": "faint"
     }
    }
@@ -472,11 +472,11 @@
    ],
    "expected": {
     "1": {
-     "letter": "C",
+     "letter": "A",
      "type": "normal"
     },
     "2": {
-     "letter": "C",
+     "letter": "B",
      "type": "normal"
     },
     "3": {
@@ -484,15 +484,15 @@
      "type": "normal"
     },
     "4": {
-     "letter": "A",
+     "letter": "C",
      "type": "normal"
     },
     "5": {
-     "letter": "B",
+     "letter": "A",
      "type": "normal"
     },
     "6": {
-     "letter": "D",
+     "letter": "B",
      "type": "normal"
     },
     "7": {
@@ -508,47 +508,47 @@
      "type": "normal"
     },
     "10": {
-     "letter": "A",
+     "letter": "B",
      "type": "normal"
     },
     "11": {
-     "letter": "A",
-     "type": "normal"
-    },
-    "12": {
-     "letter": "B",
-     "type": "normal"
-    },
-    "13": {
      "letter": "C",
      "type": "normal"
     },
-    "14": {
+    "12": {
      "letter": "D",
+     "type": "normal"
+    },
+    "13": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "14": {
+     "letter": "B",
      "type": "normal"
     },
     "15": {
-     "letter": "A",
+     "letter": "C",
      "type": "normal"
     },
     "16": {
-     "letter": "B",
-     "type": "normal"
-    },
-    "17": {
-     "letter": "B",
-     "type": "normal"
-    },
-    "18": {
      "letter": "D",
      "type": "normal"
     },
-    "19": {
+    "17": {
      "letter": "A",
      "type": "normal"
     },
-    "20": {
+    "18": {
      "letter": "B",
+     "type": "normal"
+    },
+    "19": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "20": {
+     "letter": "D",
      "type": "normal"
     }
    }
@@ -582,28 +582,28 @@
    ],
    "expected": {
     "1": {
-     "letter": "C",
+     "letter": "A",
      "type": "faint"
     },
     "2": {
-     "letter": "D",
+     "letter": "A",
      "type": "faint"
     },
     "3": {
-     "letter": "B",
+     "letter": "A",
      "type": "faint"
     },
     "4": {
-     "letter": "D",
-     "was": "C",
+     "letter": "B",
+     "was": "A",
      "type": "normal"
     },
     "5": {
-     "letter": "D",
+     "letter": "A",
      "type": "faint"
     },
     "6": {
-     "letter": "A",
+     "letter": "B",
      "type": "faint"
     },
     "7": {
@@ -611,16 +611,16 @@
      "type": "faint"
     },
     "8": {
-     "letter": "E",
+     "letter": "B",
      "type": "faint"
     },
     "9": {
-     "letter": "D",
+     "letter": "B",
      "type": "faint"
     },
     "10": {
-     "letter": "B",
-     "was": "A",
+     "letter": "C",
+     "was": "B",
      "type": "normal"
     },
     "11": {
@@ -632,7 +632,7 @@
      "type": "faint"
     },
     "13": {
-     "letter": "D",
+     "letter": "C",
      "type": "faint"
     },
     "14": {
@@ -640,12 +640,12 @@
      "type": "faint"
     },
     "15": {
-     "letter": "B",
+     "letter": "C",
      "type": "faint"
     },
     "16": {
-     "letter": "B",
-     "was": "A",
+     "letter": "A",
+     "was": "B",
      "type": "normal"
     },
     "17": {
@@ -653,11 +653,11 @@
      "type": "faint"
     },
     "18": {
-     "letter": "A",
+     "letter": "C",
      "type": "faint"
     },
     "19": {
-     "letter": "B",
+     "letter": "D",
      "type": "faint"
     },
     "20": {
@@ -703,15 +703,15 @@
      "type": "normal"
     },
     "3": {
-     "letter": "B",
+     "letter": "C",
      "type": "normal"
     },
     "4": {
-     "letter": "B",
+     "letter": "D",
      "type": "normal"
     },
     "5": {
-     "letter": "C",
+     "letter": "A",
      "type": "normal"
     },
     "6": {
@@ -719,23 +719,23 @@
      "type": "normal"
     },
     "7": {
-     "letter": "E",
-     "type": "normal"
-    },
-    "8": {
-     "letter": "A",
-     "type": "normal"
-    },
-    "9": {
-     "letter": "B",
-     "type": "normal"
-    },
-    "10": {
      "letter": "C",
      "type": "normal"
     },
-    "11": {
+    "8": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "9": {
      "letter": "A",
+     "type": "normal"
+    },
+    "10": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "11": {
+     "letter": "C",
      "type": "normal"
     },
     "12": {
@@ -751,7 +751,7 @@
      "type": "normal"
     },
     "15": {
-     "letter": "A",
+     "letter": "B",
      "type": "normal"
     },
     "16": {
@@ -805,31 +805,31 @@
    ],
    "expected": {
     "1": {
-     "letter": "B",
+     "letter": "A",
      "type": "strong"
     },
     "2": {
-     "letter": "C",
+     "letter": "A",
      "type": "strong"
     },
     "3": {
-     "letter": "D",
+     "letter": "A",
      "type": "strong"
     },
     "4": {
-     "letter": "C",
+     "letter": "A",
      "type": "strong"
     },
     "5": {
-     "letter": "B",
+     "letter": "A",
      "type": "strong"
     },
     "6": {
-     "letter": "C",
+     "letter": "B",
      "type": "strong"
     },
     "7": {
-     "letter": "D",
+     "letter": "B",
      "type": "strong"
     },
     "8": {
@@ -837,23 +837,23 @@
      "type": "strong"
     },
     "9": {
-     "letter": "C",
+     "letter": "B",
      "type": "strong"
     },
     "10": {
-     "letter": "C",
+     "letter": "B",
      "type": "strong"
     },
     "11": {
-     "letter": "B",
+     "letter": "C",
      "type": "strong"
     },
     "12": {
-     "letter": "A",
+     "letter": "B",
      "type": "strong"
     },
     "13": {
-     "letter": "B",
+     "letter": "C",
      "type": "strong"
     },
     "14": {
@@ -861,23 +861,23 @@
      "type": "strong"
     },
     "15": {
-     "letter": "D",
+     "letter": "C",
      "type": "strong"
     },
     "16": {
-     "letter": "A",
+     "letter": "D",
      "type": "strong"
     },
     "17": {
-     "letter": "B",
+     "letter": "C",
      "type": "strong"
     },
     "18": {
-     "letter": "C",
+     "letter": "D",
      "type": "strong"
     },
     "19": {
-     "letter": "C",
+     "letter": "D",
      "type": "strong"
     },
     "20": {
@@ -924,52 +924,52 @@
      "type": "normal"
     },
     "3": {
-     "letter": "A",
+     "letter": "C",
      "type": "normal"
     },
     "4": {
+     "letter": "A",
+     "was": "D",
+     "type": "normal"
+    },
+    "5": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "6": {
      "letter": "C",
      "was": "B",
      "type": "normal"
     },
-    "5": {
-     "letter": "C",
-     "type": "normal"
-    },
-    "6": {
-     "letter": "A",
-     "was": "D",
-     "type": "normal"
-    },
     "7": {
-     "letter": "A",
+     "letter": "C",
      "type": "normal"
     },
     "8": {
-     "letter": "D",
-     "was": "C",
-     "type": "normal"
-    },
-    "9": {
-     "letter": "D",
-     "type": "normal"
-    },
-    "10": {
-     "letter": "A",
+     "letter": "E",
      "was": "D",
      "type": "normal"
     },
-    "11": {
+    "9": {
      "letter": "A",
      "type": "normal"
     },
+    "10": {
+     "letter": "C",
+     "was": "B",
+     "type": "normal"
+    },
+    "11": {
+     "letter": "C",
+     "type": "normal"
+    },
     "12": {
-     "letter": "B",
-     "was": "A",
+     "letter": "A",
+     "was": "C",
      "type": "normal"
     },
     "13": {
-     "letter": "C",
+     "letter": "A",
      "type": "normal"
     },
     "14": {
@@ -978,28 +978,28 @@
      "type": "normal"
     },
     "15": {
-     "letter": "A",
-     "type": "normal"
-    },
-    "16": {
-     "letter": "B",
-     "was": "A",
-     "type": "normal"
-    },
-    "17": {
      "letter": "C",
      "type": "normal"
     },
-    "18": {
-     "letter": "D",
+    "16": {
+     "letter": "E",
+     "was": "D",
      "type": "normal"
     },
-    "19": {
+    "17": {
      "letter": "A",
      "type": "normal"
     },
+    "18": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "19": {
+     "letter": "C",
+     "type": "normal"
+    },
     "20": {
-     "letter": "E",
+     "letter": "D",
      "type": "normal"
     }
    }
@@ -1034,8 +1034,8 @@
    "expected": {
     "1": {
      "letter": [
-      "B",
-      "C"
+      "A",
+      "B"
      ],
      "type": "normal"
     },
@@ -1048,7 +1048,7 @@
      "type": "blank"
     },
     "4": {
-     "letter": "C",
+     "letter": "A",
      "type": "normal"
     },
     "5": {
@@ -1059,7 +1059,7 @@
      "type": "normal"
     },
     "6": {
-     "letter": "A",
+     "letter": "B",
      "type": "normal"
     },
     "7": {
@@ -1067,18 +1067,18 @@
      "type": "blank"
     },
     "8": {
-     "letter": "C",
+     "letter": "B",
      "type": "normal"
     },
     "9": {
      "letter": [
-      "E",
-      "A"
+      "B",
+      "C"
      ],
      "type": "normal"
     },
     "10": {
-     "letter": "A",
+     "letter": "B",
      "type": "normal"
     },
     "11": {
@@ -1091,13 +1091,13 @@
     },
     "13": {
      "letter": [
-      "D",
-      "A"
+      "C",
+      "D"
      ],
      "type": "normal"
     },
     "14": {
-     "letter": "A",
+     "letter": "C",
      "type": "normal"
     },
     "15": {
@@ -1105,18 +1105,18 @@
      "type": "blank"
     },
     "16": {
-     "letter": "C",
+     "letter": "D",
      "type": "normal"
     },
     "17": {
      "letter": [
-      "A",
-      "B"
+      "C",
+      "A"
      ],
      "type": "normal"
     },
     "18": {
-     "letter": "B",
+     "letter": "C",
      "type": "normal"
     },
     "19": {
@@ -1124,7 +1124,7 @@
      "type": "blank"
     },
     "20": {
-     "letter": "C",
+     "letter": "D",
      "type": "normal"
     }
    }

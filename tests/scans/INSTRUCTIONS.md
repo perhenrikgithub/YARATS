@@ -91,135 +91,142 @@ Pen: **black Pilot Hi-Tecpoint V7**.
 ## Testbed 04: light marks: two or three thin strokes
 
 Pen: **blue ballpoint pen**.
+Pattern: **A on rows 1 to 5, B on 6 to 10, C on 11 to 15, D on 16 to 20**. A row too short for its letter: its rightmost bubble (marked *last* below).
 
 *faint*: Two or three light, thin strokes in the bubble, little pressure.
 
 | Row | Mark | Row | Mark |
 | ---: | --- | ---: | --- |
-| 1 | **B**, faint | 11 | **A**, faint |
-| 2 | **C**, faint | 12 | **A**, faint |
-| 3 | **B**, faint | 13 | **B**, faint |
-| 4 | **A**, faint | 14 | **A**, faint |
-| 5 | **A**, faint | 15 | **B**, faint |
-| 6 | **C**, faint | 16 | **C**, faint |
-| 7 | **D**, faint | 17 | **B**, faint |
-| 8 | **C**, faint | 18 | **C**, faint |
-| 9 | **D**, faint | 19 | **D**, faint |
-| 10 | **C**, faint | 20 | **E**, faint |
+| 1 | **A**, faint | 11 | **C**, faint |
+| 2 | **A**, faint | 12 | **C**, faint |
+| 3 | **A**, faint | 13 | **C**, faint |
+| 4 | **A**, faint | 14 | **B**, faint *last* |
+| 5 | **A**, faint | 15 | **C**, faint |
+| 6 | **B**, faint | 16 | **C**, faint *last* |
+| 7 | **B**, faint | 17 | **D**, faint |
+| 8 | **B**, faint | 18 | **D**, faint |
+| 9 | **B**, faint | 19 | **D**, faint |
+| 10 | **B**, faint | 20 | **D**, faint |
 
 ## Testbed 05: pencil, a normal fill
 
 Pen: **pencil**.
+Pattern: **A, B, C, D, A, B, C, D, … down the rows**. A row too short for its letter: its rightmost bubble (marked *last* below).
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it).
 
 | Row | Mark | Row | Mark |
 | ---: | --- | ---: | --- |
-| 1 | **C**, normal | 11 | **A**, normal |
-| 2 | **C**, normal | 12 | **B**, normal |
-| 3 | **C**, normal | 13 | **C**, normal |
-| 4 | **A**, normal | 14 | **D**, normal |
-| 5 | **B**, normal | 15 | **A**, normal |
-| 6 | **D**, normal | 16 | **B**, normal |
-| 7 | **C**, normal | 17 | **B**, normal |
-| 8 | **B**, normal | 18 | **D**, normal |
-| 9 | **A**, normal | 19 | **A**, normal |
-| 10 | **A**, normal | 20 | **B**, normal |
+| 1 | **A**, normal | 11 | **C**, normal |
+| 2 | **B**, normal | 12 | **D**, normal |
+| 3 | **C**, normal | 13 | **A**, normal |
+| 4 | **C**, normal *last* | 14 | **B**, normal |
+| 5 | **A**, normal | 15 | **C**, normal |
+| 6 | **B**, normal | 16 | **D**, normal |
+| 7 | **C**, normal | 17 | **A**, normal |
+| 8 | **B**, normal *last* | 18 | **B**, normal |
+| 9 | **A**, normal | 19 | **C**, normal |
+| 10 | **B**, normal | 20 | **D**, normal |
 
 ## Testbed 06: light pencil, and three changed answers
 
 Pen: **pencil**.
+Pattern: **A on rows 1 to 5, B on 6 to 10, C on 11 to 15, D on 16 to 20**. A row too short for its letter: its rightmost bubble (marked *last* below).
 
 *faint*: Two or three light, thin strokes in the bubble, little pressure. *changed*: Fill the first bubble normally, then draw an X in the second and write its letter to the right of the row (as the legend on the sheet shows).
 
 | Row | Mark | Row | Mark |
 | ---: | --- | ---: | --- |
-| 1 | **C**, faint | 11 | **C**, faint |
-| 2 | **D**, faint | 12 | **C**, faint |
-| 3 | **B**, faint | 13 | **D**, faint |
-| 4 | fill **C**, then X in **D** and write D beside the row | 14 | **C**, faint |
-| 5 | **D**, faint | 15 | **B**, faint |
-| 6 | **A**, faint | 16 | fill **A**, then X in **B** and write B beside the row |
+| 1 | **A**, faint | 11 | **C**, faint |
+| 2 | **A**, faint | 12 | **C**, faint |
+| 3 | **A**, faint | 13 | **C**, faint |
+| 4 | fill **A**, then X in **B** and write B beside the row | 14 | **C**, faint |
+| 5 | **A**, faint | 15 | **C**, faint |
+| 6 | **B**, faint | 16 | fill **B**, then X in **A** and write A beside the row *last* |
 | 7 | **B**, faint | 17 | **D**, faint |
-| 8 | **E**, faint | 18 | **A**, faint |
-| 9 | **D**, faint | 19 | **B**, faint |
-| 10 | fill **A**, then X in **B** and write B beside the row | 20 | **C**, faint |
+| 8 | **B**, faint | 18 | **C**, faint *last* |
+| 9 | **B**, faint | 19 | **D**, faint |
+| 10 | fill **B**, then X in **C** and write C beside the row | 20 | **C**, faint *last* |
 
 ## Testbed 07: wet ink from a roller pen
 
 Pen: **blue Q-Connect ink roller**.
+Pattern: **A, B, C, D, A, B, C, D, … down the rows**. A row too short for its letter: its rightmost bubble (marked *last* below).
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it).
 
 | Row | Mark | Row | Mark |
 | ---: | --- | ---: | --- |
-| 1 | **A**, normal | 11 | **A**, normal |
+| 1 | **A**, normal | 11 | **C**, normal |
 | 2 | **B**, normal | 12 | **D**, normal |
-| 3 | **B**, normal | 13 | **A**, normal |
-| 4 | **B**, normal | 14 | **B**, normal |
-| 5 | **C**, normal | 15 | **A**, normal |
+| 3 | **C**, normal | 13 | **A**, normal |
+| 4 | **D**, normal | 14 | **B**, normal |
+| 5 | **A**, normal | 15 | **B**, normal *last* |
 | 6 | **B**, normal | 16 | **D**, normal |
-| 7 | **E**, normal | 17 | **A**, normal |
-| 8 | **A**, normal | 18 | **B**, normal |
-| 9 | **B**, normal | 19 | **C**, normal |
-| 10 | **C**, normal | 20 | **D**, normal |
+| 7 | **C**, normal | 17 | **A**, normal |
+| 8 | **C**, normal *last* | 18 | **B**, normal |
+| 9 | **A**, normal | 19 | **C**, normal |
+| 10 | **B**, normal | 20 | **D**, normal |
 
 ## Testbed 08: roller ink blacked in, which may show through the paper
 
 Pen: **blue Q-Connect ink roller**.
+Pattern: **A on rows 1 to 5, B on 6 to 10, C on 11 to 15, D on 16 to 20**. A row too short for its letter: its rightmost bubble (marked *last* below).
 
 *strong*: Black the bubble in completely, pressing hard.
 
 | Row | Mark | Row | Mark |
 | ---: | --- | ---: | --- |
-| 1 | **B**, strong | 11 | **B**, strong |
-| 2 | **C**, strong | 12 | **A**, strong |
-| 3 | **D**, strong | 13 | **B**, strong |
-| 4 | **C**, strong | 14 | **C**, strong |
-| 5 | **B**, strong | 15 | **D**, strong |
-| 6 | **C**, strong | 16 | **A**, strong |
-| 7 | **D**, strong | 17 | **B**, strong |
-| 8 | **B**, strong | 18 | **C**, strong |
-| 9 | **C**, strong | 19 | **C**, strong |
-| 10 | **C**, strong | 20 | **D**, strong |
+| 1 | **A**, strong | 11 | **C**, strong |
+| 2 | **A**, strong | 12 | **B**, strong *last* |
+| 3 | **A**, strong | 13 | **C**, strong |
+| 4 | **A**, strong | 14 | **C**, strong |
+| 5 | **A**, strong | 15 | **C**, strong |
+| 6 | **B**, strong | 16 | **D**, strong |
+| 7 | **B**, strong | 17 | **C**, strong *last* |
+| 8 | **B**, strong | 18 | **D**, strong |
+| 9 | **B**, strong | 19 | **D**, strong |
+| 10 | **B**, strong | 20 | **D**, strong |
 
 ## Testbed 09: changed answers (one bubble filled, X in another)
 
 Pen: **black Pilot Hi-Tecpoint V7**.
+Pattern: **A, B, C, D, A, B, C, D, … down the rows**. A row too short for its letter: its rightmost bubble (marked *last* below).
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it). *changed*: Fill the first bubble normally, then draw an X in the second and write its letter to the right of the row (as the legend on the sheet shows).
 
 | Row | Mark | Row | Mark |
 | ---: | --- | ---: | --- |
-| 1 | **A**, normal | 11 | **A**, normal |
-| 2 | fill **B**, then X in **A** and write A beside the row | 12 | fill **A**, then X in **B** and write B beside the row |
-| 3 | **A**, normal | 13 | **C**, normal |
-| 4 | fill **B**, then X in **C** and write C beside the row | 14 | fill **B**, then X in **A** and write A beside the row |
-| 5 | **C**, normal | 15 | **A**, normal |
-| 6 | fill **D**, then X in **A** and write A beside the row | 16 | fill **A**, then X in **B** and write B beside the row |
-| 7 | **A**, normal | 17 | **C**, normal |
-| 8 | fill **C**, then X in **D** and write D beside the row | 18 | **D**, normal |
-| 9 | **D**, normal | 19 | **A**, normal |
-| 10 | fill **D**, then X in **A** and write A beside the row | 20 | **E**, normal |
+| 1 | **A**, normal | 11 | **C**, normal |
+| 2 | fill **B**, then X in **A** and write A beside the row | 12 | fill **C**, then X in **A** and write A beside the row *last* |
+| 3 | **C**, normal | 13 | **A**, normal |
+| 4 | fill **D**, then X in **A** and write A beside the row | 14 | fill **B**, then X in **A** and write A beside the row |
+| 5 | **A**, normal | 15 | **C**, normal |
+| 6 | fill **B**, then X in **C** and write C beside the row | 16 | fill **D**, then X in **E** and write E beside the row |
+| 7 | **C**, normal | 17 | **A**, normal |
+| 8 | fill **D**, then X in **E** and write E beside the row | 18 | **B**, normal |
+| 9 | **A**, normal | 19 | **C**, normal |
+| 10 | fill **B**, then X in **C** and write C beside the row | 20 | **D**, normal |
 
 ## Testbed 10: two answers on a row, and rows left empty
 
 Pen: **blue ballpoint pen**.
+Pattern: **A on rows 1 to 5, B on 6 to 10, C on 11 to 15, D on 16 to 20**. A row too short for its letter: its rightmost bubble (marked *last* below).
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it). *double*: Fill both bubbles normally. *blank*: Leave the row empty.
 
 | Row | Mark | Row | Mark |
 | ---: | --- | ---: | --- |
-| 1 | **B and C**, both filled | 11 | leave empty |
+| 1 | **A and B**, both filled | 11 | leave empty |
 | 2 | **A**, normal | 12 | **C**, normal |
-| 3 | leave empty | 13 | **D and A**, both filled |
-| 4 | **C**, normal | 14 | **A**, normal |
+| 3 | leave empty | 13 | **C and D**, both filled |
+| 4 | **A**, normal | 14 | **C**, normal |
 | 5 | **A and B**, both filled | 15 | leave empty |
-| 6 | **A**, normal | 16 | **C**, normal |
-| 7 | leave empty | 17 | **A and B**, both filled |
-| 8 | **C**, normal | 18 | **B**, normal |
-| 9 | **E and A**, both filled | 19 | leave empty |
-| 10 | **A**, normal | 20 | **C**, normal |
+| 6 | **B**, normal | 16 | **D**, normal |
+| 7 | leave empty | 17 | **C and A**, both filled *last* |
+| 8 | **B**, normal | 18 | **C**, normal *last* |
+| 9 | **B and C**, both filled | 19 | leave empty |
+| 10 | **B**, normal | 20 | **D**, normal |
 
 ## Testbed 11: handed in empty
 

@@ -123,10 +123,26 @@ HOW = {
 }
 
 
+# Sheets 04 to 10 follow a pattern, easier to fill in without mistakes (01 to 03 were
+# done before, with letters spread out). A letter the row doesn't have becomes its
+# rightmost bubble; the second bubble of a double or changed answer is the next one
+# to the right, from A again at the end of the row.
+BLOCKS = "A on rows 1 to 5, B on 6 to 10, C on 11 to 15, D on 16 to 20"
+CYCLE = "A, B, C, D, A, B, C, D, … down the rows"
+PATTERNS = {n: BLOCKS if n % 2 == 0 else CYCLE for n in range(4, 11)}
+
+
+def pattern_index(n: int, row: int) -> int | None:
+    if n not in PATTERNS:
+        return None
+    return (row - 1) // 5 if PATTERNS[n] is BLOCKS else (row - 1) % 4
+
+
 def plan_row(n: int, row: int, options: int, kind: str) -> dict:
     """The expectation for one row: sheet n, printed row `row` with `options` bubbles."""
-    first = LETTERS[(row + n) % options]
-    other = LETTERS[(row + n + 1) % options]
+    k = pattern_index(n, row)
+    k = (row + n) % options if k is None else min(k, options - 1)
+    first, other = LETTERS[k], LETTERS[(k + 1) % options]
     if kind == "blank":
         return {"letter": None, "type": "blank"}
     if kind == "double":
@@ -190,6 +206,9 @@ def main(new_sheets: bool = False) -> None:
                        **({"handling": plan["handling"]} if plan.get("handling") else {}),
                        "options": counts, "expected": {str(p): w for p, w in rows.items()}})
         text += [f"\n## Testbed {n:02d}: {plan['about']}\n", f"Pen: **{plan['pen']}**."]
+        if n in PATTERNS:
+            text.append(f"Pattern: **{PATTERNS[n]}**. A row too short for its letter: its rightmost "
+                        "bubble (marked *last* below).")
         if plan.get("handling"):
             text.append(f"**{plan['handling']}**")
         if plan.get("blank"):
@@ -198,8 +217,14 @@ def main(new_sheets: bool = False) -> None:
         kinds = [k for k in HOW if k in {label(w) for w in rows.values()}]
         text.append("\n" + " ".join(f"*{k}*: {HOW[k]}" for k in kinds) + "\n")
         text.append("| Row | Mark | Row | Mark |\n| ---: | --- | ---: | --- |")
+        def cell(pos, n=n, rows=rows, counts=counts, marks=plan.get("marks", {})):
+            k = pattern_index(n, pos)
+            short = (k is not None and k >= counts[pos - 1] and pos not in marks
+                     and rows[pos]["letter"] is not None)
+            return say(rows[pos]) + (" *last*" if short else "")
+
         for pos in range(1, 11):
-            text.append(f"| {pos} | {say(rows[pos])} | {pos + 10} | {say(rows[pos + 10])} |")
+            text.append(f"| {pos} | {cell(pos)} | {pos + 10} | {cell(pos + 10)} |")
     expected = {
         "about": "Printer scans of the testbed sheets (tests/scans/make_testbed.py): what the reader must make "
                  "of every row. Rows are the printed question numbers, letters the printed letters "
