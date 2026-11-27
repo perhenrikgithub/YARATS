@@ -31,12 +31,16 @@ def test_every_page_is_a_sheet_or_a_back(pages):
     odd = [(p.page, p.outcome, p.message) for p in pages if p.outcome not in (SHEET, NO_SHEET)]
     assert not odd, f"pages that are neither a known sheet nor a back side: {odd}"
     assert not duplicates(pages)
-    assert sorted(p.sheet_id for p in pages if p.outcome == SHEET) == sorted(c["sheet_id"] for c in CASES)
+    assert sorted(p.sheet_id for p in pages if p.outcome == SHEET) == sorted(
+        c["sheet_id"] for c in CASES if not c.get("missing"))
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
 def test_sheet(pages, case):
     [read] = [p.read for p in pages if p.sheet_id == case["sheet_id"]] or [None]
+    if case.get("missing"):
+        assert read is None, f"{case['name']} wasn't handed in, but is in the scan"
+        return
     assert read is not None, f"{case['name']} isn't in the scan"
     bad = problems(case, read)
     assert not bad, f"{case['name']} ({case['about']}, {case['pen']}):\n  " + "\n  ".join(bad)

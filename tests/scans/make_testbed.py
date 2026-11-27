@@ -74,15 +74,18 @@ RAT = {
 ROSTER = {"students": [{"id": f"tb{i:02d}", "name": f"Testbed {i:02d}", "student_no": f"tb{i:02d}",
                         "team": str((i - 1) // 3 + 1)} for i in range(1, 16)]}
 
-# What to do on each sheet: the pen, the mark on most rows, and the rows that differ.
+# What to do on each sheet: the pen, the mark on most rows, the rows that differ, and
+# "marks": rows filled in differently from the plan (row -> its expectation as done).
 # Kinds (rules in yarats/scan/calibrate.py): strong, normal, faint, very faint, tick,
 # x only, sloppy (one bubble each), double, changed, erased, blank.
 BLACK, BLUE, ROLLER, PENCIL = ("black Pilot Hi-Tecpoint V7", "blue ballpoint pen", "blue Q-Connect ink roller",
                               "pencil")
 SHEETS = {
     1: {"pen": BLACK, "kind": "normal", "about": "the baseline: a normal fill on every row"},
-    2: {"pen": BLUE, "kind": "normal", "about": "the baseline in blue ballpoint"},
-    3: {"pen": BLACK, "kind": "strong", "about": "every bubble blacked in completely"},
+    2: {"pen": ROLLER, "kind": "normal", "about": "the baseline in blue roller ink"},
+    3: {"pen": BLACK, "kind": "strong", "about": "every bubble blacked in completely",
+        "marks": {5: {"letter": "B", "type": "strong"}, 6: {"letter": "A", "type": "strong"},
+                  7: {"letter": "D", "type": "strong"}}},
     4: {"pen": BLUE, "kind": "faint", "about": "light marks: two or three thin strokes"},
     5: {"pen": PENCIL, "kind": "normal", "about": "pencil, a normal fill"},
     6: {"pen": PENCIL, "kind": "faint", "about": "light pencil, and three changed answers",
@@ -93,16 +96,15 @@ SHEETS = {
         "rows": {r: "changed" for r in (2, 4, 6, 8, 10, 12, 14, 16)}},
     10: {"pen": BLUE, "kind": "normal", "about": "two answers on a row, and rows left empty",
          "rows": {**{r: "double" for r in (1, 5, 9, 13, 17)}, **{r: "blank" for r in (3, 7, 11, 15, 19)}}},
-    11: {"pen": BLACK, "kind": "very faint", "about": "the hard ones: dots, ticks and a lone X",
-         "rows": {**{r: "tick" for r in range(2, 21, 3)}, **{r: "x only" for r in range(3, 21, 3)}}},
-    12: {"pen": "none", "kind": "blank", "about": "nothing at all: a sheet handed in empty", "blank": True},
-    13: {"pen": BLACK, "kind": "normal", "about": "a usual student, scanned upside down",
-         "rows": {3: "changed", 8: "blank", 12: "faint", 17: "strong", 20: "very faint"},
+    # 11 to 15 were planned with marks (dots and ticks, a usual student upside down and
+    # folded, sloppy fills); 11 to 14 are handed in empty instead, 15 not at all.
+    11: {"pen": "none", "kind": "blank", "about": "handed in empty", "blank": True},
+    12: {"pen": "none", "kind": "blank", "about": "handed in empty", "blank": True},
+    13: {"pen": "none", "kind": "blank", "about": "handed in empty, scanned upside down", "blank": True,
          "handling": "Put this sheet into the stack upside down (turned 180 degrees)."},
-    14: {"pen": BLUE, "kind": "normal", "about": "a usual student, folded",
-         "rows": {2: "strong", 6: "strong", 10: "double", 15: "faint"},
+    14: {"pen": "none", "kind": "blank", "about": "handed in empty, folded", "blank": True,
          "handling": "Fold this sheet in four, then unfold it, before it goes into the stack."},
-    15: {"pen": ROLLER, "kind": "sloppy", "about": "quick fills that go over the edge of the bubble"},
+    15: {"pen": "none", "kind": "blank", "about": "not handed in", "missing": True},
 }
 
 HOW = {
@@ -176,8 +178,13 @@ def main(new_sheets: bool = False) -> None:
     for n, plan in SHEETS.items():
         ks = by_name[f"Testbed {n:02d}"]
         counts = ks.option_counts
+        if plan.get("missing"):
+            sheets.append({"name": ks.student.name, "sheet_id": ks.sheet_id, "about": plan["about"], "missing": True})
+            text += [f"\n## Testbed {n:02d}: {plan['about']}\n", "**Leave this sheet out of the stack.**"]
+            continue
         rows = {pos: plan_row(n, pos, counts[pos - 1], plan.get("rows", {}).get(pos, plan["kind"]))
                 for pos in range(1, len(counts) + 1)}
+        rows.update(plan.get("marks", {}))
         sheets.append({"name": ks.student.name, "sheet_id": ks.sheet_id, "pen": plan["pen"], "about": plan["about"],
                        **({"blank_sheet": True} if plan.get("blank") else {}),
                        **({"handling": plan["handling"]} if plan.get("handling") else {}),
@@ -199,7 +206,7 @@ def main(new_sheets: bool = False) -> None:
                  "(A = leftmost bubble). Rules: yarats/scan/calibrate.py.",
         "pdf": "testbed_scan.pdf", "key": "testbed_key.json", "sheets": sheets}
     (HERE / "expected.json").write_text(json.dumps(expected, indent=1) + "\n", encoding="utf-8")
-    used = {label(w) for c in sheets for w in c["expected"].values()}
+    used = {label(w) for c in sheets for w in c.get("expected", {}).values()}
     intro = INTRO.format(pens=", ".join(sorted({p["pen"] for p in SHEETS.values()} - {"none"})),
                          kinds="\n".join(f"- *{k}*: {v}" for k, v in HOW.items() if k in used))
     (HERE / "INSTRUCTIONS.md").write_text("\n".join([intro, *text[1:]]) + OUTRO, encoding="utf-8")
@@ -210,7 +217,8 @@ INTRO = """# The printer-scan testbed: what to do
 
 This testbed checks the reader, and tunes it if needed, on what it will really
 get: sheets filled in by hand and scanned on a campus printer. 15 fictional
-students, one sheet each, each sheet testing one thing.
+students, one sheet each: 01 to 10 filled in, each testing one thing; 11 to 14 handed
+in empty; 15 not handed in.
 
 ## 1. Print
 
@@ -237,8 +245,8 @@ OUTRO = """
 
 ## 3. Scan
 
-1. Put all 15 sheets in one stack, **in any order** (shuffle them). Remove staples.
-   Testbed 13 goes in upside down, Testbed 14 folded and unfolded (see above).
+1. Put 14 sheets in one stack (all but Testbed 15), **in any order** (shuffle them).
+   Remove staples. Testbed 13 goes in upside down, Testbed 14 folded and unfolded.
 2. On a campus printer, scan the stack: **300 dpi, grayscale, PDF, two-sided**.
 3. If you have time, scan the same stack once more in **black-and-white** (or "text")
    mode. That shows what the wrong setting does. This one is optional.

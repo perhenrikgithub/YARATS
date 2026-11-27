@@ -116,8 +116,8 @@
   {
    "name": "Testbed 02",
    "sheet_id": "N1X0H7KAW",
-   "pen": "blue ballpoint pen",
-   "about": "the baseline in blue ballpoint",
+   "pen": "blue Q-Connect ink roller",
+   "about": "the baseline in blue roller ink",
    "options": [
     4,
     5,
@@ -268,15 +268,15 @@
      "type": "strong"
     },
     "5": {
-     "letter": "C",
-     "type": "strong"
-    },
-    "6": {
      "letter": "B",
      "type": "strong"
     },
-    "7": {
+    "6": {
      "letter": "A",
+     "type": "strong"
+    },
+    "7": {
+     "letter": "D",
      "type": "strong"
     },
     "8": {
@@ -1132,8 +1132,9 @@
   {
    "name": "Testbed 11",
    "sheet_id": "60MZXYS3M",
-   "pen": "black Pilot Hi-Tecpoint V7",
-   "about": "the hard ones: dots, ticks and a lone X",
+   "pen": "none",
+   "about": "handed in empty",
+   "blank_sheet": true,
    "options": [
     4,
     4,
@@ -1158,84 +1159,84 @@
    ],
    "expected": {
     "1": {
-     "letter": "A",
-     "type": "very faint"
+     "letter": null,
+     "type": "blank"
     },
     "2": {
-     "letter": "B",
-     "type": "tick"
+     "letter": null,
+     "type": "blank"
     },
     "3": {
-     "letter": "A",
-     "type": "x only"
+     "letter": null,
+     "type": "blank"
     },
     "4": {
-     "letter": "A",
-     "type": "very faint"
+     "letter": null,
+     "type": "blank"
     },
     "5": {
-     "letter": "B",
-     "type": "tick"
+     "letter": null,
+     "type": "blank"
     },
     "6": {
-     "letter": "C",
-     "type": "x only"
+     "letter": null,
+     "type": "blank"
     },
     "7": {
-     "letter": "C",
-     "type": "very faint"
+     "letter": null,
+     "type": "blank"
     },
     "8": {
-     "letter": "B",
-     "type": "tick"
+     "letter": null,
+     "type": "blank"
     },
     "9": {
-     "letter": "A",
-     "type": "x only"
+     "letter": null,
+     "type": "blank"
     },
     "10": {
-     "letter": "B",
-     "type": "very faint"
+     "letter": null,
+     "type": "blank"
     },
     "11": {
-     "letter": "C",
-     "type": "tick"
+     "letter": null,
+     "type": "blank"
     },
     "12": {
-     "letter": "D",
-     "type": "x only"
+     "letter": null,
+     "type": "blank"
     },
     "13": {
-     "letter": "A",
-     "type": "very faint"
+     "letter": null,
+     "type": "blank"
     },
     "14": {
-     "letter": "B",
-     "type": "tick"
+     "letter": null,
+     "type": "blank"
     },
     "15": {
-     "letter": "A",
-     "type": "x only"
+     "letter": null,
+     "type": "blank"
     },
     "16": {
-     "letter": "D",
-     "type": "very faint"
+     "letter": null,
+     "type": "blank"
     },
     "17": {
-     "letter": "A",
-     "type": "tick"
+     "letter": null,
+     "type": "blank"
     },
     "18": {
-     "letter": "E",
-     "type": "x only"
+     "letter": null,
+     "type": "blank"
     },
     "19": {
-     "letter": "A",
-     "type": "very faint"
+     "letter": null,
+     "type": "blank"
     },
     "20": {
-     "letter": "B",
-     "type": "tick"
+     "letter": null,
+     "type": "blank"
     }
    }
   },
@@ -1243,7 +1244,7 @@
    "name": "Testbed 12",
    "sheet_id": "8QW555TWA",
    "pen": "none",
-   "about": "nothing at all: a sheet handed in empty",
+   "about": "handed in empty",
    "blank_sheet": true,
    "options": [
     4,
@@ -1353,8 +1354,9 @@
   {
    "name": "Testbed 13",
    "sheet_id": "AAV71YSM0",
-   "pen": "black Pilot Hi-Tecpoint V7",
-   "about": "a usual student, scanned upside down",
+   "pen": "none",
+   "about": "handed in empty, scanned upside down",
+   "blank_sheet": true,
    "handling": "Put this sheet into the stack upside down (turned 180 degrees).",
    "options": [
     4,
@@ -1380,93 +1382,93 @@
    ],
    "expected": {
     "1": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "2": {
-     "letter": "D",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "3": {
-     "letter": "C",
-     "was": "B",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "4": {
-     "letter": "B",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "5": {
-     "letter": "A",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "6": {
-     "letter": "D",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "7": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "8": {
      "letter": null,
      "type": "blank"
     },
     "9": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "10": {
-     "letter": "D",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "11": {
-     "letter": "A",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "12": {
-     "letter": "B",
-     "type": "faint"
+     "letter": null,
+     "type": "blank"
     },
     "13": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "14": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "15": {
-     "letter": "D",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "16": {
-     "letter": "E",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "17": {
-     "letter": "A",
-     "type": "strong"
+     "letter": null,
+     "type": "blank"
     },
     "18": {
-     "letter": "D",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "19": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "20": {
-     "letter": "B",
-     "type": "very faint"
+     "letter": null,
+     "type": "blank"
     }
    }
   },
   {
    "name": "Testbed 14",
    "sheet_id": "R4YT4C1S2",
-   "pen": "blue ballpoint pen",
-   "about": "a usual student, folded",
+   "pen": "none",
+   "about": "handed in empty, folded",
+   "blank_sheet": true,
    "handling": "Fold this sheet in four, then unfold it, before it goes into the stack.",
    "options": [
     4,
@@ -1492,199 +1494,92 @@
    ],
    "expected": {
     "1": {
-     "letter": "D",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "2": {
-     "letter": "A",
-     "type": "strong"
+     "letter": null,
+     "type": "blank"
     },
     "3": {
-     "letter": "B",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "4": {
-     "letter": "D",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "5": {
-     "letter": "D",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "6": {
-     "letter": "A",
-     "type": "strong"
+     "letter": null,
+     "type": "blank"
     },
     "7": {
-     "letter": "B",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "8": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "9": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "10": {
-     "letter": [
-      "A",
-      "B"
-     ],
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "11": {
-     "letter": "B",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "12": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "13": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "14": {
-     "letter": "A",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "15": {
-     "letter": "B",
-     "type": "faint"
+     "letter": null,
+     "type": "blank"
     },
     "16": {
-     "letter": "A",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "17": {
-     "letter": "B",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "18": {
-     "letter": "A",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "19": {
-     "letter": "A",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     },
     "20": {
-     "letter": "C",
-     "type": "normal"
+     "letter": null,
+     "type": "blank"
     }
    }
   },
   {
    "name": "Testbed 15",
    "sheet_id": "RWN9K2285",
-   "pen": "blue Q-Connect ink roller",
-   "about": "quick fills that go over the edge of the bubble",
-   "options": [
-    4,
-    4,
-    3,
-    5,
-    5,
-    5,
-    4,
-    5,
-    5,
-    4,
-    4,
-    3,
-    4,
-    2,
-    4,
-    3,
-    4,
-    4,
-    3,
-    2
-   ],
-   "expected": {
-    "1": {
-     "letter": "A",
-     "type": "sloppy"
-    },
-    "2": {
-     "letter": "B",
-     "type": "sloppy"
-    },
-    "3": {
-     "letter": "A",
-     "type": "sloppy"
-    },
-    "4": {
-     "letter": "E",
-     "type": "sloppy"
-    },
-    "5": {
-     "letter": "A",
-     "type": "sloppy"
-    },
-    "6": {
-     "letter": "B",
-     "type": "sloppy"
-    },
-    "7": {
-     "letter": "C",
-     "type": "sloppy"
-    },
-    "8": {
-     "letter": "D",
-     "type": "sloppy"
-    },
-    "9": {
-     "letter": "E",
-     "type": "sloppy"
-    },
-    "10": {
-     "letter": "B",
-     "type": "sloppy"
-    },
-    "11": {
-     "letter": "C",
-     "type": "sloppy"
-    },
-    "12": {
-     "letter": "A",
-     "type": "sloppy"
-    },
-    "13": {
-     "letter": "A",
-     "type": "sloppy"
-    },
-    "14": {
-     "letter": "B",
-     "type": "sloppy"
-    },
-    "15": {
-     "letter": "C",
-     "type": "sloppy"
-    },
-    "16": {
-     "letter": "B",
-     "type": "sloppy"
-    },
-    "17": {
-     "letter": "A",
-     "type": "sloppy"
-    },
-    "18": {
-     "letter": "B",
-     "type": "sloppy"
-    },
-    "19": {
-     "letter": "B",
-     "type": "sloppy"
-    },
-    "20": {
-     "letter": "B",
-     "type": "sloppy"
-    }
-   }
+   "about": "not handed in",
+   "missing": true
   }
  ]
 }

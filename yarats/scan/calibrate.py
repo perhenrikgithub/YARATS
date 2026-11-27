@@ -16,7 +16,8 @@ its "sheet_id" (tests/scans, made by tests/scans/make_testbed.py). Rows:
                                            A filled and erased, then C filled: C, or
                                            sent to the TA; never another letter
     {"letter": null, "type": "blank"}      nothing marked: TA, reason "empty"
-A case with "blank_sheet": true must read as a blank sheet.
+A case with "blank_sheet": true must read as a blank sheet; one with "missing": true
+must not be in the scan (a sheet not handed in).
 
     python -m yarats.scan.calibrate [folder]
 
@@ -149,6 +150,11 @@ def report(folder: Path = DEFAULT_FOLDER, thresholds: Thresholds = DEFAULT, out=
     bad = 0
     for case, read in read_cases(folder, thresholds):
         name = case.get("file") or case["sheet_id"]
+        if case.get("missing"):
+            print(f"{'!!' if read else '  '} {name}  {case['name']}: not handed in, "
+                  + ("but found in the scan" if read else "and not in the scan"), file=out)
+            bad += read is not None
+            continue
         if read is None:
             print(f"!! {name}  {case['name']}: not found in the scan", file=out)
             bad += 1

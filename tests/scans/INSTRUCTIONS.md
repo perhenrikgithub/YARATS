@@ -2,7 +2,8 @@
 
 This testbed checks the reader, and tunes it if needed, on what it will really
 get: sheets filled in by hand and scanned on a campus printer. 15 fictional
-students, one sheet each, each sheet testing one thing.
+students, one sheet each: 01 to 10 filled in, each testing one thing; 11 to 14 handed
+in empty; 15 not handed in.
 
 ## 1. Print
 
@@ -25,10 +26,6 @@ The kinds of mark:
 - *strong*: Black the bubble in completely, pressing hard.
 - *normal*: Fill the bubble the way you usually would (a quick fill covering most of it).
 - *faint*: Two or three light, thin strokes in the bubble, little pressure.
-- *very faint*: A small dot, or one very light stroke, in the bubble.
-- *tick*: A tick mark through the bubble, nothing else.
-- *x only*: Just an X in the bubble, nothing else on the row.
-- *sloppy*: A quick fill that goes over the bubble's edge into the gap beside it (not into the next bubble).
 - *double*: Fill both bubbles normally.
 - *changed*: Fill the first bubble normally, then draw an X in the second and write its letter to the right of the row (as the legend on the sheet shows).
 - *blank*: Leave the row empty.
@@ -53,9 +50,9 @@ Pen: **black Pilot Hi-Tecpoint V7**.
 | 9 | **C**, normal | 19 | **A**, normal |
 | 10 | **C**, normal | 20 | **B**, normal |
 
-## Testbed 02: the baseline in blue ballpoint
+## Testbed 02: the baseline in blue roller ink
 
-Pen: **blue ballpoint pen**.
+Pen: **blue Q-Connect ink roller**.
 
 *normal*: Fill the bubble the way you usually would (a quick fill covering most of it).
 
@@ -84,9 +81,9 @@ Pen: **black Pilot Hi-Tecpoint V7**.
 | 2 | **C**, strong | 12 | **D**, strong |
 | 3 | **C**, strong | 13 | **B**, strong |
 | 4 | **C**, strong | 14 | **C**, strong |
-| 5 | **C**, strong | 15 | **A**, strong |
-| 6 | **B**, strong | 16 | **E**, strong |
-| 7 | **A**, strong | 17 | **A**, strong |
+| 5 | **B**, strong | 15 | **A**, strong |
+| 6 | **A**, strong | 16 | **E**, strong |
+| 7 | **D**, strong | 17 | **A**, strong |
 | 8 | **D**, strong | 18 | **B**, strong |
 | 9 | **A**, strong | 19 | **C**, strong |
 | 10 | **D**, strong | 20 | **B**, strong |
@@ -224,93 +221,36 @@ Pen: **blue ballpoint pen**.
 | 9 | **E and A**, both filled | 19 | leave empty |
 | 10 | **A**, normal | 20 | **C**, normal |
 
-## Testbed 11: the hard ones: dots, ticks and a lone X
-
-Pen: **black Pilot Hi-Tecpoint V7**.
-
-*very faint*: A small dot, or one very light stroke, in the bubble. *tick*: A tick mark through the bubble, nothing else. *x only*: Just an X in the bubble, nothing else on the row.
-
-| Row | Mark | Row | Mark |
-| ---: | --- | ---: | --- |
-| 1 | **A**, very faint | 11 | **C**, tick |
-| 2 | **B**, tick | 12 | **D**, x only |
-| 3 | **A**, x only | 13 | **A**, very faint |
-| 4 | **A**, very faint | 14 | **B**, tick |
-| 5 | **B**, tick | 15 | **A**, x only |
-| 6 | **C**, x only | 16 | **D**, very faint |
-| 7 | **C**, very faint | 17 | **A**, tick |
-| 8 | **B**, tick | 18 | **E**, x only |
-| 9 | **A**, x only | 19 | **A**, very faint |
-| 10 | **B**, very faint | 20 | **B**, tick |
-
-## Testbed 12: nothing at all: a sheet handed in empty
+## Testbed 11: handed in empty
 
 Pen: **none**.
 Don't write anything on it. It still goes in the stack.
 
-## Testbed 13: a usual student, scanned upside down
+## Testbed 12: handed in empty
 
-Pen: **black Pilot Hi-Tecpoint V7**.
+Pen: **none**.
+Don't write anything on it. It still goes in the stack.
+
+## Testbed 13: handed in empty, scanned upside down
+
+Pen: **none**.
 **Put this sheet into the stack upside down (turned 180 degrees).**
+Don't write anything on it. It still goes in the stack.
 
-*strong*: Black the bubble in completely, pressing hard. *normal*: Fill the bubble the way you usually would (a quick fill covering most of it). *faint*: Two or three light, thin strokes in the bubble, little pressure. *very faint*: A small dot, or one very light stroke, in the bubble. *changed*: Fill the first bubble normally, then draw an X in the second and write its letter to the right of the row (as the legend on the sheet shows). *blank*: Leave the row empty.
+## Testbed 14: handed in empty, folded
 
-| Row | Mark | Row | Mark |
-| ---: | --- | ---: | --- |
-| 1 | **C**, normal | 11 | **A**, normal |
-| 2 | **D**, normal | 12 | **B**, faint |
-| 3 | fill **B**, then X in **C** and write C beside the row | 13 | **C**, normal |
-| 4 | **B**, normal | 14 | **C**, normal |
-| 5 | **A**, normal | 15 | **D**, normal |
-| 6 | **D**, normal | 16 | **E**, normal |
-| 7 | **C**, normal | 17 | **A**, strong |
-| 8 | leave empty | 18 | **D**, normal |
-| 9 | **C**, normal | 19 | **C**, normal |
-| 10 | **D**, normal | 20 | **B**, very faint |
-
-## Testbed 14: a usual student, folded
-
-Pen: **blue ballpoint pen**.
+Pen: **none**.
 **Fold this sheet in four, then unfold it, before it goes into the stack.**
+Don't write anything on it. It still goes in the stack.
 
-*strong*: Black the bubble in completely, pressing hard. *normal*: Fill the bubble the way you usually would (a quick fill covering most of it). *faint*: Two or three light, thin strokes in the bubble, little pressure. *double*: Fill both bubbles normally.
+## Testbed 15: not handed in
 
-| Row | Mark | Row | Mark |
-| ---: | --- | ---: | --- |
-| 1 | **D**, normal | 11 | **B**, normal |
-| 2 | **A**, strong | 12 | **C**, normal |
-| 3 | **B**, normal | 13 | **C**, normal |
-| 4 | **D**, normal | 14 | **A**, normal |
-| 5 | **D**, normal | 15 | **B**, faint |
-| 6 | **A**, strong | 16 | **A**, normal |
-| 7 | **B**, normal | 17 | **B**, normal |
-| 8 | **C**, normal | 18 | **A**, normal |
-| 9 | **C**, normal | 19 | **A**, normal |
-| 10 | **A and B**, both filled | 20 | **C**, normal |
-
-## Testbed 15: quick fills that go over the edge of the bubble
-
-Pen: **blue Q-Connect ink roller**.
-
-*sloppy*: A quick fill that goes over the bubble's edge into the gap beside it (not into the next bubble).
-
-| Row | Mark | Row | Mark |
-| ---: | --- | ---: | --- |
-| 1 | **A**, sloppy | 11 | **C**, sloppy |
-| 2 | **B**, sloppy | 12 | **A**, sloppy |
-| 3 | **A**, sloppy | 13 | **A**, sloppy |
-| 4 | **E**, sloppy | 14 | **B**, sloppy |
-| 5 | **A**, sloppy | 15 | **C**, sloppy |
-| 6 | **B**, sloppy | 16 | **B**, sloppy |
-| 7 | **C**, sloppy | 17 | **A**, sloppy |
-| 8 | **D**, sloppy | 18 | **B**, sloppy |
-| 9 | **E**, sloppy | 19 | **B**, sloppy |
-| 10 | **B**, sloppy | 20 | **B**, sloppy |
+**Leave this sheet out of the stack.**
 
 ## 3. Scan
 
-1. Put all 15 sheets in one stack, **in any order** (shuffle them). Remove staples.
-   Testbed 13 goes in upside down, Testbed 14 folded and unfolded (see above).
+1. Put 14 sheets in one stack (all but Testbed 15), **in any order** (shuffle them).
+   Remove staples. Testbed 13 goes in upside down, Testbed 14 folded and unfolded.
 2. On a campus printer, scan the stack: **300 dpi, grayscale, PDF, two-sided**.
 3. If you have time, scan the same stack once more in **black-and-white** (or "text")
    mode. That shows what the wrong setting does. This one is optional.
