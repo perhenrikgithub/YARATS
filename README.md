@@ -34,8 +34,10 @@ yarats/
   examples/test_roster.json   four fictional students (teams are numbers)
   tests/                      pytest suite, incl. simulated scanned PDFs (scan_sim.py);
                               tests/demo.py builds a fictional class and its scanned stack
-  tests/images/               photos of real pen-filled sheets (the reader's calibration until
-                              printer scans replace them) + expected.json + golden.json
+  tests/scans/                the printer-scan testbed: 15 sheets to fill in by hand and scan
+                              (INSTRUCTIONS.md), what the reader must make of them, and the scan
+  tests/images/               photos of pen-filled sheets, the reader's first calibration (to
+                              be replaced by tests/scans) + expected.json + golden.json
   tests/js/                   the front end in jsdom (needs Node: cd tests/js && npm install)
   docs/                       formats, sheet layout, scanning, plans
 ```

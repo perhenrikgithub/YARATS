@@ -38,15 +38,17 @@ mark, above `uncertain` (0.06) something is there, and within `margin` (0.02) of
 either cut-off the row goes to the TA as borderline. The values are
 `yarats.scan.rules.Thresholds`, calibrated on ballpoint photos (2026-11-16).
 
-To check or tune them, put photos in `tests/images`, describe what was marked in
-`tests/images/expected.json` (format in `yarats/scan/calibrate.py`), and run
+To check or tune them on printer scans, use the testbed in `tests/scans`: sheets
+to fill in by hand as `INSTRUCTIONS.md` says, scanned into `testbed_scan.pdf`, with
+what was marked in `expected.json` (format in `yarats/scan/calibrate.py`). Then
 
 ```
-python -m yarats.scan.calibrate
+python -m yarats.scan.calibrate tests/scans      # or tests/images, the first photos
 ```
 
 It prints every row (expected, read, darkness) and the darkness range per kind
-of mark (strong, normal, faint, very faint, X, empty). `tests/test_real_images.py`
-checks the rules on those photos; `tests/test_golden.py` pins every number, so a
+of mark (strong, normal, faint, very faint, tick, X, empty, …).
+`tests/test_printer_scans.py` checks the rules on the scan, `tests/test_real_images.py`
+on the photos; `tests/test_golden.py` pins every number, so a
 restructuring of the reader can't change a reading unnoticed (regenerate with
 `YARATS_UPDATE_GOLDEN=1` when a change is meant to).

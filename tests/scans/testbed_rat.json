@@ -1,0 +1,513 @@
+{
+ "format": "yarats/rat-v1",
+ "course": {
+  "code": "TESTBED",
+  "semester": "2026H",
+  "name": "Printer scan testbed"
+ },
+ "rat": {
+  "id": "testbed-rat01",
+  "number": 1,
+  "topic": "Testbed",
+  "title": "RAT 1 · Testbed",
+  "date": null,
+  "irat": {
+   "questions": [
+    "q01",
+    "q02",
+    "q03",
+    "q04",
+    "q05",
+    "q06",
+    "q07",
+    "q08",
+    "q09",
+    "q10",
+    "q11",
+    "q12",
+    "q13",
+    "q14",
+    "q15",
+    "q16",
+    "q17",
+    "q18",
+    "q19",
+    "q20"
+   ]
+  },
+  "trat": {
+   "questions": null,
+   "scoring": "first_attempt"
+  }
+ },
+ "questions": [
+  {
+   "id": "q01",
+   "stem": "Which layer of the TCP/IP model does IP belong to?",
+   "note": "",
+   "correct": "c",
+   "options": [
+    {
+     "id": "a",
+     "text": "Application"
+    },
+    {
+     "id": "b",
+     "text": "Transport"
+    },
+    {
+     "id": "c",
+     "text": "Network"
+    },
+    {
+     "id": "d",
+     "text": "Link"
+    },
+    {
+     "id": "e",
+     "text": "Physical"
+    }
+   ]
+  },
+  {
+   "id": "q02",
+   "stem": "How many bits are in an IPv4 address?",
+   "note": "",
+   "correct": "c",
+   "options": [
+    {
+     "id": "a",
+     "text": "8"
+    },
+    {
+     "id": "b",
+     "text": "16"
+    },
+    {
+     "id": "c",
+     "text": "32"
+    },
+    {
+     "id": "d",
+     "text": "64"
+    },
+    {
+     "id": "e",
+     "text": "128"
+    }
+   ]
+  },
+  {
+   "id": "q03",
+   "stem": "Which port does HTTPS use by default?",
+   "note": "",
+   "correct": "e",
+   "options": [
+    {
+     "id": "a",
+     "text": "21"
+    },
+    {
+     "id": "b",
+     "text": "25"
+    },
+    {
+     "id": "c",
+     "text": "53"
+    },
+    {
+     "id": "d",
+     "text": "80"
+    },
+    {
+     "id": "e",
+     "text": "443"
+    }
+   ]
+  },
+  {
+   "id": "q04",
+   "stem": "What is $2^{10}$?",
+   "note": "",
+   "correct": "c",
+   "options": [
+    {
+     "id": "a",
+     "text": "$512$"
+    },
+    {
+     "id": "b",
+     "text": "$1000$"
+    },
+    {
+     "id": "c",
+     "text": "$1024$"
+    },
+    {
+     "id": "d",
+     "text": "$2048$"
+    },
+    {
+     "id": "e",
+     "text": "$4096$"
+    }
+   ]
+  },
+  {
+   "id": "q05",
+   "stem": "Which of these is a transport protocol?",
+   "note": "",
+   "correct": "b",
+   "options": [
+    {
+     "id": "a",
+     "text": "HTTP"
+    },
+    {
+     "id": "b",
+     "text": "TCP"
+    },
+    {
+     "id": "c",
+     "text": "DNS"
+    },
+    {
+     "id": "d",
+     "text": "ARP"
+    },
+    {
+     "id": "e",
+     "text": "Ethernet"
+    }
+   ]
+  },
+  {
+   "id": "q06",
+   "stem": "What does DNS translate?",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "Names to IP addresses"
+    },
+    {
+     "id": "b",
+     "text": "IP addresses to MAC addresses"
+    },
+    {
+     "id": "c",
+     "text": "Ports to services"
+    },
+    {
+     "id": "d",
+     "text": "MAC addresses to names"
+    }
+   ]
+  },
+  {
+   "id": "q07",
+   "stem": "Which protocol gives reliable, in-order delivery?",
+   "note": "",
+   "correct": "b",
+   "options": [
+    {
+     "id": "a",
+     "text": "UDP"
+    },
+    {
+     "id": "b",
+     "text": "TCP"
+    },
+    {
+     "id": "c",
+     "text": "IP"
+    },
+    {
+     "id": "d",
+     "text": "ICMP"
+    }
+   ]
+  },
+  {
+   "id": "q08",
+   "stem": "Where does a UML state machine start?",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "In the initial pseudostate"
+    },
+    {
+     "id": "b",
+     "text": "In the final state"
+    },
+    {
+     "id": "c",
+     "text": "In a choice"
+    },
+    {
+     "id": "d",
+     "text": "In any state"
+    }
+   ]
+  },
+  {
+   "id": "q09",
+   "stem": "What does a router forward packets on?",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "The destination IP address"
+    },
+    {
+     "id": "b",
+     "text": "The MAC address"
+    },
+    {
+     "id": "c",
+     "text": "The port number"
+    },
+    {
+     "id": "d",
+     "text": "The payload"
+    }
+   ]
+  },
+  {
+   "id": "q10",
+   "stem": "$L = 8000$ bits sent in $1$ ms is a rate of",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "$8$ Mbit/s"
+    },
+    {
+     "id": "b",
+     "text": "$8$ kbit/s"
+    },
+    {
+     "id": "c",
+     "text": "$80$ Mbit/s"
+    },
+    {
+     "id": "d",
+     "text": "$0.8$ Mbit/s"
+    }
+   ]
+  },
+  {
+   "id": "q11",
+   "stem": "Which tool sends ICMP echo requests?",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "ping"
+    },
+    {
+     "id": "b",
+     "text": "ssh"
+    },
+    {
+     "id": "c",
+     "text": "ftp"
+    },
+    {
+     "id": "d",
+     "text": "curl"
+    }
+   ]
+  },
+  {
+   "id": "q12",
+   "stem": "What does ARP find?",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "The MAC address for an IP address"
+    },
+    {
+     "id": "b",
+     "text": "The IP address for a name"
+    },
+    {
+     "id": "c",
+     "text": "The port of a service"
+    },
+    {
+     "id": "d",
+     "text": "A route"
+    }
+   ]
+  },
+  {
+   "id": "q13",
+   "stem": "Which address is private?",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "192.168.1.10"
+    },
+    {
+     "id": "b",
+     "text": "8.8.8.8"
+    },
+    {
+     "id": "c",
+     "text": "130.237.1.1"
+    },
+    {
+     "id": "d",
+     "text": "1.1.1.1"
+    }
+   ]
+  },
+  {
+   "id": "q14",
+   "stem": "What does a switch forward frames on?",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "MAC addresses"
+    },
+    {
+     "id": "b",
+     "text": "IP addresses"
+    },
+    {
+     "id": "c",
+     "text": "Port numbers"
+    },
+    {
+     "id": "d",
+     "text": "DNS names"
+    }
+   ]
+  },
+  {
+   "id": "q15",
+   "stem": "UDP is",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "connectionless"
+    },
+    {
+     "id": "b",
+     "text": "connection-oriented"
+    },
+    {
+     "id": "c",
+     "text": "a link layer protocol"
+    }
+   ]
+  },
+  {
+   "id": "q16",
+   "stem": "How many messages does the TCP handshake have?",
+   "note": "",
+   "correct": "b",
+   "options": [
+    {
+     "id": "a",
+     "text": "2"
+    },
+    {
+     "id": "b",
+     "text": "3"
+    },
+    {
+     "id": "c",
+     "text": "4"
+    }
+   ]
+  },
+  {
+   "id": "q17",
+   "stem": "Which is quicker to start sending?",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "UDP"
+    },
+    {
+     "id": "b",
+     "text": "TCP"
+    },
+    {
+     "id": "c",
+     "text": "Neither"
+    }
+   ]
+  },
+  {
+   "id": "q18",
+   "stem": "$\\log_2 8$ is",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "$3$"
+    },
+    {
+     "id": "b",
+     "text": "$4$"
+    },
+    {
+     "id": "c",
+     "text": "$8$"
+    }
+   ]
+  },
+  {
+   "id": "q19",
+   "stem": "TCP has flow control.",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "True"
+    },
+    {
+     "id": "b",
+     "text": "False"
+    }
+   ]
+  },
+  {
+   "id": "q20",
+   "stem": "An IPv6 address has 128 bits.",
+   "note": "",
+   "correct": "a",
+   "options": [
+    {
+     "id": "a",
+     "text": "True"
+    },
+    {
+     "id": "b",
+     "text": "False"
+    }
+   ]
+  }
+ ]
+}

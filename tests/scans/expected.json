@@ -1,0 +1,1690 @@
+{
+ "about": "Printer scans of the testbed sheets (tests/scans/make_testbed.py): what the reader must make of every row. Rows are the printed question numbers, letters the printed letters (A = leftmost bubble). Rules: yarats/scan/calibrate.py.",
+ "pdf": "testbed_scan.pdf",
+ "key": "testbed_key.json",
+ "sheets": [
+  {
+   "name": "Testbed 01",
+   "sheet_id": "MJ7VE699A",
+   "pen": "black ballpoint",
+   "about": "the baseline: a normal fill on every row",
+   "options": [
+    4,
+    4,
+    3,
+    3,
+    5,
+    4,
+    4,
+    5,
+    4,
+    3,
+    4,
+    5,
+    4,
+    2,
+    5,
+    4,
+    2,
+    3,
+    5,
+    4
+   ],
+   "expected": {
+    "1": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "2": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "3": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "4": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "5": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "6": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "7": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "8": {
+     "letter": "E",
+     "type": "normal"
+    },
+    "9": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "10": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "11": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "12": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "13": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "14": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "15": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "16": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "17": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "18": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "19": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "20": {
+     "letter": "B",
+     "type": "normal"
+    }
+   }
+  },
+  {
+   "name": "Testbed 02",
+   "sheet_id": "N1X0H7KAW",
+   "pen": "blue ballpoint",
+   "about": "the baseline in blue",
+   "options": [
+    4,
+    5,
+    5,
+    4,
+    5,
+    4,
+    3,
+    2,
+    3,
+    3,
+    4,
+    4,
+    4,
+    3,
+    5,
+    4,
+    2,
+    4,
+    4,
+    5
+   ],
+   "expected": {
+    "1": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "2": {
+     "letter": "E",
+     "type": "normal"
+    },
+    "3": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "4": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "5": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "6": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "7": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "8": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "9": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "10": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "11": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "12": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "13": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "14": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "15": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "16": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "17": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "18": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "19": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "20": {
+     "letter": "C",
+     "type": "normal"
+    }
+   }
+  },
+  {
+   "name": "Testbed 03",
+   "sheet_id": "D1GRZAF78",
+   "pen": "black ballpoint",
+   "about": "every bubble blacked in completely",
+   "options": [
+    4,
+    3,
+    4,
+    5,
+    3,
+    4,
+    5,
+    4,
+    4,
+    5,
+    4,
+    4,
+    5,
+    3,
+    3,
+    5,
+    4,
+    2,
+    4,
+    2
+   ],
+   "expected": {
+    "1": {
+     "letter": "A",
+     "type": "strong"
+    },
+    "2": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "3": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "4": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "5": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "6": {
+     "letter": "B",
+     "type": "strong"
+    },
+    "7": {
+     "letter": "A",
+     "type": "strong"
+    },
+    "8": {
+     "letter": "D",
+     "type": "strong"
+    },
+    "9": {
+     "letter": "A",
+     "type": "strong"
+    },
+    "10": {
+     "letter": "D",
+     "type": "strong"
+    },
+    "11": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "12": {
+     "letter": "D",
+     "type": "strong"
+    },
+    "13": {
+     "letter": "B",
+     "type": "strong"
+    },
+    "14": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "15": {
+     "letter": "A",
+     "type": "strong"
+    },
+    "16": {
+     "letter": "E",
+     "type": "strong"
+    },
+    "17": {
+     "letter": "A",
+     "type": "strong"
+    },
+    "18": {
+     "letter": "B",
+     "type": "strong"
+    },
+    "19": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "20": {
+     "letter": "B",
+     "type": "strong"
+    }
+   }
+  },
+  {
+   "name": "Testbed 04",
+   "sheet_id": "8WWWHBBVX",
+   "pen": "blue ballpoint",
+   "about": "light marks: two or three thin strokes",
+   "options": [
+    4,
+    4,
+    2,
+    4,
+    3,
+    4,
+    4,
+    5,
+    5,
+    4,
+    3,
+    4,
+    4,
+    2,
+    3,
+    3,
+    5,
+    5,
+    4,
+    5
+   ],
+   "expected": {
+    "1": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "2": {
+     "letter": "C",
+     "type": "faint"
+    },
+    "3": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "4": {
+     "letter": "A",
+     "type": "faint"
+    },
+    "5": {
+     "letter": "A",
+     "type": "faint"
+    },
+    "6": {
+     "letter": "C",
+     "type": "faint"
+    },
+    "7": {
+     "letter": "D",
+     "type": "faint"
+    },
+    "8": {
+     "letter": "C",
+     "type": "faint"
+    },
+    "9": {
+     "letter": "D",
+     "type": "faint"
+    },
+    "10": {
+     "letter": "C",
+     "type": "faint"
+    },
+    "11": {
+     "letter": "A",
+     "type": "faint"
+    },
+    "12": {
+     "letter": "A",
+     "type": "faint"
+    },
+    "13": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "14": {
+     "letter": "A",
+     "type": "faint"
+    },
+    "15": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "16": {
+     "letter": "C",
+     "type": "faint"
+    },
+    "17": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "18": {
+     "letter": "C",
+     "type": "faint"
+    },
+    "19": {
+     "letter": "D",
+     "type": "faint"
+    },
+    "20": {
+     "letter": "E",
+     "type": "faint"
+    }
+   }
+  },
+  {
+   "name": "Testbed 05",
+   "sheet_id": "5PTVX9XN0",
+   "pen": "pencil (HB or similar)",
+   "about": "pencil, a normal fill",
+   "options": [
+    4,
+    5,
+    3,
+    3,
+    3,
+    4,
+    5,
+    2,
+    2,
+    5,
+    4,
+    4,
+    4,
+    4,
+    4,
+    5,
+    3,
+    5,
+    4,
+    4
+   ],
+   "expected": {
+    "1": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "2": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "3": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "4": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "5": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "6": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "7": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "8": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "9": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "10": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "11": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "12": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "13": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "14": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "15": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "16": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "17": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "18": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "19": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "20": {
+     "letter": "B",
+     "type": "normal"
+    }
+   }
+  },
+  {
+   "name": "Testbed 06",
+   "sheet_id": "4RBMFZ2YX",
+   "pen": "pencil (HB or similar)",
+   "about": "light pencil, and three rows erased and redone",
+   "options": [
+    5,
+    5,
+    4,
+    4,
+    4,
+    3,
+    2,
+    5,
+    4,
+    4,
+    5,
+    4,
+    4,
+    3,
+    4,
+    2,
+    5,
+    3,
+    4,
+    3
+   ],
+   "expected": {
+    "1": {
+     "letter": "C",
+     "type": "faint"
+    },
+    "2": {
+     "letter": "D",
+     "type": "faint"
+    },
+    "3": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "4": {
+     "letter": "D",
+     "erased": "C",
+     "type": "erased"
+    },
+    "5": {
+     "letter": "D",
+     "type": "faint"
+    },
+    "6": {
+     "letter": "A",
+     "type": "faint"
+    },
+    "7": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "8": {
+     "letter": "E",
+     "type": "faint"
+    },
+    "9": {
+     "letter": "D",
+     "type": "faint"
+    },
+    "10": {
+     "letter": "B",
+     "erased": "A",
+     "type": "erased"
+    },
+    "11": {
+     "letter": "C",
+     "type": "faint"
+    },
+    "12": {
+     "letter": "C",
+     "type": "faint"
+    },
+    "13": {
+     "letter": "D",
+     "type": "faint"
+    },
+    "14": {
+     "letter": "C",
+     "type": "faint"
+    },
+    "15": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "16": {
+     "letter": "B",
+     "erased": "A",
+     "type": "erased"
+    },
+    "17": {
+     "letter": "D",
+     "type": "faint"
+    },
+    "18": {
+     "letter": "A",
+     "type": "faint"
+    },
+    "19": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "20": {
+     "letter": "C",
+     "type": "faint"
+    }
+   }
+  },
+  {
+   "name": "Testbed 07",
+   "sheet_id": "T05ZDFHSB",
+   "pen": "red ballpoint",
+   "about": "red ink, which is light in a grayscale scan",
+   "options": [
+    4,
+    4,
+    3,
+    5,
+    5,
+    2,
+    5,
+    3,
+    5,
+    5,
+    3,
+    4,
+    4,
+    4,
+    2,
+    4,
+    4,
+    4,
+    3,
+    4
+   ],
+   "expected": {
+    "1": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "2": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "3": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "4": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "5": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "6": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "7": {
+     "letter": "E",
+     "type": "normal"
+    },
+    "8": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "9": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "10": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "11": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "12": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "13": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "14": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "15": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "16": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "17": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "18": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "19": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "20": {
+     "letter": "D",
+     "type": "normal"
+    }
+   }
+  },
+  {
+   "name": "Testbed 08",
+   "sheet_id": "7EY3AJPVX",
+   "pen": "felt-tip pen or marker",
+   "about": "thick ink that may show through the paper",
+   "options": [
+    4,
+    4,
+    4,
+    5,
+    2,
+    4,
+    4,
+    3,
+    3,
+    4,
+    3,
+    2,
+    5,
+    4,
+    5,
+    4,
+    3,
+    4,
+    5,
+    5
+   ],
+   "expected": {
+    "1": {
+     "letter": "B",
+     "type": "strong"
+    },
+    "2": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "3": {
+     "letter": "D",
+     "type": "strong"
+    },
+    "4": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "5": {
+     "letter": "B",
+     "type": "strong"
+    },
+    "6": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "7": {
+     "letter": "D",
+     "type": "strong"
+    },
+    "8": {
+     "letter": "B",
+     "type": "strong"
+    },
+    "9": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "10": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "11": {
+     "letter": "B",
+     "type": "strong"
+    },
+    "12": {
+     "letter": "A",
+     "type": "strong"
+    },
+    "13": {
+     "letter": "B",
+     "type": "strong"
+    },
+    "14": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "15": {
+     "letter": "D",
+     "type": "strong"
+    },
+    "16": {
+     "letter": "A",
+     "type": "strong"
+    },
+    "17": {
+     "letter": "B",
+     "type": "strong"
+    },
+    "18": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "19": {
+     "letter": "C",
+     "type": "strong"
+    },
+    "20": {
+     "letter": "D",
+     "type": "strong"
+    }
+   }
+  },
+  {
+   "name": "Testbed 09",
+   "sheet_id": "H1618TQ3S",
+   "pen": "black ballpoint",
+   "about": "changed answers (one bubble filled, X in another)",
+   "options": [
+    5,
+    2,
+    3,
+    4,
+    3,
+    4,
+    4,
+    5,
+    5,
+    4,
+    4,
+    3,
+    4,
+    2,
+    3,
+    5,
+    4,
+    4,
+    4,
+    5
+   ],
+   "expected": {
+    "1": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "2": {
+     "letter": "A",
+     "was": "B",
+     "type": "normal"
+    },
+    "3": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "4": {
+     "letter": "C",
+     "was": "B",
+     "type": "normal"
+    },
+    "5": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "6": {
+     "letter": "A",
+     "was": "D",
+     "type": "normal"
+    },
+    "7": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "8": {
+     "letter": "D",
+     "was": "C",
+     "type": "normal"
+    },
+    "9": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "10": {
+     "letter": "A",
+     "was": "D",
+     "type": "normal"
+    },
+    "11": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "12": {
+     "letter": "B",
+     "was": "A",
+     "type": "normal"
+    },
+    "13": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "14": {
+     "letter": "A",
+     "was": "B",
+     "type": "normal"
+    },
+    "15": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "16": {
+     "letter": "B",
+     "was": "A",
+     "type": "normal"
+    },
+    "17": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "18": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "19": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "20": {
+     "letter": "E",
+     "type": "normal"
+    }
+   }
+  },
+  {
+   "name": "Testbed 10",
+   "sheet_id": "F2370PW7G",
+   "pen": "blue ballpoint",
+   "about": "two answers on a row, and rows left empty",
+   "options": [
+    5,
+    4,
+    4,
+    4,
+    3,
+    2,
+    5,
+    4,
+    5,
+    4,
+    5,
+    5,
+    4,
+    3,
+    4,
+    4,
+    3,
+    3,
+    2,
+    4
+   ],
+   "expected": {
+    "1": {
+     "letter": [
+      "B",
+      "C"
+     ],
+     "type": "normal"
+    },
+    "2": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "3": {
+     "letter": null,
+     "type": "blank"
+    },
+    "4": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "5": {
+     "letter": [
+      "A",
+      "B"
+     ],
+     "type": "normal"
+    },
+    "6": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "7": {
+     "letter": null,
+     "type": "blank"
+    },
+    "8": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "9": {
+     "letter": [
+      "E",
+      "A"
+     ],
+     "type": "normal"
+    },
+    "10": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "11": {
+     "letter": null,
+     "type": "blank"
+    },
+    "12": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "13": {
+     "letter": [
+      "D",
+      "A"
+     ],
+     "type": "normal"
+    },
+    "14": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "15": {
+     "letter": null,
+     "type": "blank"
+    },
+    "16": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "17": {
+     "letter": [
+      "A",
+      "B"
+     ],
+     "type": "normal"
+    },
+    "18": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "19": {
+     "letter": null,
+     "type": "blank"
+    },
+    "20": {
+     "letter": "C",
+     "type": "normal"
+    }
+   }
+  },
+  {
+   "name": "Testbed 11",
+   "sheet_id": "60MZXYS3M",
+   "pen": "black ballpoint",
+   "about": "the hard ones: dots, ticks and a lone X",
+   "options": [
+    4,
+    4,
+    2,
+    5,
+    3,
+    5,
+    4,
+    3,
+    4,
+    5,
+    4,
+    5,
+    4,
+    4,
+    2,
+    4,
+    4,
+    5,
+    3,
+    3
+   ],
+   "expected": {
+    "1": {
+     "letter": "A",
+     "type": "very faint"
+    },
+    "2": {
+     "letter": "B",
+     "type": "tick"
+    },
+    "3": {
+     "letter": "A",
+     "type": "x only"
+    },
+    "4": {
+     "letter": "A",
+     "type": "very faint"
+    },
+    "5": {
+     "letter": "B",
+     "type": "tick"
+    },
+    "6": {
+     "letter": "C",
+     "type": "x only"
+    },
+    "7": {
+     "letter": "C",
+     "type": "very faint"
+    },
+    "8": {
+     "letter": "B",
+     "type": "tick"
+    },
+    "9": {
+     "letter": "A",
+     "type": "x only"
+    },
+    "10": {
+     "letter": "B",
+     "type": "very faint"
+    },
+    "11": {
+     "letter": "C",
+     "type": "tick"
+    },
+    "12": {
+     "letter": "D",
+     "type": "x only"
+    },
+    "13": {
+     "letter": "A",
+     "type": "very faint"
+    },
+    "14": {
+     "letter": "B",
+     "type": "tick"
+    },
+    "15": {
+     "letter": "A",
+     "type": "x only"
+    },
+    "16": {
+     "letter": "D",
+     "type": "very faint"
+    },
+    "17": {
+     "letter": "A",
+     "type": "tick"
+    },
+    "18": {
+     "letter": "E",
+     "type": "x only"
+    },
+    "19": {
+     "letter": "A",
+     "type": "very faint"
+    },
+    "20": {
+     "letter": "B",
+     "type": "tick"
+    }
+   }
+  },
+  {
+   "name": "Testbed 12",
+   "sheet_id": "8QW555TWA",
+   "pen": "none",
+   "about": "nothing at all: a sheet handed in empty",
+   "blank_sheet": true,
+   "options": [
+    4,
+    4,
+    5,
+    3,
+    5,
+    5,
+    4,
+    4,
+    3,
+    4,
+    5,
+    3,
+    2,
+    5,
+    4,
+    4,
+    4,
+    3,
+    2,
+    4
+   ],
+   "expected": {
+    "1": {
+     "letter": null,
+     "type": "blank"
+    },
+    "2": {
+     "letter": null,
+     "type": "blank"
+    },
+    "3": {
+     "letter": null,
+     "type": "blank"
+    },
+    "4": {
+     "letter": null,
+     "type": "blank"
+    },
+    "5": {
+     "letter": null,
+     "type": "blank"
+    },
+    "6": {
+     "letter": null,
+     "type": "blank"
+    },
+    "7": {
+     "letter": null,
+     "type": "blank"
+    },
+    "8": {
+     "letter": null,
+     "type": "blank"
+    },
+    "9": {
+     "letter": null,
+     "type": "blank"
+    },
+    "10": {
+     "letter": null,
+     "type": "blank"
+    },
+    "11": {
+     "letter": null,
+     "type": "blank"
+    },
+    "12": {
+     "letter": null,
+     "type": "blank"
+    },
+    "13": {
+     "letter": null,
+     "type": "blank"
+    },
+    "14": {
+     "letter": null,
+     "type": "blank"
+    },
+    "15": {
+     "letter": null,
+     "type": "blank"
+    },
+    "16": {
+     "letter": null,
+     "type": "blank"
+    },
+    "17": {
+     "letter": null,
+     "type": "blank"
+    },
+    "18": {
+     "letter": null,
+     "type": "blank"
+    },
+    "19": {
+     "letter": null,
+     "type": "blank"
+    },
+    "20": {
+     "letter": null,
+     "type": "blank"
+    }
+   }
+  },
+  {
+   "name": "Testbed 13",
+   "sheet_id": "AAV71YSM0",
+   "pen": "black ballpoint",
+   "about": "a usual student, scanned upside down",
+   "handling": "Put this sheet into the stack upside down (turned 180 degrees).",
+   "options": [
+    4,
+    4,
+    5,
+    4,
+    2,
+    4,
+    3,
+    3,
+    4,
+    5,
+    4,
+    3,
+    4,
+    5,
+    5,
+    5,
+    2,
+    4,
+    3,
+    4
+   ],
+   "expected": {
+    "1": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "2": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "3": {
+     "letter": "C",
+     "was": "B",
+     "type": "normal"
+    },
+    "4": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "5": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "6": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "7": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "8": {
+     "letter": null,
+     "type": "blank"
+    },
+    "9": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "10": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "11": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "12": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "13": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "14": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "15": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "16": {
+     "letter": "E",
+     "type": "normal"
+    },
+    "17": {
+     "letter": "A",
+     "type": "strong"
+    },
+    "18": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "19": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "20": {
+     "letter": "B",
+     "type": "very faint"
+    }
+   }
+  },
+  {
+   "name": "Testbed 14",
+   "sheet_id": "R4YT4C1S2",
+   "pen": "blue ballpoint",
+   "about": "a usual student, folded",
+   "handling": "Fold this sheet in four, then unfold it, before it goes into the stack.",
+   "options": [
+    4,
+    4,
+    4,
+    5,
+    4,
+    4,
+    5,
+    5,
+    3,
+    4,
+    3,
+    3,
+    5,
+    2,
+    4,
+    2,
+    5,
+    4,
+    3,
+    4
+   ],
+   "expected": {
+    "1": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "2": {
+     "letter": "A",
+     "type": "strong"
+    },
+    "3": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "4": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "5": {
+     "letter": "D",
+     "type": "normal"
+    },
+    "6": {
+     "letter": "A",
+     "type": "strong"
+    },
+    "7": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "8": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "9": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "10": {
+     "letter": [
+      "A",
+      "B"
+     ],
+     "type": "normal"
+    },
+    "11": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "12": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "13": {
+     "letter": "C",
+     "type": "normal"
+    },
+    "14": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "15": {
+     "letter": "B",
+     "type": "faint"
+    },
+    "16": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "17": {
+     "letter": "B",
+     "type": "normal"
+    },
+    "18": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "19": {
+     "letter": "A",
+     "type": "normal"
+    },
+    "20": {
+     "letter": "C",
+     "type": "normal"
+    }
+   }
+  },
+  {
+   "name": "Testbed 15",
+   "sheet_id": "RWN9K2285",
+   "pen": "black ballpoint",
+   "about": "quick fills that go over the edge of the bubble",
+   "options": [
+    4,
+    4,
+    3,
+    5,
+    5,
+    5,
+    4,
+    5,
+    5,
+    4,
+    4,
+    3,
+    4,
+    2,
+    4,
+    3,
+    4,
+    4,
+    3,
+    2
+   ],
+   "expected": {
+    "1": {
+     "letter": "A",
+     "type": "sloppy"
+    },
+    "2": {
+     "letter": "B",
+     "type": "sloppy"
+    },
+    "3": {
+     "letter": "A",
+     "type": "sloppy"
+    },
+    "4": {
+     "letter": "E",
+     "type": "sloppy"
+    },
+    "5": {
+     "letter": "A",
+     "type": "sloppy"
+    },
+    "6": {
+     "letter": "B",
+     "type": "sloppy"
+    },
+    "7": {
+     "letter": "C",
+     "type": "sloppy"
+    },
+    "8": {
+     "letter": "D",
+     "type": "sloppy"
+    },
+    "9": {
+     "letter": "E",
+     "type": "sloppy"
+    },
+    "10": {
+     "letter": "B",
+     "type": "sloppy"
+    },
+    "11": {
+     "letter": "C",
+     "type": "sloppy"
+    },
+    "12": {
+     "letter": "A",
+     "type": "sloppy"
+    },
+    "13": {
+     "letter": "A",
+     "type": "sloppy"
+    },
+    "14": {
+     "letter": "B",
+     "type": "sloppy"
+    },
+    "15": {
+     "letter": "C",
+     "type": "sloppy"
+    },
+    "16": {
+     "letter": "B",
+     "type": "sloppy"
+    },
+    "17": {
+     "letter": "A",
+     "type": "sloppy"
+    },
+    "18": {
+     "letter": "B",
+     "type": "sloppy"
+    },
+    "19": {
+     "letter": "B",
+     "type": "sloppy"
+    },
+    "20": {
+     "letter": "B",
+     "type": "sloppy"
+    }
+   }
+  }
+ ]
+}
