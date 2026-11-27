@@ -1,18 +1,21 @@
-{% extends "base.html" %}{% set active = "help" %}
+{% extends "help_base.html" %}
 {% block title %}Help{% endblock %}
 {% macro who() -%}{# who("ta", "admin"): the roles that can do a task #}
 <span class="who-can">{% for r in varargs %}<span class="rolechip {{ r }}{{ ' mine' if r in mine }}"
   title="{{ role_names[r] }}{{ ' (you)' if r in mine }}">{{ role_names[r] }}</span>{% endfor %}</span>
 {%- endmacro %}
-{% block content %}
+{% macro step(title, roles) -%}
+<li class="card"><div class="stephead"><h3>{{ title }}</h3>{{ who(*roles) }}</div><p>{{ caller() }}</p></li>
+{%- endmacro %}
+{% block help %}
 <article class="helpmain">
 <header class="card helphead">
   <h1>Using YARATS</h1>
-  <p>Roles are per course. Each task says who can do it; <span class="rolechip mine">highlighted</span> is you.</p>
+  <p>Roles are per course. Each task says who can do it, and <span class="rolechip mine">highlighted</span> is you.</p>
   <p class="meta"><b>You:</b>
     {% if user.site_admin %}site admin (admin on every course){% endif %}
     {% for co in my_courses %}{{ ", " if not loop.first or user.site_admin }}{{ role_names[co.role] }} on {{ co.code }} {{ co.semester }}{% endfor %}
-    {% if not user.site_admin and not my_courses %}not on any course yet: a course's admin adds you.{% endif %}</p>
+    {% if not user.site_admin and not my_courses %}not on any course yet. A course's admin adds you.{% endif %}</p>
 </header>
 
 <section id="roles" class="card">
@@ -22,64 +25,90 @@
     <tbody>
     {% for task, ta, admin, site in [
       ("Upload scans, review sheets, handle missing sheets", 1, 1, 1),
-      ("Print sheets, download scores", 1, 1, 1),
-      ("Write, copy and build RATs; fix text; adjust scoring", 0, 1, 1),
-      ("Roster; add and remove TAs", 0, 1, 1),
+      ("Print sheets and download scores", 1, 1, 1),
+      ("Write, copy, import and build RATs", 0, 1, 1),
+      ("Fix a RAT's text and adjust its scoring", 0, 1, 1),
+      ("Upload the roster, add and remove TAs", 0, 1, 1),
       ("Create a course, close a RAT, archive a course", 0, 1, 1),
-      ("Make or remove admins; delete a course", 0, 0, 1),
+      ("Make or remove admins, delete a course", 0, 0, 1),
     ] %}
-      <tr><td>{{ task }}</td>{% for ok in [ta, admin, site] %}<td>{% if ok %}<i class="fa-solid fa-check" aria-label="yes"></i>{% else %}<span class="meta" aria-label="no">–</span>{% endif %}</td>{% endfor %}</tr>
+      <tr><td>{{ task }}</td>{% for ok in [ta, admin, site] %}<td>{% if ok %}<i class="fa-solid fa-check" aria-label="yes"></i>{% else %}<i class="fa-solid fa-minus no" aria-label="no"></i>{% endif %}</td>{% endfor %}</tr>
     {% endfor %}
     </tbody>
   </table>
 </section>
 
 <section id="flow">
-  <h2>A RAT, step by step</h2>
-  <ol class="steps">
-    <li class="card"><div class="stephead"><h3>Roster</h3>{{ who("admin") }}</div>
-      <p><i>Students</i>: upload the group CSV from Canvas (People › Groups › Import › Download Course Roster CSV).</p></li>
-    <li class="card"><div class="stephead"><h3>Write</h3>{{ who("admin") }}</div>
-      <p><b>New RAT</b>, <b>Copy a RAT</b> or <b>Import .md</b> (start from the template on the course page; <a href="/help/markdown">syntax</a>). Saves as you type. Math in <code>$…$</code>, <code>**bold**</code>, <code>*italic*</code>.</p></li>
-    <li class="card"><div class="stephead"><h3>Build</h3>{{ who("admin") }}</div>
-      <p>Fix the listed problems, <b>Preview sheet</b>, then <b>Build sheets</b>: one shuffled sheet per student.</p></li>
-    <li class="card"><div class="stephead"><h3>Print</h3>{{ who("ta", "admin") }}</div>
-      <p>Two-sided, black and white. Hand out by name.</p></li>
-    <li class="card"><div class="stephead"><h3>Scan and upload</h3>{{ who("ta", "admin") }}</div>
-      <p>300 dpi grayscale (<a href="/help/scanning">how to scan</a>), then <b>Upload scans</b>. Order doesn't matter.</p></li>
-    <li class="card"><div class="stephead"><h3>Review</h3>{{ who("ta", "admin") }}</div>
-      <p><b>Review</b> the flagged sheets: answer what's on the paper, then <b>Accept</b>.</p></li>
-    <li class="card"><div class="stephead"><h3>Missing sheets</h3>{{ who("ta", "admin") }}</div>
-      <p>Under <i>Not scanned</i>: <b>Mark as 0</b> or <b>Sheet missing</b> to enter a score.</p></li>
-    <li class="card"><div class="stephead"><h3>Scores</h3>{{ who("ta", "admin") }}</div>
-      <p>Download the <b>scores CSV</b>. Converting it for Canvas is still done outside the site.</p></li>
-    <li class="card"><div class="stephead"><h3>Bad question?</h3>{{ who("admin") }}</div>
-      <p>Editor › <b>Scoring</b>: accept more options or drop the question. Scores are recomputed; re-export.</p></li>
-    <li class="card"><div class="stephead"><h3>Close</h3>{{ who("admin") }}</div>
-      <p><b>Close this RAT</b> when final. Scan images are deleted; scores stay.</p></li>
-  </ol>
+  <h2>What to do, and how often</h2>
+  <div class="scope course">
+    <h3 class="scopehead"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>For each course, at the start</h3>
+    <ol class="steps">
+      {% call step("Students and teams", ["admin"]) %}Upload the group roster from Canvas under <i>Students</i> (People ›
+        Groups › Import › Download Course Roster CSV). Upload it again when the teams change.{% endcall %}
+      {% call step("Staff", ["admin"]) %}Add the TAs under <i>Staff</i>. Someone new gets a link for setting a
+        password.{% endcall %}
+    </ol>
+
+    <div class="scope rat">
+      <h3 class="scopehead"><i class="fa-solid fa-file-lines" aria-hidden="true"></i>For each RAT</h3>
+      <ol class="steps">
+        {% call step("Write", ["admin"]) %}<b>New RAT</b>, <b>Copy a RAT</b> or <b>Import .md / .zip</b> on the course
+          page (<a href="/help/markdown">RATs in Markdown</a>). The editor saves as you type.{% endcall %}
+        {% call step("Build", ["admin"]) %}Fix the problems the editor lists, look at <b>Preview sheet</b>, then
+          <b>Build sheets</b>. Every student gets a personal sheet with the questions shuffled.{% endcall %}
+        {% call step("Print", ["ta", "admin"]) %}Download the PDF and print it two-sided in black and white. Hand the
+          sheets out by name.{% endcall %}
+        {% call step("Scan and upload", ["ta", "admin"]) %}Scan at 300 dpi in grayscale (<a href="/help/scanning">how to
+          scan</a>) and drop the PDF on <b>Upload scans</b>. Order and orientation don't matter.{% endcall %}
+      </ol>
+
+      <div class="scope sheet">
+        <h3 class="scopehead"><i class="fa-solid fa-file" aria-hidden="true"></i>For each sheet that needs a look</h3>
+        <ol class="steps">
+          {% call step("Flagged sheets", ["ta", "admin"]) %}Open <b>Review</b>, answer what is on the paper and
+            <b>Accept</b>. Several TAs can review at once.{% endcall %}
+          {% call step("Students without a sheet", ["ta", "admin"]) %}They are under <i>Not scanned</i>. Choose
+            <b>Mark as 0</b>, or <b>Sheet missing</b> to enter the score by hand.{% endcall %}
+        </ol>
+      </div>
+
+      <ol class="steps">
+        {% call step("Scores to Canvas", ["ta", "admin"]) %}Download the <b>scores CSV</b> from the RAT's page. Turning
+          it into Canvas's import file is still done outside the site.{% endcall %}
+        {% call step("If a question was unclear", ["admin"]) %}In the editor, <b>Scoring</b> can accept more options or
+          drop the question. Every score is recomputed, so download the CSV again.{% endcall %}
+        {% call step("Close", ["admin"]) %}<b>Close this RAT</b> when the scores are final. The scan images are deleted
+          and the scores stay.{% endcall %}
+      </ol>
+    </div>
+
+    <h3 class="scopehead"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>For each course, at the end</h3>
+    <ol class="steps">
+      {% call step("Archive", ["admin"]) %}<i>End the course</i> on the course page. The questions are kept for later
+        courses, and the students' data is deleted a day later.{% endcall %}
+    </ol>
+  </div>
 </section>
 
 <section id="review" class="card">
   <h2>Review keys {{ who("ta", "admin") }}</h2>
-  <p class="keyrow"><kbd>A</kbd>–<kbd>E</kbd> answer · <kbd>0</kbd> blank · <kbd>↑</kbd> <kbd>↓</kbd> rows ·
+  <p class="keyrow"><kbd>A</kbd> to <kbd>E</kbd> answer · <kbd>0</kbd> blank · <kbd>↑</kbd> <kbd>↓</kbd> rows ·
     <kbd>Enter</kbd> accept · <kbd>←</kbd> previous · <kbd>→</kbd> skip</p>
-  <p class="fine">A crossed-out bubble with a letter written beside it shows as more than one mark: pick the written letter.</p>
+  <p class="fine">A crossed-out bubble with a letter written beside it shows as more than one mark. Pick the written
+    letter.</p>
 </section>
 
 <section id="trouble" class="card">
   <h2>Problems</h2>
   <details><summary>“No sheets of this course”</summary>
-    <p>Wrong course, or sheets printed before the RAT was rebuilt (a rebuild gives new ids).</p></details>
+    <p>The PDF is from another course, or the sheets were printed before the RAT was built again. A new build gives
+      new sheet ids.</p></details>
   <details><summary>A page “couldn't be read”</summary>
-    <p>Under <i>Couldn't read</i>, pick whose sheet it is.</p></details>
-  <details><summary>Typo found after printing</summary>
-    <p>An admin fixes it in the editor; it's logged. Printed sheets keep the old text.</p></details>
-  <details><summary>Forgotten password</summary>
+    <p>Under <i>Couldn't read</i> on the RAT's page, pick whose sheet it is.</p></details>
+  <details><summary>A typo found after printing</summary>
+    <p>An admin fixes it in the editor, and the change is logged. Sheets already printed keep the old text.</p></details>
+  <details><summary>A forgotten password</summary>
     <p>A course admin makes a new link on the <i>Staff</i> page.</p></details>
-  <details><summary>End of semester</summary>
-    <p><i>End the course</i> on the course page. <b>Archive</b> keeps the questions and deletes student data;
-      <b>delete</b> (site admin) removes everything. Both happen a day later and can be undone until then.</p></details>
 </section>
 </article>
 {% endblock %}

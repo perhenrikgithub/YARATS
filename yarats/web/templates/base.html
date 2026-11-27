@@ -21,7 +21,6 @@
     <nav class="tabs" aria-label="Main">
       <a href="/" class="{{ 'on' if tab == 'courses' }}"><i class="fa-solid fa-layer-group"
           aria-hidden="true"></i>Courses</a>
-      <a href="/help/scanning" class="{{ 'on' if tab == 'scanning' }}"><i class="fa-solid fa-print" aria-hidden="true"></i>How to scan</a>
       <a href="/help" class="{{ 'on' if tab == 'help' }}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>Help</a>
     </nav>
     <form method="post" action="/logout" class="signout"><input type="hidden" name="csrf" value="{{ csrf }}">

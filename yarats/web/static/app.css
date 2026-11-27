@@ -489,10 +489,9 @@ dialog.pdfview .fine { margin: 0; }
 .roletable thead th { font-size: 13px; color: var(--muted); }
 .roletable thead th.mine { color: var(--brand); }
 .roletable .fa-check { color: var(--ok); }
-.steps { list-style: none; counter-reset: step; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.steps > li { counter-increment: step; position: relative; margin: 0; padding-left: 56px; }
-.steps > li::before { content: counter(step); position: absolute; left: 14px; top: 14px; width: 28px; height: 28px;
-  border-radius: 50%; background: #e6edf6; color: var(--brand); font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+.roletable .no { color: var(--line); }
+.steps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.steps > li { margin: 0; padding: 12px 16px; }
 .stephead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .desk .stephead h3 { margin: 0; font-size: 16px; display: flex; gap: 8px; align-items: center; }
 .stephead h3 i { color: var(--brand); width: 18px; }
@@ -509,3 +508,27 @@ kbd { font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 1px
 pre.mdexample { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
   overflow-x: auto; font-size: 13px; line-height: 1.5; }
 .prose th code { white-space: nowrap; }
+/* help: the articles beside the one shown */
+.helpgrid { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.helpnav { position: sticky; top: 12px; margin: 0; padding: 14px 10px; }
+.desk .helpnav h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 8px 6px; }
+.helpnav ul { list-style: none; margin: 0; padding: 0; }
+.helpnav a { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 8px; color: var(--ink);
+  text-decoration: none; font-weight: 600; font-size: 15px; }
+.helpnav a i { width: 18px; color: var(--muted); }
+.helpnav a:hover { background: var(--bg); }
+.helpnav a.on { background: #e6edf6; color: var(--brand); }
+.helpnav a.on i { color: var(--brand); }
+.helpbody > .card { margin-top: 0; }
+@media (max-width: 860px) { .helpgrid { grid-template-columns: 1fr; } .helpnav { position: static; } }
+/* help: what to do per course, per RAT and per sheet, nested */
+.scope { border-left: 3px solid var(--line); padding: 2px 0 2px 16px; margin-top: 14px; }
+.scope.course { border-color: #b9c7da; }
+.scope.rat { border-color: var(--brand); margin-left: 4px; }
+.scope.sheet { border-color: var(--ok); margin-left: 4px; }
+.desk .scopehead { display: flex; gap: 8px; align-items: center; margin: 14px 0 0; font-size: 14px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .04em; }
+.scope > .scopehead:first-child { margin-top: 0; }
+.scopehead i { width: 16px; }
+.scope.rat > .scopehead { color: var(--brand); }
+.scope.sheet > .scopehead { color: var(--ok); }
