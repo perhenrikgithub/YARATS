@@ -591,6 +591,7 @@ pre.mdexample { background: var(--bg); border: 1px solid var(--line); border-rad
 .ratgrid .card { margin: 0; display: flex; flex-direction: column; }
 .ratgrid .card .actions { margin-top: auto; padding-top: 12px; }
 .desk .ratcard h3 { margin: 0 0 4px; font-size: 18px; }
+.ratcard > .meta { margin-bottom: 5px; }                  /* the badge line: room above the progress bar or buttons */
 .ratcard.empty { grid-column: 1 / -1; }
 .ratsection details.older { margin-top: 16px; }
 dialog.settings { width: min(560px, 94vw); }
