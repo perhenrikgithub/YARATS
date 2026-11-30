@@ -43,7 +43,8 @@ Open http://localhost:8001 and sign in as yourself. `out/` isn't in git; delete
 
 - [ ] Open Tor's link, set a password.
 - [ ] Home: *Create a course* is greyed out, with a reason when you hover it.
-- [ ] The course page has *Upload scans*, but no *Run the course*, *Students* or *Staff*.
+- [ ] The course page has *Upload scans* and *Scores*, but no *Students*, *Staff*, cogwheel
+      or *New RAT*.
 - [ ] *Help*: the TA chips are highlighted.
 
 ## 4. Students (course admin)
@@ -148,7 +149,7 @@ a sheet blank and scuffs a QR code.)
 
 ## 12. Ending (course admin, then the site admin)
 
-- [ ] TEST1000 2026H: *End the course* › *Archive*. Everyone on the course sees when
+- [ ] TEST1000 2026H: the cogwheel › *End the course* › *Archive*. Everyone on the course sees when
       it happens (in 24 hours). *Keep the course* undoes it. Archive again.
 - [ ] As the course admin, there's no *Delete* for a course.
 - [ ] As the site admin: delete TEST1000 2027V. Same 24 hours, and *Keep the course* works.

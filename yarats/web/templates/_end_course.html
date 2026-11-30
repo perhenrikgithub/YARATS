@@ -1,29 +1,42 @@
-{# The "End the course" card and its confirm dialogs. Needs course, rat_count, students
-   and (for the archive warning) printed: the RATs whose sheets were built and that aren't closed. #}
+{# The course's settings dialog (opened by the cogwheel, data-dialog="course-settings"): ending the course,
+   and its confirm dialogs. Needs course, rat_count, students and (for the archive warning) printed:
+   the RATs whose sheets were built and that aren't closed. #}
 {% set open_rats = printed|map('first')|list if printed is defined else [] %}
-<div class="card danger">
-  <h2>End the course</h2>
-  {% if not course.archived_at %}
-  <p class="meta"><b>Archive</b> at the end of the semester: the questions are kept for later courses, and the
-    students, scans and scores are deleted.</p>
-  {% endif %}
-  {% if user.site_admin %}
-  <p class="meta"><b>Delete</b> removes everything, the questions too. Are you sure you want to delete
-    {{ course.code }} {{ course.semester }}?</p>
-  {% endif %}
-  <div class="actions">
+<dialog id="course-settings" class="confirm settings" aria-labelledby="course-settings-title">
+  <header><h2 id="course-settings-title"><i class="fa-solid fa-gear" aria-hidden="true"></i>{{ course.code }}
+      {{ course.semester }}: settings</h2>
+    <button class="iconbtn" type="button" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>
+  <section class="danger">
+    <h3>End the course</h3>
+    {% if course.end_at %}
+    <p class="meta">It will be {{ 'archived' if course.end_action == 'archive' else 'deleted' }}
+      {{ course.end_at|localtime }}. <i>Keep the course</i>, in the notice at the top of the page, undoes it.</p>
+    {% else %}
     {% if not course.archived_at %}
-    <button class="btn" type="button" data-dialog="archive-course">
-      <i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive</button>
+    <p class="meta"><b>Archive</b> at the end of the semester: the questions are kept for later courses, and the
+      students, scans and scores are deleted.</p>
     {% endif %}
     {% if user.site_admin %}
-    <button class="btn bad" type="button" data-dialog="delete-course">
-      <i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete</button>
+    <p class="meta"><b>Delete</b> removes everything, the questions too. Are you sure you want to delete
+      {{ course.code }} {{ course.semester }}?</p>
+    {% else %}
+    <p class="fine">Deleting a course is for site admins.</p>
     {% endif %}
-  </div>
-</div>
+    <div class="actions">
+      {% if not course.archived_at %}
+      <button class="btn" type="button" data-dialog="archive-course">
+        <i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive</button>
+      {% endif %}
+      {% if user.site_admin %}
+      <button class="btn bad" type="button" data-dialog="delete-course">
+        <i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete</button>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+</dialog>
 
-{% if not course.archived_at %}
+{% if not course.archived_at and not course.end_at %}
 <dialog id="archive-course" class="confirm" aria-labelledby="archive-course-title">
   <form method="post" action="/courses/{{ course.id }}/archive">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -51,7 +64,7 @@
 </dialog>
 {% endif %}
 
-{% if user.site_admin %}
+{% if user.site_admin and not course.end_at %}
 <dialog id="delete-course" class="confirm" aria-labelledby="delete-course-title">
   <form method="post" action="/courses/{{ course.id }}/delete">
     <input type="hidden" name="csrf" value="{{ csrf }}">

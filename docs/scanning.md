@@ -47,7 +47,8 @@ course*: code, semester, and optionally an icon and a name). An admin who create
 course becomes its admin; a site admin may name its first admin instead. For TAs
 the button is greyed out.
 
-A course ends at the bottom of its page (*End the course*), in one of two ways:
+A course ends from its settings (the cogwheel at the top of the course page, *End
+the course*), in one of two ways:
 
 | | Archive (the course's admins) | Delete (site admins) |
 | --- | --- | --- |

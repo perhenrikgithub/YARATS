@@ -318,6 +318,8 @@ def test_archiving_keeps_the_questions(env):
     admin = env["make_app"]("admin")
     page = admin.get(f"/courses/{COURSE}").text
     assert "Archive in 24" in page and "Delete in 24" not in page             # deleting: site admins
+    assert 'data-dialog="course-settings"' in page                          # in the settings (cogwheel)
+    assert 'data-dialog="course-settings"' not in c.get(f"/courses/{COURSE}").text   # not for a TA
     assert "1 RAT not closed yet" in page and f"/courses/{COURSE}/scores.csv" in page
     admin.post(f"/courses/{COURSE}/archive")
     assert store.course(COURSE)["end_action"] == "archive" and store.course(COURSE)["end_at"] > now()

@@ -1,51 +1,52 @@
 {% extends "base.html" %}
 {% block title %}{{ course.code }} {{ course.semester }}{% endblock %}
+{% macro settings_button() -%}
+<button class="iconbtn big" type="button" data-dialog="course-settings" aria-label="Course settings" title="Course settings">
+  <i class="fa-solid fa-gear" aria-hidden="true"></i></button>
+{%- endmacro %}
 {% block content %}
 {% if course.archived_at %}
-<div class="startgrid">
-  <div class="card">
-    <h2>RATs</h2>
-    <p class="meta">The course is archived: its students, sheets and scores are deleted. The questions are kept, to be
-      copied into a later course.</p>
-    <ul class="list ratarchive">
-    {% for v in archived %}<li><a href="/rats/{{ v.id }}"><span class="who"><b>{{ v.rat.title }}</b>
-      <small>{{ v.rat.irat_questions|length }} question{{ 's' if v.rat.irat_questions|length != 1 }}{% if v.rat.date %} · {{ v.rat.date }}{% endif %}</small></span>
-      <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
-    {% else %}<li class="pad">No RATs.</li>{% endfor %}
-    </ul>
-  </div>
-  <div class="stack">
-    {% if user.site_admin and not course.end_at %}{% set rat_count = archived|length %}{% include "_end_course.html" %}{% endif %}
-  </div>
+<div class="coursehead">
+  <div><h1>{{ course.code }} {{ course.semester }}</h1>{% if course.name %}<p class="meta">{{ course.name }}</p>{% endif %}</div>
+  {% if user.site_admin %}<div class="headactions">{{ settings_button() }}</div>{% endif %}
 </div>
+<div class="card">
+  <h2>RATs</h2>
+  <p class="meta">The course is archived: its students, sheets and scores are deleted. The questions are kept, to be
+    copied into a later course.</p>
+  <ul class="list ratarchive">
+  {% for v in archived %}<li><a href="/rats/{{ v.id }}"><span class="who"><b>{{ v.rat.title }}</b>
+    <small>{{ v.rat.irat_questions|length }} question{{ 's' if v.rat.irat_questions|length != 1 }}{% if v.rat.date %} · {{ v.rat.date }}{% endif %}</small></span>
+    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
+  {% else %}<li class="pad">No RATs.</li>{% endfor %}
+  </ul>
+</div>
+{% if user.site_admin %}{% set rat_count = archived|length %}{% include "_end_course.html" %}{% endif %}
 {% else %}
-<div class="startgrid">
+
+<div class="coursehead">
+  <div><h1>{{ course.code }} {{ course.semester }}</h1>
+    <p class="meta">{% if course.name %}{{ course.name }} · {% endif %}{{ students }} student{{ 's' if students != 1 }}</p></div>
+  {% if role == 'admin' %}
+  <div class="headactions">
+    <a class="btn" href="/courses/{{ course.id }}/students"><i class="fa-solid fa-users" aria-hidden="true"></i>Students</a>
+    <a class="btn" href="/courses/{{ course.id }}/staff"><i class="fa-solid fa-user-shield" aria-hidden="true"></i>Staff</a>
+    {{ settings_button() }}
+  </div>
+  {% endif %}
+</div>
+
+<div class="coursetop">
   {% include "_upload.html" %}
 
-  <div class="stack">
-  {% for view, progress in printed %}
-    <div class="card">
-      <h2><a class="plain" href="/rats/{{ view.id }}">{{ view.rat.title }}</a></h2>
-      {% if view.rat.date %}<p class="meta">{{ view.rat.date }}</p>{% endif %}
-      {% include "_progress.html" %}
-      <div class="actions">
-        {% if progress.flagged_left %}<a class="btn primary" href="/rats/{{ view.id }}/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>{% endif %}
-        <a class="btn" href="/rats/{{ view.id }}">See all sheets</a>
-      </div>
-    </div>
-  {% else %}
-    <div class="card"><h2>No RAT to scan</h2>
-      <p class="meta">A RAT appears here once its sheets have been built.</p></div>
-  {% endfor %}
-
-  {% if scores and scores.rats %}
-  <div class="card">
-    <h2>Scores</h2>
-    {% if scores.stale %}<p class="alert-text"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+  <div class="card scorescard">
+    <h2><i class="fa-solid fa-table" aria-hidden="true"></i>Scores</h2>
+    {% if scores and scores.stale %}<p class="alert-text"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
       The scoring of {{ scores.stale|join(", ") }} changed after the scores were downloaded. Download them again.</p>{% endif %}
+    {% if scores and scores.rats %}
     <p class="meta">{{ scores.rats|length }} RAT{{ 's' if scores.rats|length != 1 }} with sheets, in one table and one file
       for Canvas.</p>
-    <div class="actions">
+    <div class="actions col">
       <a class="btn" href="/courses/{{ course.id }}/scores"><i class="fa-solid fa-table" aria-hidden="true"></i>See the scores</a>
       {% if scores.any %}<a class="btn" href="/courses/{{ course.id }}/scores.csv" download>
         <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download scores (CSV)</a>
@@ -53,13 +54,17 @@
         <button class="btn" type="button" disabled><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download
           scores (CSV)</button></span>{% endif %}
     </div>
+    {% else %}
+    <p class="meta">Scores show here once a RAT's sheets are built and scanned.</p>
+    {% endif %}
   </div>
-  {% endif %}
+</div>
 
-  {% if role == 'admin' %}
-  <div class="card">
-    <h2>Run the course</h2>
-    <div class="actions runrow">
+<section class="ratsection">
+  <div class="sectionhead">
+    <h2>RATs</h2>
+    {% if role == 'admin' %}
+    <div class="actions">
       <form method="post" action="/courses/{{ course.id }}/rats/new"><input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn primary" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i>New RAT</button></form>
       <a class="btn" href="/courses/{{ course.id }}/rats/copy" title="A RAT from another course or semester (or this one), archived ones too">
@@ -72,26 +77,44 @@
             onchange="this.form.submit()"></label>
       </form>
     </div>
-    <p class="fine"><i>Import</i> takes .md files with their images, or .zip files, several at once: each .md
-      becomes a draft. Writing from scratch? Start from <a href="/courses/{{ course.id }}/rats/template.md" download>the
-        Markdown template</a>. <a href="/help/markdown">The syntax and the .zip layout</a>.</p>
-    <div class="actions">
-      <a class="btn" href="/courses/{{ course.id }}/students"><i class="fa-solid fa-users" aria-hidden="true"></i>Students</a>
-      <a class="btn" href="/courses/{{ course.id }}/staff"><i class="fa-solid fa-user-shield" aria-hidden="true"></i>Staff</a>
-    </div>
+    {% endif %}
   </div>
+  {% if role == 'admin' %}
+  <p class="fine"><i>Import</i> takes .md files with their images, or .zip files, several at once: each .md becomes a
+    draft. Writing from scratch? Start from
+    <a href="/courses/{{ course.id }}/rats/template.md" download>the Markdown template</a>.
+    <a href="/help/markdown">The syntax and the .zip layout</a>.</p>
   {% endif %}
 
+  <div class="ratgrid">
+  {% for view, progress in printed %}
+    <div class="card ratcard">
+      <h3><a class="plain" href="/rats/{{ view.id }}">{{ view.rat.title }}</a></h3>
+      <p class="meta"><span class="badge info">Sheets built</span>{% if view.rat.date %} · {{ view.rat.date }}{% endif %}</p>
+      {% include "_progress.html" %}
+      <div class="actions">
+        {% if progress.flagged_left %}<a class="btn primary" href="/rats/{{ view.id }}/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>{% endif %}
+        <a class="btn" href="/rats/{{ view.id }}">See all sheets</a>
+      </div>
+    </div>
+  {% endfor %}
   {% for v in drafts %}
-    <div class="card">
-      <h2><a class="plain" href="/rats/{{ v.id }}">{{ v.rat.title }}</a></h2>
-      <p class="meta">Draft · {{ v.rat.irat_questions|length }} question{{ 's' if v.rat.irat_questions|length != 1 }} · no sheets yet</p>
+    <div class="card ratcard">
+      <h3><a class="plain" href="/rats/{{ v.id }}">{{ v.rat.title }}</a></h3>
+      <p class="meta"><span class="badge muted">Draft</span> · {{ v.rat.irat_questions|length }} question{{ 's' if v.rat.irat_questions|length != 1 }} · no sheets yet</p>
       <div class="actions">
         <a class="btn{{ ' primary' if role == 'admin' }}" href="/rats/{{ v.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>{{ 'Edit' if role == 'admin' else 'See the questions' }}</a>
         {% if role == 'admin' %}<a class="btn" href="/rats/{{ v.id }}">Build sheets</a>{% endif %}
       </div>
     </div>
   {% endfor %}
+  {% if not printed and not drafts %}
+    <div class="card ratcard empty"><h3>No RATs yet</h3>
+      <p class="meta">{{ 'Make one with New RAT, copy one, or import one above.' if role == 'admin'
+        else "The course's admin writes the RATs. They show here, and can be scanned once their sheets are built." }}</p></div>
+  {% endif %}
+  </div>
+
   {% if closed %}
   <details class="card older"><summary>Closed RATs ({{ closed|length }})</summary>
     <ul>
@@ -99,9 +122,8 @@
     </ul>
   </details>
   {% endif %}
-  {% if role == 'admin' and not course.end_at %}{% set rat_count = printed|length + drafts|length + closed|length %}{% include "_end_course.html" %}{% endif %}
-  </div>
-</div>
+</section>
+{% if role == 'admin' %}{% set rat_count = printed|length + drafts|length + closed|length %}{% include "_end_course.html" %}{% endif %}
 {% endif %}
 {% endblock %}
 {% block script %}
