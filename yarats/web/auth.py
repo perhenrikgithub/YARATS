@@ -256,3 +256,12 @@ def not_signed_in(request: Request, _exc: NotSignedIn):
 def can_create(store, user) -> bool:
     """Site admins, and anyone who is admin on a course, create courses."""
     return bool(user["site_admin"]) or "admin" in store.roles(user["id"]).values()
+
+
+def tidy_name(name: str) -> str:
+    """A person's name as typed, with each all-lowercase part capitalised: "tor ta" ->
+    "Tor Ta", "anne-marie berg" -> "Anne-Marie Berg"; a part with a capital ("McDonald")
+    stays as typed."""
+    def part(p: str) -> str:
+        return p[:1].upper() + p[1:] if p.islower() else p
+    return " ".join("-".join(part(p) for p in word.split("-")) for word in name.split())

@@ -9,7 +9,7 @@
     /help/scanning            how to scan on the printers
     /help/markdown            the Markdown syntax for RATs
 
-Forms post here for uploads, Mark as 0 / Sheet missing, assigning a page nobody
+Forms post here for uploads, Sheet missing (mark 0) / Mark manually, assigning a page nobody
 could identify, and closing a RAT (admins). Plus scan images, only for the
 course's staff. Staff and RATs are managed in admin.py.
 """
@@ -27,6 +27,7 @@ from .courses import DEFAULT_ICON, ICONS
 from .db import now
 from .editor import rat_problems
 from .rats import RatView
+from .scores import course_scores
 from .status import Section, Status
 from .uploads import MAX_PDF, UploadError
 
@@ -74,7 +75,8 @@ def course_page(request: Request, course_id: str, error: str = ""):
     course, user = c.course(request, course_id)
     rats = c.rats.all(course_id)
     printed = [(v, v.sheets.progress(v.sheets.states())) for v in rats if v.state == "printed"]
-    return page(request, c, "course.html", course=course, printed=printed, error=error,
+    scores = course_scores(c, course_id) if not course["archived_at"] else None
+    return page(request, c, "course.html", course=course, printed=printed, error=error, scores=scores,
                 role=role_in(c.store, user, course_id),
                 drafts=[v for v in rats if v.state == "draft"],
                 closed=[v for v in rats if v.state == "closed"],
@@ -292,7 +294,7 @@ def _not_scanned(request: Request, c: Context, sid: str) -> tuple[RatView, str]:
 
 @router.post("/sheet/{sid}/no-sheet")
 def mark_no_sheet(request: Request, sid: str, kind: str = Form(...), points: str = Form("")):
-    """Not scanned: Mark as 0, or Sheet missing with the score entered by hand."""
+    """Not scanned: Sheet missing (mark 0), or Mark manually with the score entered by hand."""
     c = ctx(request)
     view, sid = _not_scanned(request, c, sid)
     user = require_user(request)["id"]

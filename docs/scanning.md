@@ -56,7 +56,7 @@ A course ends at the bottom of its page (*End the course*), in one of two ways:
 
 Archiving is the normal end of a semester: the questions can be reused in a later
 course, the students' data doesn't outlive the course. It warns about RATs that
-aren't closed yet, with their score CSVs. Neither happens at once: 24 hours later,
+aren't closed yet, with a link to the course's scores. Neither happens at once: 24 hours later,
 and until then everyone on the course sees when, and a site admin or the course's
 admin can *Keep the course*. An archived course can still be deleted. Accounts
 always stay.
@@ -110,9 +110,15 @@ draft; what it didn't understand is listed per file with line numbers. *Download
 it has images), and the course page has an empty template. The syntax is in
 `yarats/ratmd.py` and on the site's help page `/help/markdown`.
 
-**Copying a RAT** (course page, admins): *Copy a RAT* lists the RATs of every
-course you are admin on, archived ones too, the same course code first; the copy
-is a draft here with the next number, the same topic, questions, options and notes.
+**Copying a RAT** (course page, admins): *Copy from another course* lists the RATs
+of every course you are admin on, archived ones too, the same course code first; the
+copy is a draft here with the next number, the same topic, questions, options, notes
+and images, and the editor says where it was copied from. A question whose scoring
+was changed in the RAT it comes from (it didn't count, or more options gave the
+point) carries that with it: the copy page lists it, and the editor warns on the
+question until someone clicks *Checked*. A key corrected after the RAT (another
+single option gave the point) is the copy's key. The warnings travel with further
+copies.
 
 **Building sheets** (a RAT's page, admins): *Build sheets* gives every active
 student a personal sheet (name and team, questions and options in their own
@@ -142,7 +148,7 @@ sections, with a progress bar and a **Review** button.
 | Clean | every row read automatically | none: finished as it is read |
 | Blank | no mark anywhere | none: scores 0 |
 | Couldn't read | a page with a sheet, but no readable QR code | pick the student; the page is read again |
-| Not scanned | no sheet in any upload | upload it, **Mark as 0**, or **Sheet missing** (score by hand) |
+| Not scanned | no sheet in any upload | upload it, **Sheet missing (mark 0)**, or **Mark manually** (a score, or the answers) |
 | No sheet | marked 0, a score by hand, or answers entered by hand | undo if the sheet turns up (a scan replaces it anyway) |
 
 The review screen (`/review/<sheet id>`) shows what the scanner saw (or the
@@ -168,6 +174,13 @@ pencil lighter on the testbed (a few more rows for the TA). The printer's settin
 have to be changed for every stack anyway (two-sided original). The thresholds are
 calibrated on grayscale printer scans of the testbed in `tests/scans` (see
 [sheet-layout.md](sheet-layout.md)).
+
+**Scores** (course page, the course's staff): one table with every student and every
+RAT with sheets, and one CSV for Canvas (`/courses/<id>/scores.csv`: one row per
+student, a column of points per RAT, its maximum in the header). A score shows once
+the sheet is finished. When a RAT's scoring changes after the scores were downloaded,
+the course page and the scores page say so. The scanned PDFs can also be uploaded on
+a RAT's own page; they're sorted by RAT either way.
 
 From the command line, without the site:
 

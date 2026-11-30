@@ -27,7 +27,16 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from ..ratfile import RatFileError, Student, load_roster
-from .auth import ROLES, can_create, csrf_protect, new_invite, require_site_admin, require_user, role_in
+from .auth import (
+    ROLES,
+    can_create,
+    csrf_protect,
+    new_invite,
+    require_site_admin,
+    require_user,
+    role_in,
+    tidy_name,
+)
 from .context import ctx
 from .courses import DEFAULT_ICON, ICONS
 from .editor import rat_problems
@@ -61,7 +70,7 @@ def add_staff(request: Request, course_id: str, email: str = Form(""), name: str
               role: str = Form("ta")):
     c = ctx(request)
     _course, me = c.course(request, course_id, need="admin")
-    email, name = email.strip().lower(), name.strip()
+    email, name = email.strip().lower(), tidy_name(name)
     if role not in ROLES or "@" not in email:
         return _staff_page(request, course_id, 422, error="Give an e-mail address and a role.")
     if role == "admin" and not me["site_admin"]:
@@ -237,9 +246,9 @@ def create_course(request: Request, code: str = Form(""), semester: str = Form("
     elif email:
         person = c.store.user_by_email(email)
         if person is None:
-            uid = c.store.add_user(email, admin_name.strip() or email)
+            uid = c.store.add_user(email, tidy_name(admin_name) or email)
             link = str(request.base_url).rstrip("/") + new_invite(c.store, uid, me["id"])
-            note += f" Send {admin_name.strip() or email} this link to set a password (valid 7 days):"
+            note += f" Send {tidy_name(admin_name) or email} this link to set a password (valid 7 days):"
         else:
             uid = person["id"]
             note += f" {person['name']} is its admin."

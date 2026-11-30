@@ -115,6 +115,9 @@ function setup(start = doc(), reply = null) {
   const fixDoc = { ...doc(), mode: "fix", answered: true, problems: [],
     questions: [{ id: "q01", text: "Which?", note: "", correct: "a", accepted: [], counts: true, scoring_reason: "", options: opts }],
     changes: [{ at: "2027-02-10T10:00:00+00:00", who: "Kari", summary: "Question 1: the text", old: "Whch?", new: "Which?",
+      reason: null, kind: "text" }, { at: "2027-02-10T09:00:00+00:00", who: "Kari", summary: "Question 2: the text",
+      old: "How many hosts can an IPv4 subnet with prefix /24 address? Leave out the network and broadcast addresses.",
+      new: "How many hosts can an IPv4 subnet with prefix /24 address? Leave out the network and broadcast addresses, and the router.",
       reason: null, kind: "text" }] };
   const after = { ...fixDoc, revision: 5,
     questions: [{ ...fixDoc.questions[0], accepted: ["a", "b"], scoring_reason: "B too" }],
@@ -133,6 +136,10 @@ function setup(start = doc(), reply = null) {
   assert.ok($$("input[type=radio]").every((r) => r.disabled));
   assert.ok(!$('[data-field="q:q01:text"]').disabled, "text can still be fixed");
   assert.match($("#ed-changes").textContent, /Whch\?.*Which\?/);
+  const long = $$("#ed-changes .diff")[1];                                // a change at the end of a long text
+  assert.equal(long.querySelector("ins").textContent, ", and the router");
+  assert.equal(long.querySelector("del"), null);
+  assert.equal(long.textContent, "… out the network and broadcast addresses, and the router.");
   $$(".edq button").find((b) => b.textContent.includes("Scoring")).click();
   assert.ok($(".scoring"));
   $$(".scoring .scorebox input")[1].click();                               // B gives the point too

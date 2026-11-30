@@ -303,7 +303,10 @@ def test_edit_the_questions_before_scanning(site):
 def test_scoring_another_option_or_not_counted(built):
     c, rat_id = built["admin"], built["rat"]
     assert points(built, rat_id) == {"s1": (3, 3), "s2": (2, 3), "s3": (2, 3)}
-    c.get(f"/rats/{rat_id}/export.csv")                                            # sent to Canvas
+    course_csv = c.get(f"/courses/{COURSE}/scores.csv").text                      # sent to Canvas
+    header, *rows = course_csv.strip().splitlines()
+    assert header.startswith("student_id,name,login,team,RAT") and header.endswith("(of 3)")
+    assert len(rows) == 3
     url = f"/api/rats/{rat_id}/scoring"
     assert c.post(url, json={"question": "q01", "accepted": ["b", "c"]}).status_code == 422   # no reason
     same = {"question": "q01", "accepted": ["b"], "reason": "x"}                   # the scoring it has
@@ -320,7 +323,9 @@ def test_scoring_another_option_or_not_counted(built):
     assert (entry["summary"], entry["old"], entry["new"], entry["reason"]) == (
         "Question 1: scoring", "“$b$” gives the point", "“$b$” and “$c$” give the point", why)
     page = c.get(f"/rats/{rat_id}").text
-    assert "Scoring adjusted" in page and "after the CSV was downloaded" in page
+    assert "Scoring adjusted" in page and "after they were downloaded for Canvas" in page
+    assert "changed after the scores were downloaded" in c.get(f"/courses/{COURSE}").text
+    assert "changed after the scores were downloaded" in c.get(f"/courses/{COURSE}/scores").text
 
     dropped = c.post(url, json={"question": "q01", "accepted": ["b"], "counts": False,
                                 "reason": "unclear for everyone"}).json()
@@ -333,7 +338,7 @@ def test_scoring_another_option_or_not_counted(built):
     assert back["ok"] and points(built, rat_id)["s2"] == (2, 3)
     q = built["app"].state.yarats.rats.get(rat_id).rat.questions["q01"]
     assert q.accepted == [] and q.counts and q.points_for == {"b"}
-    csv = c.get(f"/rats/{rat_id}/export.csv").text
+    csv = c.get(f"/courses/{COURSE}/scores.csv").text
     assert "Ola Ås" in csv
     ta = TestClient(built["app"])
     sign_in(ta, "ta@example.com", course=COURSE)
@@ -371,3 +376,36 @@ def test_images(site):
         assert rf"\begin{{iratquestion}}[\iratimage{{{up['name']}}}]" in tex
     assert c.post(f"/rats/{copied}/delete", follow_redirects=False).status_code == 303
     assert not (app.state.yarats.data / "images" / copied).exists()
+
+
+def test_a_copy_warns_about_scoring_changed_where_it_came_from(built):
+    """A question that didn't count, or whose key was wrong, carries that into every copy:
+    the copy page says so, the editor warns until someone has checked it, and a key
+    corrected after the RAT is the copy's key."""
+    c, store, rat_id = built["admin"], built["store"], built["rat"]
+    url = f"/api/rats/{rat_id}/scoring"
+    why = "unclear for everyone"
+    c.post(url, json={"question": "q01", "accepted": ["b"], "counts": False, "reason": why})
+    c.post(url, json={"question": "q02", "accepted": ["c"], "reason": "the key was wrong"})
+    store.add_course("ttm4100-2028v", "TTM4100", "2028V", "Kommunikasjon")
+    store.set_role("ttm4100-2028v", store.user_by_email("boss@example.com")["id"], "admin")
+
+    page = c.get("/courses/ttm4100-2028v/rats/copy").text
+    assert "Copy a RAT from another course or semester" in page
+    assert "2 questions with a scoring change" in page and "unclear for everyone" in page
+    copy = c.post("/courses/ttm4100-2028v/rats/copy", data={"source": rat_id},
+                  follow_redirects=False).headers["location"].split("/")[2]
+    got = c.get(f"/api/rats/{copy}").json()
+    assert got["copied_from"]["where"] == "TTM4100 2027V · RAT 1 · Transport layer"
+    q1, q2, q3 = got["questions"]
+    assert q1["history"] == [{"where": "TTM4100 2027V · RAT 1 · Transport layer", "what": "doesn't count",
+                              "reason": "unclear for everyone"}] and q1["correct"] == "b"
+    assert q2["correct"] == "c" and "the key was wrong" in q2["history"][0]["reason"]
+    assert "this copy has that option as the correct one" in q2["history"][0]["what"]
+    assert q3["history"] == [] and (q1["counts"], q1["accepted"]) == (True, [])     # a fresh start
+    assert "Copied from" in c.get(f"/rats/{copy}/edit").text
+
+    q1["history"] = []                                                  # "Checked, hide this"
+    c.put(f"/api/rats/{copy}", json={**got, "questions": [q1, q2, q3]})
+    again = c.get(f"/api/rats/{copy}").json()
+    assert again["questions"][0]["history"] == [] and again["questions"][1]["history"]

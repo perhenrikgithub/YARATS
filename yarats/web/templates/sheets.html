@@ -15,8 +15,8 @@
 <div class="pagehead"><h1>{{ rat.title }}</h1>
   <a class="btn" href="/rats/{{ view.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>{{ 'Questions and scoring' if role == 'admin' else 'The questions' }}</a></div>
 {% if scoring.stale_csv %}<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-  The scores changed {{ scoring.changed|localtime }}, after the CSV was downloaded.</b>
-  <p class="meta">Download it again for Canvas: <a href="/rats/{{ rat.id }}/export.csv">scores CSV</a>.</p></div>{% endif %}
+  The scores changed {{ scoring.changed|localtime }}, after they were downloaded for Canvas.</b>
+  <p class="meta">Download them again: <a href="/courses/{{ course.id }}/scores">the course's scores</a>.</p></div>{% endif %}
 {% if scoring.hand %}<div class="card alert"><b>{{ scoring.hand|length }} score{{ 's' if scoring.hand|length != 1 }} entered by hand
   before the scoring changed.</b>
   <p class="meta">They are out of {{ scoring.max }} points now. Check them:
@@ -37,6 +37,8 @@
     <a class="btn primary cta" href="/rats/{{ rat.id }}/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>
   {% elif progress.flagged %}<p class="meta">All {{ progress.flagged }} flagged sheets reviewed.</p>{% endif %}
 </section>
+
+{% if view.state == "printed" %}{% set compact = true %}{% include "_upload.html" %}{% endif %}
 
 {% if unreadable %}
 <section id="unreadable">
@@ -79,22 +81,23 @@
 <section id="not_scanned">
   <h2>Not scanned <span class="count">{{ sections.not_scanned|length }}</span></h2>
   <p class="meta">No sheet for these students in any upload. Upload the missing pages, or decide here:
-    <b>Mark as 0</b>, or <b>Sheet missing</b> to enter the score by hand.</p>
-  <ul class="list cols actionlist">
+    <b>Sheet missing (mark 0)</b>, or <b>Mark manually</b> to enter a score or the answers.</p>
+  <ul class="list actionlist notscanned">
   {% for s in sections.not_scanned %}
     <li>
       {{ who(s) }}
       <span class="rowactions">
         <form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="zero">
-          <button class="btn small" type="submit">Mark as 0</button></form>
-        <details class="inline"><summary class="btn small">Sheet missing</summary>
-          <form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet" class="scoreform"><input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="kind" value="score">
-            <label>Score <input name="points" type="number" min="0" max="{{ s.max_points }}" required> of {{ s.max_points }}</label>
-            <button class="btn small primary" type="submit">Save</button>
-            <a class="fine" href="/review/{{ s.sheet_id }}">or enter the answers</a>
-          </form></details>
+          <button class="btn small" type="submit">Sheet missing (mark 0)</button></form>
+        <button class="btn small" type="button" data-toggle="manual-{{ s.sheet_id }}" aria-expanded="false"
+                aria-controls="manual-{{ s.sheet_id }}">Mark manually</button>
       </span>
+      <form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet" class="manual" id="manual-{{ s.sheet_id }}" hidden>
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="score">
+        <label>Score <input name="points" type="number" min="0" max="{{ s.max_points }}" required> of {{ s.max_points }}</label>
+        <button class="btn small primary" type="submit">Save</button>
+        <span class="meta">or <a href="/review/{{ s.sheet_id }}">enter the answers row by row</a></span>
+      </form>
     </li>
   {% endfor %}
   </ul>
@@ -125,7 +128,7 @@
     <p class="meta">Nothing changed for these. (A sheet that reads differently the second time is flagged.)</p></details>{% endif %}
   {% if unknown %}<details><summary>{{ unknown|length }} page{{ 's' if unknown|length != 1 }} from another RAT</summary>
     <div class="thumbs">{% for p in unknown %}<a href="/media/{{ p.image }}.jpg" target="_blank" title="Page {{ p.page }}: {{ p.message }}"><img src="/media/{{ p.image }}.jpg" alt="Page {{ p.page }}"></a>{% endfor %}</div></details>{% endif %}
-  <p class="foot"><a href="/rats/{{ rat.id }}/export.csv">Download results (CSV)</a></p>
+  <p class="foot fine">The scores for Canvas, all RATs together, are on <a href="/courses/{{ course.id }}/scores">the course's scores page</a>.</p>
   {% if view.state == "printed" and role == "admin" %}
   <form class="foot" method="post" action="/rats/{{ rat.id }}/close"
         onsubmit="return confirm('Close {{ rat.title }}? Its scan images and uploaded PDFs are deleted. Scores and answers stay.')"><input type="hidden" name="csrf" value="{{ csrf }}">
@@ -136,4 +139,5 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block script %}{% if building %}<script>setTimeout(() => location.reload(), 3000);</script>{% endif %}{% endblock %}
+{% block script %}<script>{% if view.state == "printed" %}initUploadForm(document.getElementById("upload")); {% endif %}initToggles(document);</script>
+{% if building %}<script>setTimeout(() => location.reload(), 3000);</script>{% endif %}{% endblock %}

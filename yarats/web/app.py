@@ -6,6 +6,7 @@ reader flagged; course admins add staff and RATs.
     admin.py    staff, students and sheets of a course; courses (site admins)
     editor.py   writing a RAT: new drafts, the editor, saving
     mdfiles.py  RATs as Markdown files: import and export
+    scores.py   a course's scores, all RATs in one table and one CSV
     api.py      JSON API for desk.js
     rats.py     the RATs with their answer keys and sheet states
     uploads.py  uploaded PDFs, read page by page in the background
@@ -27,7 +28,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import admin, api, auth, editor, mdfiles, pages
+from . import admin, api, auth, editor, mdfiles, pages, scores
 from .builds import Builds
 from .context import Context
 from .courses import Courses, local_time
@@ -87,6 +88,7 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
                        max_age=auth.SESSION_HOURS * 3600, same_site="lax", https_only=https)
     app.add_exception_handler(auth.NotSignedIn, auth.not_signed_in)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-    for r in (auth.router, pages.router, admin.router, editor.router, mdfiles.router, api.router):
+    for r in (auth.router, pages.router, admin.router, editor.router, mdfiles.router, scores.router,
+              api.router):
         app.include_router(r)
     return app

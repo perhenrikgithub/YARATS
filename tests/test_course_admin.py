@@ -99,7 +99,7 @@ def test_build_sheets_in_the_site_and_scan_them(site, filled_rat):
     sign_in(ta, "ta@example.com", course="ttm4100-2027v")
     pdf = ta.get(f"/builds/{build['id']}/sheets.pdf")
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
-    assert "Sheets PDF" in c.get("/rats/test-rat").text
+    assert "Download the sheets (PDF)" in c.get("/rats/test-rat").text
 
     # a sheet from that PDF, filled in and scanned, is read in the site
     path = app.state.yarats.builds.pdf(build["id"])

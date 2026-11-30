@@ -52,7 +52,7 @@
     <div class="scope rat">
       <h3 class="scopehead"><i class="fa-solid fa-file-lines" aria-hidden="true"></i>For each RAT</h3>
       <ol class="steps">
-        {% call step("Write", ["admin"]) %}<b>New RAT</b>, <b>Copy a RAT</b> or <b>Import .md / .zip</b> on the course
+        {% call step("Write", ["admin"]) %}<b>New RAT</b>, <b>Copy from another course</b> or <b>Import .md / .zip</b> on the course
           page (<a href="/help/markdown">RATs in Markdown</a>). The editor saves as you type.{% endcall %}
         {% call step("Build", ["admin"]) %}Fix the problems the editor lists, look at <b>Preview sheet</b>, then
           <b>Build sheets</b>. Every student gets a personal sheet with the questions shuffled.{% endcall %}
@@ -68,12 +68,12 @@
           {% call step("Flagged sheets", ["ta", "admin"]) %}Open <b>Review</b>, answer what is on the paper and
             <b>Accept</b>. Several TAs can review at once.{% endcall %}
           {% call step("Students without a sheet", ["ta", "admin"]) %}They are under <i>Not scanned</i>. Choose
-            <b>Mark as 0</b>, or <b>Sheet missing</b> to enter the score by hand.{% endcall %}
+            <b>Sheet missing (mark 0)</b>, or <b>Mark manually</b> to enter a score or the answers.{% endcall %}
         </ol>
       </div>
 
       <ol class="steps">
-        {% call step("Scores to Canvas", ["ta", "admin"]) %}Download the <b>scores CSV</b> from the RAT's page. Turning
+        {% call step("Scores to Canvas", ["ta", "admin"]) %}On the course page, <b>Scores</b> has every RAT in one table and one CSV. Turning
           it into Canvas's import file is still done outside the site.{% endcall %}
         {% call step("If a question was unclear", ["admin"]) %}In the editor, <b>Scoring</b> can accept more options or
           drop the question. Every score is recomputed, so download the CSV again.{% endcall %}

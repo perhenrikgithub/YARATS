@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Scores · {{ course.code }} {{ course.semester }}{% endblock %}
+{% block content %}
+<div class="pagehead"><div>
+  <h1>Scores</h1>
+  <p class="meta">Every RAT with sheets, every student. A score shows once the sheet is finished.</p></div>
+  {% if any %}<a class="btn primary" href="/courses/{{ course.id }}/scores.csv" download>
+    <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download scores (CSV)</a>
+  {% else %}<span class="tip" tabindex="0" data-tip="No finished sheets yet: there is nothing to download.">
+    <button class="btn" type="button" disabled><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download
+      scores (CSV)</button></span>{% endif %}
+</div>
+{% if stale %}<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+  The scoring of {{ stale|join(", ") }} changed after the scores were downloaded.</b>
+  <p class="meta">Download them again for Canvas.</p></div>{% endif %}
+{% if rats %}
+<div class="card scroll">
+<table class="scoretable">
+  <thead><tr><th>Student</th><th>Team</th>
+    {% for r in rats %}<th><a href="/rats/{{ r.id }}">{{ r.title }}</a><small>of {{ r.max }} · {{ r.finished }}/{{ r.sheets }} finished</small></th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for s in students %}
+    <tr><td>{{ s.name }}</td><td>{{ s.team or "" }}</td>
+      {% for p in s.cells %}<td class="num">{{ p if p is not none else "" }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="card"><b>No scores yet.</b>
+  <p class="meta">A RAT shows here once its sheets are built.</p></div>
+{% endif %}
+{% endblock %}

@@ -15,7 +15,7 @@ import getpass
 import sys
 from pathlib import Path
 
-from .auth import MIN_PASSWORD, ROLES, hash_password, password_problem
+from .auth import MIN_PASSWORD, ROLES, hash_password, password_problem, tidy_name
 from .db import OldDatabase
 
 
@@ -45,6 +45,7 @@ def adduser(a) -> None:
     if a.course and store.course(a.course) is None:
         known = ", ".join(c["id"] for c in store.courses()) or "none"
         raise SystemExit(f"no course {a.course!r} (courses: {known})")
+    a.name = tidy_name(a.name) if a.name else a.name
     password = a.password
     while password is None:
         first = getpass.getpass(f"Password for {a.email} (at least {MIN_PASSWORD} characters): ")

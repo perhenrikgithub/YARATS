@@ -66,6 +66,7 @@ class QuestionIn(BaseModel):
     correct: str | None = None
     options: list[OptionIn]
     image: str | None = None
+    history: list[dict] = Field(default_factory=list, max_length=20)   # scoring changed where used before
 
 
 class RatIn(BaseModel):
@@ -93,8 +94,9 @@ def doc_of(row: Row, data: dict) -> dict:
                        "image": q.get("image"),
                        "image_url": image_url(row["id"], q["image"]) if q.get("image") else None,
                        "accepted": q.get("accepted") or [], "counts": q.get("counts", True),
-                       "scoring_reason": q.get("scoring_reason") or ""}
+                       "scoring_reason": q.get("scoring_reason") or "", "history": q.get("history") or []}
                       for q in (by_id[qid] for qid in order if qid in by_id)],
+        "copied_from": r.get("copied_from"),
     }
 
 
@@ -122,7 +124,9 @@ def apply(data: dict, rat: RatIn, course: Row) -> dict:
         seen.add(q.id)
         kept = {k: v for k, v in before.get(q.id, {}).items()          # the scoring, set elsewhere
                 if k in ("accepted", "counts", "scoring_reason", "tags")}
+        history = [{k: str(h.get(k) or "")[:300] for k in ("where", "what", "reason")} for h in q.history]
         questions.append({**kept, "id": q.id, "stem": q.text, "note": q.note,
+                          **({"history": history} if history else {}),
                           "correct": q.correct if q.correct in ids else None,
                           "options": [{"id": o.id, "text": o.text} for o in q.options],
                           **({"image": q.image} if q.image else {})})
@@ -216,7 +220,7 @@ def new_draft_data(course: Row, number: int, rat_id: str) -> dict:
 
 # ---- routes -------------------------------------------------------------------------
 def _create(c: Context, course: Row, user: Row, topic: str = "", questions: list[dict] | None = None,
-            number: int | None = None, date: str = "") -> str:
+            number: int | None = None, date: str = "", copied_from: dict | None = None) -> str:
     """A new draft in the course, with `number` if it is free, else the next free one; returns its id."""
     course_id = course["id"]
     taken = _other_numbers(c, course_id, "")
@@ -231,6 +235,8 @@ def _create(c: Context, course: Row, user: Row, topic: str = "", questions: list
         data["questions"] = questions
         data["rat"]["irat"]["questions"] = [q["id"] for q in questions]
     data["rat"].update(topic=topic, title=title_of(number, topic), date=date or None)
+    if copied_from:
+        data["rat"]["copied_from"] = copied_from
     c.store.save_rat(rat_id, course_id, data["rat"]["title"], None, data, number=number, user=user["id"])
     c.rats.changed(rat_id)
     return rat_id
@@ -257,11 +263,32 @@ def copy_sources(c: Context, user: Row, course: Row) -> list[dict]:
         if co is None:
             continue
         doc = doc_of(row, json.loads(row["data"]))
-        out.append({"id": row["id"], "title": title_of(doc["number"], doc["topic"]), "state": row["state"],
-                    "course": co, "questions": doc["questions"], "number": doc["number"] or 0})
+        title = title_of(doc["number"], doc["topic"])
+        where = f"{co['code']} {co['semester']} · {title}"
+        copies = [copied_question(q, where) for q in doc["questions"]]
+        out.append({"id": row["id"], "title": title, "state": row["state"], "where": where,
+                    "course": co, "questions": doc["questions"], "number": doc["number"] or 0,
+                    "copies": copies, "warnings": sum(1 for q in copies if q.get("history"))})
     out.sort(key=lambda r: (r["course"]["code"] != course["code"], r["course"]["id"] != course["id"],
                             _semester_key(r["course"]["semester"]), r["course"]["code"], r["number"]))
     return out
+
+
+def copied_question(q: dict, where: str) -> dict:
+    """A question as it goes into a copy: its text, note, options and image, the key it
+    ended with (a single other option that gave the point is the corrected key), and its
+    history: where its scoring was changed, so whoever uses it again checks it."""
+    history = list(q.get("history") or [])
+    correct, accepted = q["correct"], q.get("accepted") or []
+    adjusted = not q.get("counts", True) or (accepted and set(accepted) != {correct})
+    if adjusted:
+        what = describe(q)
+        if q.get("counts", True) and len(accepted) == 1:
+            correct = accepted[0]
+            what += " (the key was wrong: this copy has that option as the correct one)"
+        history.append({"where": where, "what": what, "reason": q.get("scoring_reason") or ""})
+    return {"id": q["id"], "stem": q["text"], "note": q["note"], "correct": correct, "options": q["options"],
+            **({"image": q["image"]} if q.get("image") else {}), **({"history": history} if history else {})}
 
 
 def _semester_key(semester: str) -> tuple:
@@ -293,11 +320,9 @@ def copy_rat(request: Request, course_id: str, source: str = Form(...)):
     if src is None:
         raise HTTPException(404, "Not found")
     data = json.loads(c.store.rat(source)["data"])
-    questions = [{"id": q["id"], "stem": q["text"], "note": q["note"], "correct": q["correct"],
-                  "options": q["options"], **({"image": q["image"]}
-                                              if q.get("image") else {})}
-                 for q in src["questions"]]
-    rat_id = _create(c, course, user, doc_of(c.store.rat(source), data)["topic"], questions)
+    questions = src["copies"]
+    rat_id = _create(c, course, user, doc_of(c.store.rat(source), data)["topic"], questions,
+                     copied_from={"id": source, "where": src["where"]})
     for q in questions:
         if q.get("image") and (images_dir(c, source) / q["image"]).is_file():
             images_dir(c, rat_id).mkdir(parents=True, exist_ok=True)

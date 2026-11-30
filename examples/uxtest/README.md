@@ -102,13 +102,14 @@ a sheet blank and scuffs a QR code.)
 
 ## 8. Upload and review (TA)
 
-- [ ] Course page: drop the PDF on *Upload scans*. A progress page, then RAT 1's sheets.
+- [ ] Drop the PDF on *Upload scans*, on the course page or on RAT 1's page. A progress
+      page, then RAT 1's sheets.
 - [ ] Expect: **1 of 3 sheets finished**, and the sections *Flagged* 1, *Clean* 1,
       *Not scanned* 1 (Thea).
 - [ ] *Review 1 flagged sheet*: answer the open rows with the keyboard (A to E, 0 for
       blank, arrow keys, Enter to accept). Then you're back at the list: 2 of 3.
-- [ ] *Not scanned*: *Mark as 0* for Thea, then *Undo*, then *Sheet missing* with a score.
-      3 of 3.
+- [ ] *Not scanned*: *Sheet missing (mark 0)* for Thea, then *Undo*, then *Mark manually*
+      with a score (or *enter the answers row by row*). 3 of 3.
 - [ ] Upload the same PDF again. Expect the sheets to be "scanned again, read the same".
 - [ ] (On paper, to see *Couldn't read*: scribble over the QR code of a spare printed
       sheet, scan it, upload. Pick the student from the page image, *Assign*.)
@@ -126,19 +127,24 @@ a sheet blank and scuffs a QR code.)
 - [ ] RAT 1, *Questions and scoring*: question 7 (the formula) turned out unclear.
       *Scoring*: tick a second option, give a reason, save. The confirm says how many
       scores change and the average before and after.
-- [ ] The RAT's page now shows *Scoring adjusted* and, if the CSV was downloaded before,
-      that it is out of date. Download the scores CSV.
+- [ ] The RAT's page now shows *Scoring adjusted*. On the course page, *Scores* shows
+      every student and RAT. Download the CSV, change the scoring again, and the course
+      page says the download is out of date.
 - [ ] Make another question not count. The maximum drops by one for everyone.
-- [ ] Fix a typo in a question's text. It's saved and shows in *Changes since the
-      sheets were built*. Printed sheets keep the old text.
+- [ ] Fix a typo in a question's text, near the end of a long one. It's saved and shows
+      in *Changes since the sheets were built*, with only the changed part marked.
+      Printed sheets keep the old text.
 - [ ] *Close this RAT* at the bottom of its page. The scan images are deleted, and the
       scores stay.
 
 ## 11. Next semester (course admin)
 
 - [ ] Home: *Create a course* (an admin may): `test1000`, `2027v`. You're its admin.
-- [ ] *Copy a RAT*: TEST1000 2026H's RATs are listed first. Copy RAT 1: a draft with
-      the questions and notes, no date, and none of the old students.
+- [ ] *Copy from another course*: TEST1000 2026H's RATs are listed first, and RAT 1 says
+      how many of its questions had a scoring change. Copy it: a draft with the
+      questions and notes, no date, none of the old students, "Copied from TEST1000
+      2026H · RAT 1" in the sidebar, and a warning on the questions whose scoring you
+      changed. *Checked, hide this* removes a warning.
 
 ## 12. Ending (course admin, then the site admin)
 

@@ -10,6 +10,8 @@
       <h2 id="ed-title">{{ doc.title }}</h2>
       <p class="meta"><span class="badge {{ 'muted' if doc.state == 'draft' else 'info' }}">{{ {'draft': 'Draft', 'printed': 'Sheets built', 'closed': 'Closed', 'archived': 'Archived'}.get(doc.state, doc.state) }}</span>
         <span id="ed-status" class="savestate" aria-live="polite"></span></p>
+      {% if doc.copied_from %}<p class="meta copiedfrom"><i class="fa-solid fa-copy" aria-hidden="true"></i>Copied from
+        {{ doc.copied_from.where }}</p>{% endif %}
       {% if not doc.editable %}<p class="meta locked"><i class="fa-solid fa-lock" aria-hidden="true"></i>{{ doc.locked }}</p>{% endif %}
       <h3>Questions <span class="meta" id="ed-count"></span></h3>
       <ol class="qnav" id="ed-nav"></ol>

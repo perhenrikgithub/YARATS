@@ -63,6 +63,24 @@ function renderMathIn(root) {
   }
 }
 
+/** What changed between two texts: short ones as old → new; long ones only around the
+ *  change ("…the network and broadcast addresses<ins>, and the router</ins>."). */
+function changeDiff(a, b, cut) {
+  if (a.length <= 90 && b.length <= 90)
+    return h("span", { class: "diff" }, h("del", {}, cut(a)), " → ", h("ins", {}, cut(b)));
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let s = 0;
+  while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+  const lead = a.slice(0, p), tail = a.slice(a.length - s);
+  const clip = (t) => (t.length > 120 ? t.slice(0, 120) + "…" : t);
+  return h("span", { class: "diff inline" },
+    lead.length > 40 ? "…" + lead.slice(-40) : lead,
+    a.length - s > p ? h("del", {}, clip(a.slice(p, a.length - s))) : null,
+    b.length - s > p ? h("ins", {}, clip(b.slice(p, b.length - s))) : null,
+    tail.length > 40 ? tail.slice(0, 40) + "…" : tail);
+}
+
 class RatEditor {
   constructor(el, doc, limits) {
     this.el = el;
@@ -164,6 +182,7 @@ class RatEditor {
           this.mode === "fix" ? h("button", { class: "btn small", type: "button", "aria-expanded": String(this.scoringOpen.has(q.id)),
             onclick: () => { this.scoringOpen.has(q.id) ? this.scoringOpen.delete(q.id) : this.scoringOpen.add(q.id); this.render(); } },
             h("i", { class: "fa-solid fa-scale-balanced", "aria-hidden": "true" }), "Scoring") : null)),
+      this.historyNote(q, ro),
       this.textField(q, "text", `q:${q.id}:text`, ro, "The question"),
       this.imageField(q, ro),
       this.scoringOpen.has(q.id) && this.mode === "fix" ? this.scoringPanel(q) : null,
@@ -183,6 +202,18 @@ class RatEditor {
         h("summary", {}, "Note ", h("span", { class: "optional" }, "(optional, never printed)")),
         h("textarea", { rows: "2", disabled: ro, placeholder: "Why the answer is right, a source, …", "data-field": `q:${q.id}:note`,
           oninput: (e) => { q.note = e.target.value; this.changed(); } }, q.note)));
+  }
+
+  /** Where this question's scoring was changed before (it came from a copy): check it before using it again. */
+  historyNote(q, ro) {
+    if (!q.history?.length) return null;
+    return h("div", { class: "history" },
+      h("i", { class: "fa-solid fa-triangle-exclamation", "aria-hidden": "true" }),
+      h("div", {},
+        h("b", {}, "This question's scoring was changed where it was used before. Check it before using it again."),
+        h("ul", {}, q.history.map((x) => h("li", {}, `${x.where}: ${x.what}`, x.reason ? h("span", { class: "meta" }, ` · Why: ${x.reason}`) : null))),
+        ro ? null : h("button", { class: "btn small", type: "button", onclick: () => { q.history = []; this.changed(true); } },
+          h("i", { class: "fa-solid fa-check", "aria-hidden": "true" }), "Checked, hide this")));
   }
 
   /** The question's image (one at most, between the text and the options), or a button to add one. */
@@ -266,7 +297,7 @@ class RatEditor {
     return [h("h2", {}, "Changes since the sheets were built"),
       h("ul", { class: "changelog" }, (this.doc.changes || []).map((c) => h("li", {},
         h("span", { class: "meta" }, `${when(c.at)} · ${c.who || "someone"}`), h("b", {}, c.summary),
-        c.old !== null || c.new !== null ? h("span", { class: "diff" }, h("del", {}, cut(c.old)), " → ", h("ins", {}, cut(c.new))) : null,
+        c.old !== null || c.new !== null ? changeDiff(c.old || "", c.new || "", cut) : null,
         c.reason ? h("span", { class: "reason" }, `Why: ${c.reason}`) : null)))];
   }
 
@@ -375,7 +406,7 @@ class RatEditor {
     const d = this.doc;
     const body = { revision: this.revision, number: d.number, topic: d.topic, date: d.date,
       questions: d.questions.map((q) => ({ id: q.id, text: q.text, note: q.note, correct: q.correct, options: q.options,
-        image: q.image || null })) };
+        image: q.image || null, history: q.history || [] })) };
     const res = await api(`/api/rats/${d.id}`, { method: "PUT", body: JSON.stringify(body),
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() } });
     this.saving = false;

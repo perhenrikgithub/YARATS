@@ -36,8 +36,8 @@
     {% if open_rats %}
     <div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
       {{ open_rats|length }} RAT{{ 's' if open_rats|length != 1 }} not closed yet.</b>
-      <p class="meta">Are the scores in Canvas? Download them first:
-        {% for v in open_rats %}<a href="/rats/{{ v.id }}/export.csv">{{ v.rat.title }}</a>{{ ", " if not loop.last }}{% endfor %}.</p>
+      <p class="meta">{% for v in open_rats %}{{ v.rat.title }}{{ ", " if not loop.last }}{% endfor %}. Are the scores in
+        Canvas? <a href="/courses/{{ course.id }}/scores.csv">Download the scores</a> first.</p>
     </div>
     {% endif %}
     <p><b>Nothing happens right away.</b> The course is archived in 24 hours. Until then everyone on it sees a

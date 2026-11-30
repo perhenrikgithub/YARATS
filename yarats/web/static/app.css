@@ -467,6 +467,10 @@ dialog.pdfview .fine { margin: 0; }
 .changelog .diff { color: var(--muted); }
 .changelog del { color: var(--bad); text-decoration: line-through; }
 .changelog ins { color: var(--ok); text-decoration: none; }
+.changelog .diff.inline { color: var(--ink); }
+.changelog .diff.inline del, .changelog .diff.inline ins { padding: 0 2px; border-radius: 3px; }
+.changelog .diff.inline del { background: var(--bad-bg); }
+.changelog .diff.inline ins { background: var(--ok-bg); }
 .changelog .reason { color: var(--ink); font-style: italic; }
 .edimage { margin: 10px 0 0; }
 .edimage.add { display: flex; align-items: center; gap: 8px; }
@@ -539,3 +543,29 @@ pre.mdexample { background: var(--bg); border: 1px solid var(--line); border-rad
 .shot img { display: block; max-width: 100%; max-height: 380px; width: auto; border: 1px solid var(--line);
   border-radius: 8px; background: #fff; }
 .shot figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }
+/* a RAT's page: not scanned, and the smaller upload box */
+.notscanned li { flex-wrap: wrap; }
+.notscanned form.manual { flex-basis: 100%; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  padding: 10px 0 2px; border-top: 1px dashed var(--line); margin-top: 4px; }
+.notscanned form.manual[hidden] { display: none; }
+.notscanned form.manual a { display: inline; min-height: 0; padding: 0; }
+.notscanned form.manual input { width: 70px; min-height: 32px; font-size: 15px; padding: 0 6px;
+  border: 1px solid var(--line); border-radius: 6px; }
+.card .notscanned form.manual label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.upload.compact .drop { min-height: 96px; padding: 14px; }
+.builds { list-style: none; padding: 0; margin: 8px 0; }
+.builds li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0; }
+/* a course's scores */
+.card.scroll { overflow-x: auto; }
+.scoretable { border-collapse: collapse; font-size: 14px; }
+.scoretable th, .scoretable td { padding: 6px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.scoretable th small { display: block; font-weight: 400; color: var(--muted); }
+.scoretable td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.alert-text { color: var(--bad); font-weight: 600; margin: 4px 0 8px; }
+/* the editor: a question whose scoring was changed where it was used before */
+.edq .history { display: flex; gap: 10px; align-items: flex-start; background: var(--warn-bg); color: var(--ink);
+  border: 1px solid #f0d49c; border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-size: 14px; }
+.edq .history > i { color: var(--warn); margin-top: 3px; }
+.edq .history ul { margin: 4px 0 8px; padding-left: 18px; }
+.copiedfrom { display: flex; gap: 6px; align-items: center; }
+.copywarn { color: var(--warn); }

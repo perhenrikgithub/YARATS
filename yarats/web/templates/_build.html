@@ -11,9 +11,10 @@
   {% if done %}
     <ul class="builds">
     {% for b in done %}
-      <li><a href="/builds/{{ b.id }}/sheets.pdf">Sheets PDF</a>
-        <small class="meta">built {{ b.created[:16]|replace("T", " ") }}{% if not loop.last %} · added students{% endif %}
-          {% if lengths and lengths.get(b.id) %} · {{ lengths[b.id] }}{% endif %}</small></li>
+      <li><a class="btn {{ 'primary' if loop.first }}" href="/builds/{{ b.id }}/sheets.pdf" download>
+          <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>{{ 'Download the sheets (PDF)' if loop.last
+            else 'Download the added students’ sheets (PDF)' }}</a>
+        <small class="meta">built {{ b.created|localtime }}{% if lengths and lengths.get(b.id) %} · {{ lengths[b.id] }}{% endif %}</small></li>
     {% endfor %}
     </ul>
     <p class="fine">Print two-sided (duplex long edge) in black and white. Each sheet is personal (name and team on it) with

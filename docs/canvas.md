@@ -47,8 +47,9 @@ python -m yarats.canvas upload --gradebook grades_export.csv \
     --assignment "Individual Quiz Unit 3" --results irat_results.csv -o canvas_upload.csv
 ```
 
-`--results` is the scores CSV from a RAT's page in the site (*Download results*).
-This step isn't in the site yet. The file written:
+`--results` is a single RAT's CSV (`/rats/<id>/export.csv`). The site's course page
+now has one CSV with every RAT (*Scores*); the converter will read that once its
+columns for Canvas are settled. This step isn't in the site yet. The file written:
 
 - keeps the gradebook's own identity columns (`Student, ID, SIS Login ID, Section`)
   and adds the chosen assignment column with its id, so Canvas fills the existing

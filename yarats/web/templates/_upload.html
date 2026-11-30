@@ -1,0 +1,18 @@
+{# Upload scanned PDFs to a course (the course page, and a RAT's page). Needs course; error, reading optional. #}
+<form class="card upload{{ ' compact' if compact }}" method="post" action="/courses/{{ course.id }}/uploads" enctype="multipart/form-data" id="upload">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Upload scans</h2>
+  <p class="meta">PDFs from the printer's scanner, one or several. Pages can be in any order and any way up. Each sheet
+    says whose it is and which RAT it belongs to{% if view is defined %}, so one stack can hold several of
+    {{ course.code }}'s RATs{% endif %}.</p>
+  <label class="drop" for="files">
+    <span class="big">Drop PDFs here</span>
+    <span>or click to choose files</span>
+    <span class="chosen" id="chosen"></span>
+  </label>
+  <input id="files" name="files" type="file" accept="application/pdf,.pdf" multiple hidden>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <div class="actions"><button class="btn primary" type="submit" id="send" disabled>Upload and read</button></div>
+  <p class="fine">Scanning on a campus printer for the first time? <a href="/help/scanning">How to scan</a>.</p>
+  {% if reading %}<p><a href="/uploads?ids={{ reading|map(attribute='id')|join(',') }}">Reading {{ reading|length }} upload{{ 's' if reading|length > 1 }}…</a></p>{% endif %}
+</form>
