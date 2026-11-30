@@ -532,3 +532,10 @@ pre.mdexample { background: var(--bg); border: 1px solid var(--line); border-rad
 .scopehead i { width: 16px; }
 .scope.rat > .scopehead { color: var(--brand); }
 .scope.sheet > .scopehead { color: var(--ok); }
+/* help: steps with pictures (How to scan) */
+.howto { padding-left: 22px; }
+.howto > li { margin: 0 0 14px; padding-left: 4px; }
+.shot { margin: 8px 0 0; }
+.shot img { display: block; max-width: 100%; max-height: 380px; width: auto; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; }
+.shot figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }

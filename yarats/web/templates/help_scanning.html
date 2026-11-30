@@ -1,9 +1,15 @@
 {% extends "help_base.html" %}
 {% block title %}How to scan{% endblock %}
+{% macro figure(file, alt, caption) -%}
+<figure class="shot"><a href="{{ static('help/' ~ file) }}" target="_blank" title="Open the full picture">
+    <img src="{{ static('help/' ~ file) }}" alt="{{ alt }}" loading="lazy"></a>
+  <figcaption>{{ caption|safe }}</figcaption>
+</figure>
+{%- endmacro %}
 {% block help %}
 <article class="card prose">
 <h1>How to scan on the campus printers</h1>
-<p class="meta">Written in December 2026. If something here is out of date, tell the person responsible for the site.
+<p>Last updated December 2026. If something here is out of date, tell the person responsible for the site.
 </p>
 
 <h2>Before you scan</h2>
@@ -13,27 +19,30 @@
   <li>Sheets of several RATs can go in one stack: each sheet says which RAT it belongs to.</li>
 </ul>
 
-<h2>Scanner settings</h2>
-<table>
-  <tr><th>Resolution</th><td>300 dpi</td></tr>
-  <tr><th>Colour</th><td><b>Grayscale</b>, always. Black-and-white or "text" erases faint pen marks, and full
-    colour makes faint pencil lighter.</td></tr>
-  <tr><th>Original</th><td><b>Two-sided</b> (the printer may start at one-sided: change it)</td></tr>
-  <tr>
-    <th>File type</th>
-    <td>PDF (one file per stack is fine)</td>
-  </tr>
-</table>
-
 <h2>On the printer</h2>
-<p>Log in, select [SOMETHING] and place the stack in the feeder. Where the feeder is depends on the printer (see
-  images). Press <b>Scan</b>, and the PDF of the stack arrives in your inbox shortly.</p>
+<ol class="howto">
+  <li>Log in on the printer and select <b>Scan to Mail</b>.</li>
+  <li>Place the stack in the feeder on top of the printer, <b>face up</b>, with the top of the sheets (the
+    student's name and the RAT) at the <b>top left</b>.
+    {{ figure("printer-feeder.jpg", "The printer's document feeder, with the sheets face up and their top at the top left",
+    "Face up, the top of the sheets at the top left.") }}</li>
+  <li>Click <b>change</b> to open the scan settings.
+    {{ figure("printer-change-settings.jpg", "The Scan to Mail screen with the change button for the settings",
+    "<b>change</b> opens the scan settings.") }}</li>
+  <li>Make sure you are using <b>grayscale</b> and <b>2-sided Rt/Lft</b>.
+    {{ figure("printer-settings.jpg", "The printer's scan settings screen, set to grayscale and 2-sided Rt/Lft",
+    "Grayscale and 2-sided Rt/Lft.") }}</li>
+  <li>Press <b>Scan</b>. The PDF of the stack arrives in your inbox shortly.</li>
+</ol>
+
+<p class="meta">If the printer or its menus are different, make sure you scan at 300 dpi, in grayscale and
+  2-sided (Rt/Lft).</p>
 
 <h2>Upload</h2>
 <p>On the course's page (from <a href="/">Courses</a>), drop the PDF on <b>Upload scans</b>. Reading takes under a
   minute per 100 pages.</p>
 <ul>
-  <li>Each RAT's sheets that need a look are listed as Flagged</li>
+  <li>Each RAT's sheets that need a look are listed as Flagged.</li>
   <li>Review takes you through them one by one.</li>
 </ul>
 </article>
