@@ -12,3 +12,5 @@ build/
 tests/js/node_modules/
 tests/js/package-lock.json
 example_export_grades/
+.venv
+.venv.nosync/
