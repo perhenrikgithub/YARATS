@@ -99,3 +99,15 @@ def test_command_line(stack, tmp_path, capsys):
     assert "Flagged: 1" in out and "rows 2" in out and key.sheets[0].student.name in out
     assert "Not scanned: 3" in out
     assert (tmp_path / "s.json").exists()
+
+
+def test_fake_scan_reads_a_built_pdf_like_the_key(built_class):
+    """tests/fake_scan.py (for trying the site without paper) finds the fronts and each
+    row's bubbles from the printed PDF alone; they must match the answer key."""
+    from . import fake_scan
+    key = AnswerKey.load(built_class["key"])
+    pdf = built_class["pdf"]
+    pages = [sim.render_page(pdf, i) for i in range(1, scanpdf.page_count(pdf) + 1)]
+    fronts = [p for p in pages if fake_scan.is_front(p)]
+    assert len(fronts) == len(key.sheets)
+    assert [fake_scan.option_counts(f) for f in fronts] == [s.option_counts for s in key.sheets]

@@ -31,9 +31,12 @@ yarats/
                               static/katex (KaTeX with mhchem) are served from the site
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)
   examples/test_example.md    the same RAT in the Markdown syntax
+  examples/uxtest/            a UX test of the whole site: a class of three, three quizzes in
+                              Markdown, and the walk-through (README.md)
   examples/test_roster.json   four fictional students (teams are numbers)
   tests/                      pytest suite, incl. simulated scanned PDFs (scan_sim.py);
-                              tests/demo.py builds a fictional class and its scanned stack
+                              tests/demo.py builds a fictional class and its scanned stack;
+                              tests/fake_scan.py fills in and scans a sheets PDF from the site
   tests/scans/                the printer-scan testbed the reader is calibrated on: sheets filled
                               in by hand (INSTRUCTIONS.md), their scan, what the reader must make
                               of them (expected.json) and its pinned readings (golden.json)
