@@ -51,7 +51,8 @@
       The scoring of {{ scores.stale|join(", ") }} changed after the scores were downloaded. Download them again.</p>{% endif %}
     {% if scores and scores.rats %}
     <p class="meta">{{ scores.rats|length }} RAT{{ 's' if scores.rats|length != 1 }} with sheets, in one table and one file
-      for Canvas. Each RAT's total: iRAT {{ 100 - scores.weight }} %, tRAT {{ scores.weight }} %.</p>
+      for Canvas. Each RAT's total: iRAT {{ 100 - scores.weight }} %, tRAT {{ scores.weight }} %{% if scores.best %};
+      a student's best {{ scores.best }} RAT{{ 's' if scores.best != 1 }} count{% endif %}.</p>
     <div class="actions col">
       <a class="btn" href="/courses/{{ course.id }}/scores"><i class="fa-solid fa-table" aria-hidden="true"></i>See the scores</a>
       {% if scores.any %}<a class="btn" href="/courses/{{ course.id }}/scores.csv" download>

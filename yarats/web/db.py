@@ -114,6 +114,7 @@ class Course(Base):
     end_at = Column(String)
     archived_at = Column(String)                          # archived: its RATs kept, read-only
     trat_weight = Column(Integer, nullable=False, default=30, server_default="30")   # % of a RAT's total
+    best_rats = Column(Integer)                           # a student's total: their best n RATs (None: all)
 
 
 class User(Base):
