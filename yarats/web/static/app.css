@@ -601,3 +601,7 @@ dialog.settings section.danger { border: 1px solid #f3c7c4; border-radius: 10px;
 .desk dialog.settings section.danger h3 { margin: 0 0 6px; color: var(--bad); }
 dialog.settings section.danger .actions .btn { flex: 0 0 auto; }
 @media (max-width: 860px) { .coursetop { grid-template-columns: 1fr; } }
+
+/* error page (app.py: a refused request from the browser) */
+.errorpage { max-width: 640px; margin: 24px auto; }
+.errorpage h1 { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; margin: 0 0 8px; }

@@ -1,6 +1,7 @@
 """FastAPI app: course staff upload scanned iRAT sheets (PDF) and review what the
 reader flagged; course admins add staff and RATs.
 
+Routes (each imports services and views.py, never another router):
     auth.py     accounts, sign-in, roles per course, CSRF, password links
     pages.py    courses, uploads, a RAT's sheets, review, how to scan, CSV, images
     admin.py    staff, students and sheets of a course; courses (site admins)
@@ -8,14 +9,21 @@ reader flagged; course admins add staff and RATs.
     mdfiles.py  RATs as Markdown files: import and export
     scores.py   a course's scores, all RATs in one table and one CSV
     api.py      JSON API for desk.js
+    views.py    rendering a page, redirecting after a form, the home page
+Services:
+    ratdoc.py   a RAT's document: the editor's shape, problems, copies, scoring changes
+    results.py  a course's scores across its RATs
     rats.py     the RATs with their answer keys and sheet states
     uploads.py  uploaded PDFs, read page by page in the background
     builds.py   a RAT's sheets built with pdflatex in the background
     courses.py  course icons, deleting a course (after a day), the home page's cards
     sheets.py   each sheet's state (status, section, rows, score)
     status.py   statuses and sections
-    store.py    reads and writes; db.py: the tables and migrations
+    store.py    reads and writes, the audit log; db.py: the tables and migrations
     media.py    scan images on disk
+
+A refused request (HTTPException, a form that doesn't validate) is an error page for
+the browser and JSON for scripts and the API (http_error, validation_error).
 """
 from __future__ import annotations
 
@@ -23,9 +31,12 @@ import os
 import secrets
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import admin, api, auth, editor, mdfiles, pages, scores
@@ -60,6 +71,44 @@ def secret_key(data: Path) -> str:
     return f.read_text().strip()
 
 
+ERRORS = {        # status -> heading, icon on the error page
+    400: ("That didn't work", "circle-exclamation"), 403: ("Not allowed", "lock"),
+    404: ("Not found", "circle-question"), 409: ("That can't be done now", "triangle-exclamation"),
+    413: ("Too large", "triangle-exclamation"), 422: ("Check what you entered", "triangle-exclamation"),
+}
+
+
+def wants_page(request: Request) -> bool:
+    """A browser opening a page or posting a form (it asks for HTML), not desk.js or
+    editor.js (fetch asks for anything) and not the API."""
+    return "text/html" in request.headers.get("accept", "") and not request.url.path.startswith("/api/")
+
+
+def error_page(request: Request, status: int, message: str):
+    heading, icon = ERRORS.get(status, ("Something went wrong", "circle-exclamation"))
+    return request.app.state.yarats.templates.TemplateResponse(
+        request, "error.html", {"status": status, "heading": heading, "icon": icon, "message": message},
+        status_code=status)
+
+
+async def http_error(request: Request, exc: StarletteHTTPException):
+    """A refused request: a page for the browser, JSON ({"detail"}) for scripts."""
+    if not wants_page(request):
+        return await http_exception_handler(request, exc)
+    message = exc.detail if isinstance(exc.detail, str) and exc.detail.lower() != "not found" else ""
+    return error_page(request, exc.status_code, message or {
+        404: "There is nothing here, or it isn't on a course you work on."}.get(exc.status_code, ""))
+
+
+async def validation_error(request: Request, exc: RequestValidationError):
+    """A form or request with a field missing or of the wrong kind."""
+    if not wants_page(request):
+        return await request_validation_exception_handler(request, exc)
+    fields = sorted({str(e["loc"][-1]) for e in exc.errors() if e.get("loc")})
+    return error_page(request, 422, "Something in the form was missing or not valid"
+                      + (f" ({', '.join(fields)})." if fields else "."))
+
+
 def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_path: str | Path | None = None,
                https: bool | None = None) -> FastAPI:
     """The site on a data folder (database, uploads, images). With a RAT file and the
@@ -87,6 +136,8 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
     app.add_middleware(SessionMiddleware, secret_key=secret_key(data), session_cookie="yarats_session",
                        max_age=auth.SESSION_HOURS * 3600, same_site="lax", https_only=https)
     app.add_exception_handler(auth.NotSignedIn, auth.not_signed_in)
+    app.add_exception_handler(StarletteHTTPException, http_error)
+    app.add_exception_handler(RequestValidationError, validation_error)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     for r in (auth.router, pages.router, admin.router, editor.router, mdfiles.router, scores.router,
               api.router):

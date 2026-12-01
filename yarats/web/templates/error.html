@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="card {{ 'alert' if status in (409, 422, 413) else 'error' }} errorpage">
+  <h1><i class="fa-solid fa-{{ icon }}" aria-hidden="true"></i>{{ heading }}</h1>
+  <p>{{ message }}</p>
+  <div class="actions end">
+    <a class="btn" href="javascript:history.back()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Go back</a>
+    <a class="btn" href="/"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Your courses</a>
+  </div>
+</div>
+{% endblock %}

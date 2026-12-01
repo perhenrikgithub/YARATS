@@ -1,5 +1,6 @@
-"""What the tRAT builds on (docs/trat-plan.md, part 1): a sheet keeps its printed team, Absent
-is its own mark, every change is logged, a RAT is never read stale, and the review queue."""
+"""What the tRAT builds on (docs/trat-plan.md, part 1): a sheet keeps its printed team,
+Absent is its own mark, every change is logged, a RAT is never read stale, refused
+requests are pages for the browser, and the review queue."""
 import json
 import sqlite3
 
@@ -23,6 +24,8 @@ from yarats.web.sheets import Sheets
 from yarats.web.store import Store
 
 from .conftest import EXAMPLES, sign_in
+
+HTML = {"Accept": "text/html,application/xhtml+xml"}
 
 
 @pytest.fixture
@@ -145,6 +148,24 @@ def test_a_rat_changed_behind_the_sites_back_is_seen_at_once(site):
     c.store.save_rat_data(rid, data, "RAT 3 · Changed", None, None)
     assert c.rats.get(rid).rat.title == "RAT 3 · Changed"
     assert c.rats.of_sheet(site["sheets"]["s3"]).id == rid and c.rats.of_sheet("ZZZZZZZZZ") is None
+
+
+# ---- refused requests -------------------------------------------------------------------
+def test_refused_form_posts_are_pages_and_the_api_stays_json(site):
+    client, sid = site["client"], site["sheets"]["s1"]
+    r = client.post(f"/sheet/{sid}/no-sheet", data={"kind": "score", "points": "99"}, headers=HTML)
+    assert r.status_code == 422 and r.headers["content-type"].startswith("text/html")
+    assert "Check what you entered" in r.text and "whole number from 0 to" in r.text
+    client.post(f"/rats/{site['rat']}/close")
+    r = client.post(f"/rats/{site['rat']}/close", headers=HTML)              # closed already
+    assert r.status_code == 409 and "printed sheets can be closed" in r.text
+    r = client.get("/rats/nope/edit", headers=HTML)
+    assert r.status_code == 404 and "on a course you work on" in r.text
+    r = client.post(f"/sheet/{sid}/no-sheet", data={}, headers=HTML)
+    assert r.status_code == 422 and "(kind)" in r.text
+    assert client.post(f"/sheet/{sid}/no-sheet", data={"kind": "score", "points": "99"}).json()["detail"]
+    r = client.get("/api/sheet/nope", headers=HTML)                         # the API answers JSON to anyone
+    assert r.status_code == 404 and r.json() == {"detail": "Not found"}
 
 
 # ---- the review queue ------------------------------------------------------------------
