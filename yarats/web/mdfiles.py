@@ -12,7 +12,7 @@
 Each .md becomes a draft like *New RAT*: its number if that is free, else the next one.
 A .txt in Frank's legacy format (yarats/legacy.py) is converted to Markdown first, and
 a PDF figure becomes a PNG (ratdoc.pdf_to_png).
-An image is looked for by its path from the .md (`![](images/fig.png)` next to it in the
+An image is looked for by its path from the .md (`![](figures/fig.png)` next to it in the
 .zip), else by its file name. What wasn't understood is listed per file, with line
 numbers, and the rest is imported; a file that can't be read doesn't stop the others.
 """
@@ -273,20 +273,20 @@ def import_into(request: Request, rat_id: str, files: list[UploadFile] = File(..
 
 
 def _as_markdown(c, rat_id: str) -> tuple[str, list]:
-    """A stored RAT as Markdown (images as images/<name>), and its image files."""
+    """A stored RAT as Markdown (images as figures/<name>), and its image files."""
     row = c.store.rat(rat_id)
     doc = doc_of(row, json.loads(row["data"]))
     folder = images_dir(c, rat_id)
     images = sorted({q["image"] for q in doc["questions"]
                      if q.get("image") and (folder / q["image"]).is_file()})
     md = to_markdown(doc["number"], doc["topic"], doc["date"], doc["questions"],
-                     image_path=lambda name: f"images/{name}")
+                     image_path=lambda name: f"figures/{name}")
     return md, [folder / name for name in images]
 
 
 @router.get("/rats/{rat_id}/markdown")
 def export_markdown(request: Request, rat_id: str):
-    """The RAT as Markdown: a .md, or a .zip with the .md and images/ when it has images."""
+    """The RAT as Markdown: a .md, or a .zip with the .md and figures/ when it has images."""
     c = ctx(request)
     c.rat_for(request, rat_id)
     md, images = _as_markdown(c, rat_id)
@@ -298,7 +298,7 @@ def export_markdown(request: Request, rat_id: str):
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(f"{stem}.md", md)
         for path in images:
-            z.write(path, f"images/{path.name}")
+            z.write(path, f"figures/{path.name}")
     return Response(buf.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{stem}.zip"'})
 
@@ -306,7 +306,7 @@ def export_markdown(request: Request, rat_id: str):
 @router.get("/courses/{course_id}/rats.zip")
 def export_course(request: Request, course_id: str):
     """Every RAT of the course (drafts, printed, closed, archived), a folder each with its
-    .md and images/: a backup, and what Import on another course's page takes back, each
+    .md and figures/: a backup, and what Import on another course's page takes back, each
     RAT a draft. The scoring adjustments and the students' data are not in it."""
     c = ctx(request)
     _course, _user = c.course(request, course_id, need="admin", allow_archived=True)
@@ -316,7 +316,7 @@ def export_course(request: Request, course_id: str):
             md, images = _as_markdown(c, row["id"])
             z.writestr(f"{row['id']}/{row['id']}.md", md)
             for path in images:
-                z.write(path, f"{row['id']}/images/{path.name}")
+                z.write(path, f"{row['id']}/figures/{path.name}")
     return Response(buf.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{course_id}_rats.zip"'})
 

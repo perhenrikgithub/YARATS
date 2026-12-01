@@ -205,7 +205,7 @@ The correct option itself can also be changed (the key was simply wrong): that i
 Built on 2026-11-27, before the course's own Markdown files were available, with
 the syntax below (`yarats/ratmd.py`, `yarats/web/mdfiles.py`; for users:
 /help/markdown). **Import .md** on the course page makes a draft; **Download .md**
-in the editor gives the same syntax back (a .zip with `images/` when the RAT has
+in the editor gives the same syntax back (a .zip with `figures/` when the RAT has
 images). [examples/test_example.md](../examples/test_example.md) is the example RAT
 in this syntax. Beyond the sketch: `>` lines are the note, an option continues on
 lines indented by two spaces, `<!-- -->` is a comment, and a text line that would

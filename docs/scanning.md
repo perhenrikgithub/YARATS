@@ -109,7 +109,7 @@ change (they were given out of the old maximum and stay as they are).
 **RATs in Markdown** (course page, admins): *Import .md / .zip* takes any number of
 `.md` files with their images, or `.zip` files of them, and makes each `.md` a
 draft; what it didn't understand is listed per file with line numbers. *Download
-.md* in the editor gives a RAT back in the same syntax (a `.zip` with `images/` when
+.md* in the editor gives a RAT back in the same syntax (a `.zip` with `figures/` when
 it has images), and the course page has an empty template. The syntax is in
 `yarats/ratmd.py` and on the site's help page `/help/markdown`.
 

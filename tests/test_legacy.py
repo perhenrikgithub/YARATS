@@ -119,7 +119,7 @@ def test_a_courses_rats_export_and_import_into_another_course(site):  # noqa: F8
     with zipfile.ZipFile(io.BytesIO(z.content)) as f:
         names = f.namelist()
     assert f"{COURSE}-rat02/{COURSE}-rat02.md" in names and f"{COURSE}-rat04/{COURSE}-rat04.md" in names
-    assert any(n.startswith(f"{COURSE}-rat04/images/") and n.endswith(".png") for n in names)
+    assert any(n.startswith(f"{COURSE}-rat04/figures/") and n.endswith(".png") for n in names)
 
     store.add_course("ttm4100-2028v", "TTM4100", "2028V")
     store.set_role("ttm4100-2028v", store.user_by_email("boss@example.com")["id"], "admin")

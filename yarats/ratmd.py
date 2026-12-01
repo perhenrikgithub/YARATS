@@ -6,7 +6,7 @@
     ## 1
     Which layer is responsible for end-to-end delivery between processes?
 
-    ![](images/layers.png)
+    ![](figures/layers.png)
 
     - [ ] Network layer
     - [x] Transport layer
