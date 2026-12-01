@@ -124,9 +124,16 @@ def render_card(rat: Rat, card: TeamCard, url: str, code: str, where: str) -> st
 
 def render_cards(rat: Rat, cards: list[tuple[TeamCard, str, str]], where: str,
                  sheets: list[KeySheet] = ()) -> str:
-    """One LaTeX document: the students' iRAT sheets (`sheets`, if any), then the team
-    sheets, (card, url, code) per team."""
-    parts = [render_sheet(rat, s) for s in sheets]
-    parts += [render_card(rat, card, url, code, where) for card, url, code in cards]
+    """One LaTeX document: team by team, the team's sheet ((card, url, code) in
+    `cards`) and then its students' iRAT sheets (`sheets`, in team order), so a stack
+    is ready to hand to a team. Sheets of a team without a card stay in their place;
+    cards of a team without sheets come last."""
+    by_team = {card.team: (card, url, code) for card, url, code in cards}
+    parts = []
+    for s in sheets:
+        if s.student.team in by_team:
+            parts.append(render_card(rat, *by_team.pop(s.student.team), where))
+        parts.append(render_sheet(rat, s))
+    parts += [render_card(rat, card, url, code, where) for card, url, code in by_team.values()]
     return ("\\documentclass[11pt]{article}\n\\usepackage{yarats-trat}\n"
             "\\begin{document}\n\n" + "\n\n".join(parts) + "\n\n\\end{document}\n")

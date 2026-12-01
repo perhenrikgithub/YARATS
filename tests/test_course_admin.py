@@ -103,7 +103,9 @@ def test_build_sheets_in_the_site_and_scan_them(site, filled_rat):
 
     # a sheet from that PDF, filled in and scanned, is read in the site
     path = app.state.yarats.builds.pdf(build["id"])
-    front = sim.render_page(path, 1)
+    first = sim.fronts(path)[0]
+    assert first == 3                                       # after team 2's tRAT sheet (pages 1-2)
+    front = sim.render_page(path, first)
     expected = sim.answer_sheet(front, view.key.sheets[0].option_counts, np.random.default_rng(2))
     scan = sim.scanner_pdf([sim.scanner_image(front, np.random.default_rng(3))])
     r = ta.post("/courses/ttm4100-2027v/uploads", files=[("files", ("s.pdf", scan, "application/pdf"))],

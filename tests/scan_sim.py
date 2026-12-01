@@ -26,6 +26,18 @@ def render_page(pdf: Path, page: int, out_dir: Path | None = None) -> np.ndarray
         doc.close()
 
 
+def fronts(pdf: Path) -> list[int]:
+    """The pages (1-based) of the students' sheets' fronts in a built PDF (a team's
+    tRAT sheet comes before its students' sheets)."""
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        return [i + 1 for i in range(len(doc))
+                if "only this side is scanned" in doc[i].get_textpage().get_text_range()]
+    finally:
+        doc.close()
+
+
 def fill(img, pos, k):
     cv2.circle(img, p(*load_layout().bubble(pos, k)), int(2.0 * PX), 35, -1)
 

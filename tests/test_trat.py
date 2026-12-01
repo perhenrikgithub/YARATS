@@ -1,6 +1,7 @@
 """The tRAT (docs/trat-plan.md): team cards, scratching from several phones with the
 server deciding, the staff's fixes, and each student's tRAT score."""
 import json
+import re
 import shutil
 import threading
 
@@ -308,7 +309,8 @@ def test_the_team_sheets_come_with_the_students_sheets(site):
     assert c.builds.wait(build) == "done"
     tex = (c.builds.folder / str(build) / "sheets.tex").read_text()
     assert tex.count(r"\begin{iratsheet}") == 4 and tex.count(r"\begin{tratsheet}") == 3
-    assert tex.index(r"\begin{tratsheet}") > tex.rindex(r"\end{iratsheet}")      # the team sheets last
+    order = [m.group(1) for m in re.finditer(r"\\begin\{(trat|irat)sheet\}", tex)]
+    assert order == ["trat", "irat", "irat", "trat", "irat", "trat", "irat"]   # a stack per team
     assert "url={http://testserver/t/" in tex and "where={testserver/t}" in tex
     assert [r["build_id"] for r in c.store.team_sheets("rat-four")] == [build] * 3
     token = tex.split("url={http://testserver/t/")[1].split("}")[0]
