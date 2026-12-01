@@ -1,0 +1,132 @@
+"""The tRAT: one team sheet per team, the team's scratchcard, and its score.
+
+A team sheet prints the tRAT's questions (rat.trat_questions, in that order) with
+the options shuffled for that team (its own seed), a QR code with the team's link
+and, under it, a short code to type when a camera can't read the QR code. The
+phone shows the same letters as the sheet.
+
+A team scratches on its phone; the server keeps the scratches (yarats/web). The
+score is computed from them, never stored: per question, the point if the team's
+first scratch (voided ones left out) gives it, so a scoring adjustment after the
+tRAT (`accepted`, `counts`) applies to the scratchcards too ("first_attempt", as on
+the paper cards).
+
+    \\documentclass[11pt]{article}\\usepackage{yarats-trat}   (latex/yarats-trat.sty)
+"""
+from __future__ import annotations
+
+import random
+import secrets
+from dataclasses import dataclass
+
+from .build_sheets import render_sheet
+from .key import KeyQuestion, KeySheet
+from .latex_text import to_latex
+from .layout import LETTERS
+from .ratfile import Rat
+from .sheet_ids import display
+
+SCORING = "first_attempt"
+
+
+@dataclass
+class TeamCard:
+    """What one team's sheet shows: per number on the sheet, its question and the
+    option ids in printed order (A, B, ...)."""
+    team: str
+    seed: int
+    questions: list[KeyQuestion]
+
+    def letters(self, position: int) -> str:
+        return LETTERS[:len(self.questions[position - 1].options)]
+
+    def option(self, position: int, letter: str) -> str:
+        """The option id a letter stands for on this card."""
+        q = self.questions[position - 1]
+        return q.options[LETTERS.index(letter)]
+
+    def winning(self, rat: Rat, position: int) -> set[str]:
+        """The letters that give the point (more than one after a scoring adjustment)."""
+        q = self.questions[position - 1]
+        give = rat.questions[q.question_id].points_for
+        return {LETTERS[i] for i, oid in enumerate(q.options) if oid in give}
+
+
+def plan_card(rat: Rat, team: str, seed: int | None = None) -> TeamCard:
+    """The tRAT's questions in order, each one's options shuffled for this team."""
+    seed = seed if seed is not None else secrets.randbits(64)
+    rng = random.Random(seed)
+    questions = []
+    for pos, qid in enumerate(rat.trat_questions, start=1):
+        opts = [o.id for o in rat.questions[qid].options]
+        rng.shuffle(opts)
+        questions.append(KeyQuestion(pos, qid, opts))
+    return TeamCard(team, seed, questions)
+
+
+@dataclass
+class CardRow:
+    position: int
+    question_id: str
+    scratched: list[str]        # letters, in the order scratched (voided ones left out)
+    found: bool                 # a scratch gave the point (the team may stop)
+    first_right: bool           # the first scratch gave it: the point
+    counts: bool = True
+
+
+@dataclass
+class CardGrade:
+    rows: list[CardRow]
+
+    @property
+    def points(self) -> int:
+        return sum(r.first_right for r in self.rows if r.counts)
+
+    @property
+    def max_points(self) -> int:
+        return sum(r.counts for r in self.rows)
+
+
+def grade_card(rat: Rat, card: TeamCard, scratched: dict[int, list[str]]) -> CardGrade:
+    """`scratched`: per position, the letters scratched in order (not voided)."""
+    if rat.trat_scoring != SCORING:
+        raise ValueError(f"tRAT scoring {rat.trat_scoring!r} is not supported (only {SCORING!r})")
+    rows = []
+    for q in card.questions:
+        letters = scratched.get(q.position, [])
+        win = card.winning(rat, q.position)
+        rows.append(CardRow(q.position, q.question_id, letters, any(x in win for x in letters),
+                            bool(letters) and letters[0] in win, rat.questions[q.question_id].counts))
+    return CardGrade(rows)
+
+
+# ---- the printed team sheets -----------------------------------------------------------
+def render_card(rat: Rat, card: TeamCard, url: str, code: str, where: str) -> str:
+    """One team's sheet. `url` goes in the QR code; `where` is the address to type
+    the code at (shown under the QR code), e.g. "yarats.example.no/t"."""
+    lines = [
+        r"\begin{tratsheet}[",
+        f"  rat={{{to_latex(rat.title)}}}, date={{{to_latex(rat.date or '')}}},",
+        f"  team={{{to_latex(card.team)}}}, url={{{url}}}, code={{{display(code)}}},",
+        f"  where={{{to_latex(where)}}}]",
+    ]
+    for q in card.questions:
+        question = rat.questions[q.question_id]
+        by_id = {o.id: o for o in question.options}
+        image = f"[\\iratimage{{{question.image}}}]" if question.image else ""
+        lines.append(f"  \\begin{{tratquestion}}{image}{{{to_latex(question.stem)}}}")
+        for oid in q.options:
+            lines.append(f"    \\opt{{{to_latex(by_id[oid].text)}}}")
+        lines.append(r"  \end{tratquestion}")
+    lines.append(r"\end{tratsheet}")
+    return "\n".join(lines)
+
+
+def render_cards(rat: Rat, cards: list[tuple[TeamCard, str, str]], where: str,
+                 sheets: list[KeySheet] = ()) -> str:
+    """One LaTeX document: the students' iRAT sheets (`sheets`, if any), then the team
+    sheets, (card, url, code) per team."""
+    parts = [render_sheet(rat, s) for s in sheets]
+    parts += [render_card(rat, card, url, code, where) for card, url, code in cards]
+    return ("\\documentclass[11pt]{article}\n\\usepackage{yarats-trat}\n"
+            "\\begin{document}\n\n" + "\n\n".join(parts) + "\n\n\\end{document}\n")

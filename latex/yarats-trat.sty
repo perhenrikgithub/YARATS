@@ -1,0 +1,80 @@
+% yarats-trat.sty -- tRAT team sheets for YARATS
+%
+% One sheet per team: a header with the team, the RAT, the team's QR code (its link
+% to the scratchcard) and the short code under it; then the questions, in two
+% columns, with the options in the team's own order. Nothing on it is scanned.
+%
+%   \begin{tratsheet}[
+%       rat   = {RAT 7 · Membrane transport},
+%       date  = {19 Nov 2026},
+%       team  = {3},
+%       url   = {https://yarats.example.no/t/abc...},   % in the QR code
+%       code  = {7K3F-9QX2-M},                          % printed under it
+%       where = {yarats.example.no/t}]                  % where to type the code
+%     \begin{tratquestion}{Which process moves glucose into red blood cells?}
+%       \opt{Simple diffusion}
+%       \opt{Facilitated diffusion via GLUT1}
+%     \end{tratquestion}
+%   \end{tratsheet}
+%
+% Each sheet starts on an odd page (front of a new A4 sheet when printed duplex).
+% Fonts, math and \opt, \iratimage come from yarats-irat.sty.
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{yarats-trat}[2026/12/01 v1 YARATS tRAT team sheet]
+\RequirePackage{yarats-irat}
+
+\pgfkeys{/trat/.is family, /trat,
+  rat/.store in=\trat@rat,     rat={},
+  date/.store in=\trat@date,   date={},
+  team/.store in=\trat@team,   team={},
+  url/.store in=\trat@url,     url={},
+  code/.store in=\trat@code,   code={},
+  where/.store in=\trat@where, where={},
+}
+
+\newcounter{tratq}
+
+\newenvironment{tratsheet}[1][]{%
+  \pgfkeys{/trat,#1}%
+  \setcounter{tratq}{0}%
+  \clearpage
+  \ifodd\value{page}\else\null\clearpage\fi    % fronts always on odd pages
+  \twocolumn[{%
+    \noindent
+    \begin{minipage}[t]{0.68\textwidth}\vspace{0pt}\raggedright
+      {\fontsize{22}{26}\selectfont\bfseries Team \trat@team\par}
+      \vspace{1.5mm}
+      {\large\trat@rat\ifx\trat@date\empty\else\ \textperiodcentered\ \trat@date\fi\par}
+      \vspace{4mm}
+      {\small
+      \textbf{tRAT: answer together, as a team.} One of you scans the QR code with a
+      phone camera and scratches the team's answers there. Several of you may follow
+      on your own phones.\par\vspace{1.2mm}
+      Agree on an answer before you tap it: a scratch can't be undone. The first
+      scratch on a question gives the point.\par\vspace{1.2mm}
+      No camera? Open \texttt{\trat@where} and type the code under the QR code.\par}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.28\textwidth}\vspace{0pt}\raggedleft
+      \qrcode[height=34mm,level=M,nolink]{\trat@url}\par\vspace{1.5mm}
+      {\ttfamily\fontsize{13}{15}\selectfont\trat@code\par}
+    \end{minipage}\par
+    \vspace{4mm}\hrule\vspace{5mm}}]%
+}{%
+  \par\clearpage
+}
+
+% \begin{tratquestion}[<image>]{<text>} \opt{..} \opt{..} \end{tratquestion}
+\newenvironment{tratquestion}[2][]{%
+  \stepcounter{tratq}%
+  \par\noindent\begin{minipage}{\linewidth}%
+  \raggedright
+  \textbf{\thetratq.}~#2\par
+  \if\relax\detokenize{#1}\relax\else\vspace{0.6ex}#1\vspace{0.2ex}\fi
+  \begin{enumerate}[label=\textbf{\Alph*},leftmargin=6mm,labelsep=2mm,
+                    itemsep=0.2ex,parsep=0pt,topsep=0.6ex,partopsep=0pt]%
+}{%
+  \end{enumerate}\end{minipage}\par\vspace{2.2ex plus 0.5ex minus 0.5ex}
+}
+
+\endinput
