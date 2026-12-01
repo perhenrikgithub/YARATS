@@ -5,7 +5,8 @@ the students' sheets, in the same PDF (builds.py).
     POST /rats/<id>/trat/open       teams may scratch (TAs)
     POST /rats/<id>/trat/close      no more scratches; the scores count
     POST /rats/<id>/trat/cancel     the tRAT won't count: each student's iRAT score counts
-                                    for it too (opening it again undoes this)
+                                    for it too (opening it again undoes this); not once it
+                                    is closed (completed)
     GET  /rats/<id>/trat            the live view: every team's card, and each student's
                                     tRAT score
     GET  /rats/<id>/trat/cards      the cards alone, for the live view to fetch every few seconds
@@ -71,8 +72,11 @@ def close_trat(request: Request, rat_id: str):
 def cancel_trat(request: Request, rat_id: str):
     c = ctx(request)
     view = c.rat_for(request, rat_id)
-    if not c.store.team_sheets(view.id) or view.row["trat_state"] == "cancelled":
+    if not c.store.team_sheets(view.id) or view.row["trat_state"] == "cancelled" or view.state != "printed":
         raise HTTPException(409, "There is no tRAT to cancel")
+    if view.row["trat_state"] == "closed":
+        raise HTTPException(409, "The tRAT is completed, so it can't be cancelled: leave the RAT out of the "
+                                 "scores instead")
     c.store.set_trat_state(view.id, "cancelled", require_user(request)["id"])
     return back(f"/rats/{view.id}#trat")
 

@@ -26,6 +26,18 @@ def render_page(pdf: Path, page: int, out_dir: Path | None = None) -> np.ndarray
         doc.close()
 
 
+def fronts(pdf: Path) -> list[int]:
+    """The pages (1-based) of the students' sheets' fronts in a built PDF (a team's
+    tRAT sheet comes before its students' sheets)."""
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        return [i + 1 for i in range(len(doc))
+                if "only this side is scanned" in doc[i].get_textpage().get_text_range()]
+    finally:
+        doc.close()
+
+
 def fill(img, pos, k):
     cv2.circle(img, p(*load_layout().bubble(pos, k)), int(2.0 * PX), 35, -1)
 
@@ -77,8 +89,9 @@ def scanner_pdf(pages, dpi=DPI, quality=80) -> bytes:
     return buf.getvalue()
 
 
-def answer_sheet(img, counts, rng, change_rows=(), skip_rows=()) -> dict:
-    """Fill one sheet front like a student: one bubble per row; in `change_rows` the
+def answer_sheet(img, counts, rng, change_rows=(), skip_rows=(), choose=None) -> dict:
+    """Fill one sheet front like a student: one bubble per row (`choose(position, n)` picks
+    which, 0-based; by default at random); in `change_rows` the
     student changed their mind (old bubble filled, X in the new one, its letter beside
     the row); `skip_rows` are left empty. Returns the expected reading per row
     ("A".."E", or "review" for rows the TA must see)."""
@@ -88,7 +101,7 @@ def answer_sheet(img, counts, rng, change_rows=(), skip_rows=()) -> dict:
         if pos in skip_rows:
             expected[pos] = "review"
             continue
-        k = int(rng.integers(n))
+        k = choose(pos, n) if choose else int(rng.integers(n))
         fill(img, pos, k)
         expected[pos] = "ABCDE"[k]
         if pos in change_rows:

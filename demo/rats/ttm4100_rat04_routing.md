@@ -1,6 +1,6 @@
-<!-- UX test, RAT 3: written in a hurry. The import should list what it didn't
-     understand, with line numbers, and the editor should list what to fix. -->
-# RAT 3 · Routing
+<!-- Demo: TTM4100 RAT 4, written in a hurry. The import lists what it didn't
+     understand, with line numbers, and the editor lists what to fix. -->
+# RAT 4 · Routing
 date: next week
 author: someone
 

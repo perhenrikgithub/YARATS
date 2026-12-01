@@ -37,16 +37,27 @@
 
 {% include "_trat.html" %}
 
-<section id="scan" class="scansection">
+{% set scanning = stage.scanning or pages_in %}
+<section id="scan" class="card scansection">
   <h2>Scan and review</h2>
-  <section class="summary">
-  {% include "_progress.html" %}
-  {% if progress.flagged_left %}
-    <a class="btn primary cta" href="/rats/{{ rat.id }}/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>
-  {% elif progress.flagged %}<p class="meta">All {{ progress.flagged }} flagged sheets reviewed.</p>{% endif %}
-</section>
-
-  {% if view.state == "printed" %}{% set compact = true %}{% include "_upload.html" %}{% endif %}
+  {% if view.state == "printed" and not scanning and not downloads %}
+    <p class="meta">After class: scan the Individual RAT sheets and upload them here. The upload opens once the sheets'
+      PDF has been downloaded for printing.</p>
+  {% elif view.state == "printed" and not scanning %}
+    {% set compact = true %}{% include "_upload.html" %}
+  {% else %}
+  <div class="summary">
+    {% include "_progress.html" %}
+    {% if progress.flagged_left %}
+      <a class="btn primary cta" href="/rats/{{ rat.id }}/review"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>Start review ({{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }})</a>
+    {% elif progress.flagged %}<p class="meta">All {{ progress.flagged }} flagged sheets reviewed.</p>{% endif %}
+  </div>
+  {% if view.state == "printed" %}
+  <p class="moreup"><button class="btn small" type="button" data-toggle="uploadmore" aria-expanded="false" aria-controls="uploadmore">
+    <i class="fa-solid fa-upload" aria-hidden="true"></i>Upload more scans</button></p>
+  <div id="uploadmore" hidden>{% set compact = true %}{% include "_upload.html" %}</div>
+  {% endif %}
+  {% endif %}
 </section>
 
 {% if unreadable %}
@@ -86,21 +97,19 @@
 {% endif %}
 {% endfor %}
 
-{% if sections.not_scanned %}
+{% if sections.not_scanned and scanning %}
 <section id="not_scanned">
   <h2>Not scanned <span class="count">{{ sections.not_scanned|length }}</span></h2>
-  <p class="meta">No sheet for these students in any upload. Upload the missing pages, or decide here:
-    <b>Absent</b> if the student wasn't there (0 on the iRAT and the tRAT), <b>Sheet missing (mark 0)</b> if they
-    were there but no sheet came in (0 on the iRAT, the team's score on the tRAT), or <b>Mark manually</b> to enter a score or the answers.</p>
+  <p class="meta">No sheet for these students in any upload. Upload the missing pages, or decide here: <b>Give 0</b> if
+    the student wasn't there or the sheet is lost (0 on the iRAT and the tRAT; a tRAT score can still be set by hand in
+    the tRAT's live view), or <b>Mark manually</b> to enter a score or the answers.</p>
   <ul class="list actionlist notscanned">
   {% for s in sections.not_scanned %}
     <li>
       {{ who(s) }}
       <span class="rowactions">
         <form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="absent">
-          <button class="btn small" type="submit" title="Wasn't there: 0 on the iRAT and the tRAT">Absent</button></form>
-        <form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="zero">
-          <button class="btn small" type="submit">Sheet missing (mark 0)</button></form>
+          <button class="btn small" type="submit" title="No sheet: 0 on the iRAT and the tRAT">Give 0</button></form>
         <button class="btn small" type="button" data-toggle="manual-{{ s.sheet_id }}" aria-expanded="false"
                 aria-controls="manual-{{ s.sheet_id }}">Mark manually</button>
       </span>
@@ -139,12 +148,17 @@
   {% if unknown %}<details><summary>{{ unknown|length }} page{{ 's' if unknown|length != 1 }} from another RAT</summary>
     <div class="thumbs">{% for p in unknown %}<a href="/media/{{ p.image }}.jpg" target="_blank" title="Page {{ p.page }}: {{ p.message }}"><img src="/media/{{ p.image }}.jpg" alt="Page {{ p.page }}"></a>{% endfor %}</div></details>{% endif %}
   <p class="foot fine">The scores for Canvas, all RATs together, are on <a href="/courses/{{ course.id }}/scores">the course's scores page</a>.</p>
-  {% if view.state == "printed" and role == "admin" and progress.finished %}
-  <form class="foot" method="post" action="/rats/{{ rat.id }}/close"
-        onsubmit="return confirm('Close {{ rat.title }}? Its scan images and uploaded PDFs are deleted. Scores and answers stay.')"><input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="btn small" type="submit">Close this RAT</button>
-    <small class="meta">when its scores are final: deletes its scan images</small>
-  </form>
+  {% if view.state == "printed" %}
+  <div class="foot closebox">
+    <form method="post" action="/rats/{{ rat.id }}/close"
+          onsubmit="return confirm('Close this RAT? Its scores are final. Its scan images and uploaded PDFs are deleted; scores and answers stay. Keep the paper sheets until the semester is over.')"><input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if stage.closable %}<span class="tip" tabindex="0" data-tip="{{ stage.closable }}">
+        <button class="btn" type="submit" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i>Close this RAT</button></span>
+      {% else %}<button class="btn primary" type="submit"><i class="fa-solid fa-lock" aria-hidden="true"></i>Close this RAT</button>{% endif %}
+    </form>
+    <p class="fine">{% if stage.closable %}{{ stage.closable }}. {% endif %}Close the RAT when its scores are final: its
+      scan images are deleted. Keep the paper sheets until the semester is over.</p>
+  </div>
   {% endif %}
   {% if role == "admin" and discardable %}
   <div class="foot undo">
@@ -154,7 +168,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button class="btn small" type="submit"><i class="fa-solid fa-unlock" aria-hidden="true"></i>Back to draft</button></form>
     <form method="post" action="/rats/{{ rat.id }}/delete"
-          onsubmit="return confirm('Delete {{ rat.title }}? Its questions and sheets are deleted for good.')">
+          onsubmit="return confirm('Delete this RAT? Its questions, its built sheets{{ ' and team sheets' if trat.has }} and who downloaded them are deleted, and printed sheets stop working. This is forever: it can\'t be undone.') && confirm('Are you sure? The RAT is deleted forever.')">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button class="btn small danger" type="submit"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete this RAT</button></form>
   </div>
@@ -162,5 +176,5 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block script %}<script>{% if view.state == "printed" %}initUploadForm(document.getElementById("upload")); {% endif %}initToggles(document);</script>
+{% block script %}<script>{ const up = document.getElementById("upload"); if (up) initUploadForm(up); } initToggles(document);</script>
 {% if building or (trat and trat.building) %}<script>setTimeout(() => location.reload(), 3000);</script>{% endif %}{% endblock %}

@@ -149,22 +149,53 @@ class Store:
 
     def archive_course(self, course_id: str) -> None:
         """Keep the course and its RATs (questions, options), read-only; remove
-        everything about its students (_clear_course). Staff keep their roles."""
+        everything about its students (_clear_course). Its admins keep their role (to
+        look at it and copy its RATs); its TAs lose theirs, and an account left without
+        a course is deleted (_drop_staff)."""
         with self._write() as c:
             self._clear_course(c, course_id)
             self._audit(c, "course", course_id, None, None, "archived", None)
             c.execute(update(RA).where(RA.c.course_id == course_id).values(state="archived"))
             c.execute(update(CO).where(CO.c.id == course_id).values(
                 archived_at=now(), end_action=None, end_at=None))
+            self._drop_staff(c, course_id, ("ta",))
+
+    def _drop_staff(self, c, course_id: str, roles: tuple[str, ...]) -> None:
+        """Take a course's staff with these roles off it (logged); an account left without
+        any course is deleted (_forget_if_courseless)."""
+        gone = c.execute(select(CS.c.user_id, CS.c.role).where(CS.c.course_id == course_id,
+                                                               CS.c.role.in_(roles))).all()
+        c.execute(delete(CS).where(CS.c.course_id == course_id, CS.c.role.in_(roles)))
+        for uid, role in gone:
+            self._audit(c, "staff", f"{course_id}/{uid}", "role", role, None, None)
+            self._forget_if_courseless(c, uid, None)
+
+    def _forget_if_courseless(self, c, user_id: int, by: int | None) -> bool:
+        """Delete an account that works on no course any more (not a site admin's): its
+        name, e-mail and password go, and the logs then say "Deleted account". The row
+        stays, since logs point to it. Adding the person to a course later makes a new
+        account. True if it was deleted."""
+        if c.execute(select(CS.c.course_id).where(CS.c.user_id == user_id).limit(1)).first():
+            return False
+        user = c.execute(select(US.c.site_admin, US.c.email).where(US.c.id == user_id)).first()
+        if user is None or user.site_admin or user.email.endswith("@invalid"):
+            return False
+        c.execute(delete(IN).where(IN.c.user_id == user_id))
+        c.execute(update(US).where(US.c.id == user_id).values(
+            name="Deleted account", email=f"deleted-{user_id}@invalid", password_hash=None,
+            active=False, site_admin=False))
+        self._audit(c, "user", str(user_id), None, None,
+                    "deleted (no course left): name, e-mail and password removed", by)
+        return True
 
     def delete_course(self, course_id: str) -> None:
         """Remove a course and everything in it: its students' data (_clear_course),
-        its RATs and staff roles. Accounts stay."""
+        its RATs and staff roles (accounts left without a course are deleted)."""
         with self._write() as c:
             self._clear_course(c, course_id)
             c.execute(delete(RC).where(RC.c.rat_id.in_(select(RA.c.id).where(RA.c.course_id == course_id))))
             c.execute(delete(RA).where(RA.c.course_id == course_id))
-            c.execute(delete(CS).where(CS.c.course_id == course_id))
+            self._drop_staff(c, course_id, ("admin", "ta"))
             c.execute(delete(CO).where(CO.c.id == course_id))
             self._audit(c, "course", course_id, None, "the course and everything in it", "deleted", None)
 
@@ -197,13 +228,23 @@ class Store:
         """Course id -> the user's role there ("admin" or "ta")."""
         return {r["course_id"]: r["role"] for r in self._all(select(CS).where(CS.c.user_id == user_id))}
 
+    def all_roles(self) -> dict[int, list[Row]]:
+        """User id -> the courses they work on: course_id, role, code, semester, archived_at."""
+        out: dict[int, list[Row]] = {}
+        for r in self._all(select(CS, CO.c.code, CO.c.semester, CO.c.archived_at)
+                           .join(CO, CO.c.id == CS.c.course_id).order_by(CO.c.code, CO.c.semester)):
+            out.setdefault(r["user_id"], []).append(r)
+        return out
+
     def staff(self, course_id: str) -> list[Row]:
         """A course's staff: user fields plus `role`."""
         return self._all(select(US, CS.c.role).join(CS, CS.c.user_id == US.c.id)
                          .where(CS.c.course_id == course_id).order_by(CS.c.role, US.c.name))
 
-    def set_role(self, course_id: str, user_id: int, role: str | None, by: int | None = None) -> None:
-        """Add someone to a course's staff, change their role, or (None) remove them."""
+    def set_role(self, course_id: str, user_id: int, role: str | None, by: int | None = None) -> bool:
+        """Add someone to a course's staff, change their role, or (None) remove them.
+        Removed from their last course, the account is deleted (_forget_if_courseless):
+        returns True then."""
         with self._write() as c:
             mine = (CS.c.course_id == course_id) & (CS.c.user_id == user_id)
             old = c.execute(select(CS.c.role).where(mine)).scalar()
@@ -212,6 +253,7 @@ class Store:
                 c.execute(insert(CS).values(course_id=course_id, user_id=user_id, role=role))
             if old != role:
                 self._audit(c, "staff", f"{course_id}/{user_id}", "role", old, role, by)
+            return not role and self._forget_if_courseless(c, user_id, by)
 
     def add_invite(self, token_hash: str, user_id: int, expires: str, by: int | None) -> None:
         with self._write() as c:
@@ -548,14 +590,14 @@ class Store:
             select(NS).join(SH, SH.c.sheet_id == NS.c.sheet_id).where(SH.c.rat_id == rat_id))}
 
     def set_no_sheet(self, sheet_id: str, kind: str, points: int, user: int | None = None) -> None:
-        """A sheet that never came in: the student was absent ("absent", 0), was there but no
-        sheet came in ("zero", 0), or has a score entered by hand ("score")."""
+        """A sheet that never came in: given 0 ("absent"; "zero" from before is the same),
+        or a score entered by hand ("score")."""
         at = now()
         with self._write() as c:
             c.execute(upsert(NS).values(sheet_id=sheet_id, kind=kind, points=points, at=at, user_id=user)
                       .on_conflict_do_update(index_elements=["sheet_id"], set_={
                           "kind": kind, "points": points, "at": at, "user_id": user}))
-            what = {"absent": "marked absent (0)", "zero": "marked 0 (no sheet)"}.get(
+            what = {"absent": "no sheet: given 0", "zero": "no sheet: given 0"}.get(
                 kind, f"sheet missing: score {points} entered by hand")
             self._log(c, sheet_id, None, None, what, "ta", at, user)
 

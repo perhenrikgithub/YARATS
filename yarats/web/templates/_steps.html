@@ -1,6 +1,6 @@
 {# A RAT's steps (workflow.stage), at the top of its page. Needs view, stage. #}
-{% set links = {"questions": "/rats/" ~ view.id ~ "/edit", "build": "#sheets", "print": "#sheets", "class": "#trat",
-                "scan": "#scan", "close": "#close"} %}
+{% set links = {"questions": "/rats/" ~ view.id ~ "/edit", "finalize": "#sheets", "print": "#sheets", "class": "#trat",
+                "scan": "#scan", "review": "#scan", "close": "#close"} %}
 <ol class="steps-bar" aria-label="Where this RAT is">
 {% for s in stage.steps %}
   <li class="{{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>

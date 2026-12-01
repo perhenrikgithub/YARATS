@@ -1,6 +1,7 @@
 """The tRAT (docs/trat-plan.md): team cards, scratching from several phones with the
 server deciding, the staff's fixes, and each student's tRAT score."""
 import json
+import re
 import shutil
 import threading
 
@@ -221,17 +222,19 @@ def test_the_staff_fix_cards_and_set_scores(site):
     assert c.trat.student_scores(view, view.sheets.states())["s2"]["points"] == 1
 
     table = course_scores(c, site["course"])
-    cols = [(col["label"], col["max"], col["included"], col["why"]) for col in table["columns"]]
-    assert cols == [("iRAT 3", 10, False, "3 of 4 sheets not finished yet"), ("tRAT 3", 10, True, None)]
-    assert {s["id"]: s["cells"][1] for s in table["students"]} == {"s1": 0, "s2": 1, "s3": 1, "s4": 0}
+    rats = [(r["label"], r["max"], r["trat"]["max"], r["included"], r["why"]) for r in table["rats"]]
+    assert rats == [("RAT 3", 10, 10, False, "3 of 4 sheets not finished yet")]
+    cells = {s["id"]: s["cells"][0] for s in table["students"]}
+    assert cells["s1"] == {"irat": 0, "trat": 0, "total": 0.0}            # given 0: no sheet
+    assert {s: cell["trat"] for s, cell in cells.items()} == {"s1": 0, "s2": 1, "s3": 1, "s4": 0}
+    assert cells["s2"]["total"] is None                                    # no iRAT score yet
+    assert all(s["total"] is None for s in table["students"])              # the RAT doesn't count yet
     csv = staff.get(f"/courses/{site['course']}/scores.csv").text.splitlines()
-    assert csv[0] == "student_id,name,login,team,tRAT 3 (of 10)"         # only what is ready
+    assert csv[0] == "student_id,name,login,team,Total (%)"               # only what is ready
     assert "not finished yet" in staff.get(f"/courses/{site['course']}/scores").text
     staff.post(f"/rats/{rid}/in-scores", data={"include": "0"})          # left out by hand
     table = course_scores(c, site["course"])
-    assert [col["why"] for col in table["columns"]] == ["Left out by hand"] * 2 and not table["any"]
-    csv = staff.get(f"/courses/{site['course']}/scores.csv").text.splitlines()
-    assert csv[0] == "student_id,name,login,team"
+    assert [r["why"] for r in table["rats"]] == ["Left out by hand"] and not table["any"]
 
 
 def test_cancelling_the_trat_counts_the_irat(site):
@@ -281,7 +284,7 @@ def test_the_rat_page_shows_its_steps_and_the_trat(site):
     assert 'class="steps-bar"' in page and 'id="trat"' in page and "Open the tRAT" in page
     assert "Cancel the tRAT" in page and "Delete this RAT" in page
     st = stage(c.store, c.rats.get(rid))
-    assert st["current"] == "print" and st["headline"][0] == "Built: download and print"
+    assert st["current"] == "print" and st["headline"][0] == "Ready to print"
     build = c.store.new_build(rid, "v2", site["uid"])
     c.store.add_download(build, site["uid"])
     st = stage(c.store, c.rats.get(rid))
@@ -290,7 +293,7 @@ def test_the_rat_page_shows_its_steps_and_the_trat(site):
     assert "Teams are scratching" in staff.get(f"/rats/{rid}").text
     assert stage(c.store, c.rats.get(rid))["headline"][0] == "tRAT open"
     course = staff.get(f"/courses/{site['course']}").text
-    assert "tRAT open" in course and "tRAT live view" in course and "See all sheets" not in course
+    assert "tRAT open" in course and "Details" in course and "See all sheets" not in course
     assert staff.post(f"/rats/{rid}/trat/setting", data={"has_trat": "0"}).status_code == 409   # built
 
 
@@ -302,13 +305,16 @@ def test_the_team_sheets_come_with_the_students_sheets(site):
     rat = load_rat(RAT)
     rat.id, rat.title = "rat-four", "RAT 4 · Again"
     c.rats.import_rat(rat, data, site["course"])
-    assert "With a tRAT" in staff.get("/rats/rat-four").text
+    assert "The RAT will include a Team RAT" in staff.get("/rats/rat-four").text
+    draft = stage(c.store, c.rats.get("rat-four"))
+    assert [st["state"] for st in draft["steps"]] == ["current"] + ["todo"] * 6
     assert staff.post("/rats/rat-four/build", follow_redirects=False).status_code == 303
     build = c.store.builds("rat-four")[0]["id"]
     assert c.builds.wait(build) == "done"
     tex = (c.builds.folder / str(build) / "sheets.tex").read_text()
     assert tex.count(r"\begin{iratsheet}") == 4 and tex.count(r"\begin{tratsheet}") == 3
-    assert tex.index(r"\begin{tratsheet}") > tex.rindex(r"\end{iratsheet}")      # the team sheets last
+    order = [m.group(1) for m in re.finditer(r"\\begin\{(trat|irat)sheet\}", tex)]
+    assert order == ["trat", "irat", "irat", "trat", "irat", "trat", "irat"]   # a stack per team
     assert "url={http://testserver/t/" in tex and "where={testserver/t}" in tex
     assert [r["build_id"] for r in c.store.team_sheets("rat-four")] == [build] * 3
     token = tex.split("url={http://testserver/t/")[1].split("}")[0]
@@ -331,7 +337,60 @@ def test_the_team_sheets_come_with_the_students_sheets(site):
     data["rat"]["title"] = rat.title = "RAT 5 · Alone"
     c.rats.import_rat(rat, data, site["course"])
     staff.post("/rats/rat-five/trat/setting", data={"has_trat": "0"})
-    assert "No tRAT" in staff.get("/rats/rat-five").text
+    assert "The RAT has no Team RAT" in staff.get("/rats/rat-five").text
     staff.post("/rats/rat-five/build")
     assert c.builds.wait(c.store.builds("rat-five")[0]["id"]) == "done"
     assert c.store.team_sheets("rat-five") == [] and 'id="trat"' not in staff.get("/rats/rat-five").text
+
+
+def _finish_irat(site, points: dict[str, int]) -> None:
+    """Every student's iRAT finished with a score by hand."""
+    c = site["c"]
+    for s in c.store.answer_key(site["rat"].id).sheets:
+        c.store.set_no_sheet(s.sheet_id, "score", points[s.student.id])
+
+
+def test_the_scores_have_a_total_per_rat_and_a_weighting(site):
+    c, staff, rid, course = site["c"], site["staff"], site["rat"].id, site["course"]
+    _finish_irat(site, {"s1": 10, "s2": 5, "s3": 0, "s4": 8})
+    table = course_scores(c, course)
+    assert table["weight"] == 30 and table["rats"][0]["why"] == "The tRAT hasn't been held"
+    staff.post(f"/rats/{rid}/trat/open")
+    right, _ = letters(site, "1", 1)
+    scratch(site["phone1"], site["links"]["1"]["token"], 1, right, 0)         # team 1: 1 of 10
+    assert course_scores(c, course)["rats"][0]["why"] == "The tRAT is still open"
+    staff.post(f"/rats/{rid}/trat/close")
+    table = course_scores(c, course)
+    by = {s["id"]: s for s in table["students"]}
+    assert table["rats"][0]["included"] and table["any"]
+    assert by["s1"]["cells"][0] == {"irat": 10, "trat": 1, "total": 73.0}    # .7 * 100 + .3 * 10
+    assert by["s1"]["total"] == 73.0
+    page = staff.get(f"/courses/{course}/scores").text
+    assert "iRAT 70 % and tRAT 30 %" in page and "73.0 %" in page
+
+    assert staff.post(f"/courses/{course}/weight", data={"trat": "101"}).status_code == 422
+    staff.post(f"/courses/{course}/weight", data={"trat": "50"})
+    by = {s["id"]: s for s in course_scores(c, course)["students"]}
+    assert by["s1"]["cells"][0]["total"] == 55.0                             # .5 * 100 + .5 * 10
+    csv = staff.get(f"/courses/{course}/scores.csv").text.splitlines()
+    assert csv[0] == "student_id,name,login,team,Total (%),iRAT 3 (of 10),tRAT 3 (of 10),RAT 3 total (%)"
+    assert "s1,Kari Nordmann,kari,1,55.0,10,1,55.0" in csv
+
+    assert staff.post(f"/rats/{rid}/trat/cancel").status_code == 409         # completed: can't be cancelled
+    assert "Cancel the tRAT" not in staff.get(f"/rats/{rid}").text
+    ta = TestClient(site["app"])
+    sign_in(ta, "ta@example.com", course=course)
+    assert ta.post(f"/courses/{course}/weight", data={"trat": "10"}).status_code == 403   # admins only
+    assert ta.post(f"/rats/{rid}/close", follow_redirects=False).status_code == 303      # TAs close
+
+
+def test_a_cancelled_trat_counts_the_irat_alone(site):
+    c, staff, rid, course = site["c"], site["staff"], site["rat"].id, site["course"]
+    _finish_irat(site, {"s1": 10, "s2": 5, "s3": 0, "s4": 8})
+    staff.post(f"/rats/{rid}/trat/cancel")
+    table = course_scores(c, course)
+    by = {s["id"]: s for s in table["students"]}
+    assert table["rats"][0]["included"] and not table["rats"][0]["trat_counts"]
+    assert by["s2"]["cells"][0] == {"irat": 5, "trat": "-", "total": 50.0}
+    csv = staff.get(f"/courses/{course}/scores.csv").text.splitlines()
+    assert csv[0] == "student_id,name,login,team,Total (%),iRAT 3 (of 10),RAT 3 total (%)"

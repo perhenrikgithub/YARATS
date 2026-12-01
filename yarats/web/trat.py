@@ -19,7 +19,7 @@ A student's tRAT score, once the tRAT is closed (or cancelled):
     set by hand (trat_scores)   that score, whatever else holds
     tRAT cancelled              their iRAT score (scaled to the tRAT's maximum), once
                                 their sheet is finished
-    marked Absent on the iRAT   0
+    given 0 on the iRAT         0 (no sheet came in)
     otherwise                   their team's score: the team printed on their iRAT sheet
 """
 from __future__ import annotations
@@ -185,8 +185,8 @@ class Trat:
                 points, how = None, "tRAT cancelled: the iRAT score"
                 if st["status"] == "done":
                     points = _scaled(st["points"], st["max_points"], top)
-            elif st["no_sheet"] and st["no_sheet"]["kind"] == "absent":
-                points, how = 0, "absent"
+            elif st["no_sheet"] and st["no_sheet"]["kind"] in ("absent", "zero"):
+                points, how = 0, "no iRAT sheet: given 0"
             elif team in team_points:
                 points, how = team_points[team], f"team {team}"
             else:

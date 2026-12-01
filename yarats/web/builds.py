@@ -19,10 +19,11 @@ A sheet longer than two pages is fine: each student's sheet starts on a new A4 s
 (LaTeX adds a blank page after an odd one), so 3 pages print as 4, two A4 sheets.
 Only the first page is scanned.
 
-A RAT with a tRAT gets its team sheets in the same PDF, after the students' sheets:
-one per team on those sheets, each with its QR link (to `base_url`/t/...) and short
-code (trat.py). Building all again replaces them (only while none has a scratch);
-building for students without a sheet adds team sheets only for teams that had none.
+A RAT with a tRAT gets its team sheets in the same PDF, each team's sheet before its
+students' sheets (a stack per team): one per team on those sheets, each with its QR
+link (to `base_url`/t/...) and short code (trat.py). Building all again (after going
+back to draft) replaces them, only while none has a scratch; building for students
+without a sheet adds team sheets only for teams that had none.
 """
 from __future__ import annotations
 

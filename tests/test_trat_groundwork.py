@@ -87,17 +87,17 @@ def test_old_sheets_get_their_team_from_the_roster_when_migrated(tmp_path):
     assert sqlite3.connect(db).execute("SELECT team FROM sheets").fetchone() == ("7",)
 
 
-# ---- Absent --------------------------------------------------------------------------
-def test_absent_is_its_own_mark(site):
+# ---- Give 0 --------------------------------------------------------------------------
+def test_give_0_for_a_sheet_that_never_came_in(site):
     client, c, sid = site["client"], site["c"], site["sheets"]["s1"]
     r = client.post(f"/sheet/{sid}/no-sheet", data={"kind": "absent"}, follow_redirects=False)
     assert r.status_code == 303
     st = c.rats.get(site["rat"]).sheets.state(sid)
     assert (st["status"], st["points"], st["section"]) == ("done", 0, "no_sheet")
-    assert st["status_label"] == "Absent"
+    assert st["status_label"] == "No sheet: 0"
     assert st["no_sheet"] == {"kind": "absent", "points": 0}
-    assert c.store.changes(sid)[0]["new"] == "marked absent (0)"
-    assert "Absent" in client.get(f"/rats/{site['rat']}").text
+    assert c.store.changes(sid)[0]["new"] == "no sheet: given 0"
+    assert "No sheet: 0" in client.get(f"/rats/{site['rat']}").text
     client.post(f"/sheet/{sid}/no-sheet", data={"kind": "zero"})            # there after all, no sheet
     assert c.rats.get(site["rat"]).sheets.state(sid)["no_sheet"] == {"kind": "zero", "points": 0}
     assert client.post(f"/sheet/{sid}/no-sheet", data={"kind": "late"}).status_code == 422
@@ -156,9 +156,8 @@ def test_refused_form_posts_are_pages_and_the_api_stays_json(site):
     r = client.post(f"/sheet/{sid}/no-sheet", data={"kind": "score", "points": "99"}, headers=HTML)
     assert r.status_code == 422 and r.headers["content-type"].startswith("text/html")
     assert "Check what you entered" in r.text and "whole number from 0 to" in r.text
-    client.post(f"/rats/{site['rat']}/close")
-    r = client.post(f"/rats/{site['rat']}/close", headers=HTML)              # closed already
-    assert r.status_code == 409 and "printed sheets can be closed" in r.text
+    r = client.post(f"/rats/{site['rat']}/close", headers=HTML)              # sheets not finished
+    assert r.status_code == 409 and "be closed yet" in r.text
     r = client.get("/rats/nope/edit", headers=HTML)
     assert r.status_code == 404 and "on a course you work on" in r.text
     r = client.post(f"/sheet/{sid}/no-sheet", data={}, headers=HTML)

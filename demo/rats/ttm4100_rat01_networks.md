@@ -1,6 +1,6 @@
-<!-- UX test, RAT 1: a clean quiz. It should import without anything to look at. -->
+<!-- Demo: TTM4100 RAT 1, a clean quiz (math, code, notes for the authors). -->
 # RAT 1 · Computer networks
-date: 2026-12-03
+date: 2026-11-12
 
 ## 1
 Which layer of the TCP/IP model is responsible for **end-to-end** delivery between processes?

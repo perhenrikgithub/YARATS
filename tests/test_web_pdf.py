@@ -89,7 +89,7 @@ def test_upload_review_and_accept(env):
     assert (p["finished"], p["expected"], p["flagged"], p["flagged_left"]) == (2, 4, 1, 1)
 
     page = c.get(f"/rats/{env['rat']}").text
-    assert "Review 1 flagged sheet" in page and "Couldn't read" in page
+    assert "Start review (1 flagged sheet)" in page and "Couldn't read" in page
     assert "without a sheet (back sides)" in page
     for url in (f"/courses/{COURSE}", "/help/scanning", "/uploads", f"/review/{sids[0]}",
                 f"/rats/{env['rat']}/export.csv"):
@@ -138,11 +138,11 @@ def test_students_without_a_sheet(env, tmp_path):
 
     s1, s2 = state(c, sids[1]), state(c, sids[2])
     assert (s1["section"], s1["status"], s1["points"]) == ("no_sheet", "done", 0)
-    assert s1["status_label"] == "Marked 0"
+    assert s1["status_label"] == "No sheet: 0"
     assert (s2["section"], s2["points"], s2["no_sheet"]) == ("no_sheet", 9, {"kind": "score", "points": 9})
     assert progress(c, env["rat"])["finished"] == 3
     csv = c.get(f"/rats/{env['rat']}/export.csv").text
-    assert "Marked 0" in csv and ",9," in csv
+    assert "No sheet: 0" in csv and ",9," in csv
     (tmp_path / "scores.csv").write_text(csv, encoding="utf-8")
     ids = [s["student"]["id"] for s in env["key"]["sheets"]]          # what the Canvas step reads
     scores = scores_from_results(tmp_path / "scores.csv", 100)
@@ -210,6 +210,9 @@ def test_two_rats_in_one_upload_and_closing(env, tmp_path, roster):
     start = c.get(f"/courses/{COURSE}").text
     assert "Test RAT 2" in start and "Test RAT" in start
 
+    assert c.post("/rats/test-rat-2/close").status_code == 409            # sheets not finished yet
+    for sheet in key2["sheets"][1:]:
+        c.post(f"/sheet/{sheet['sheet_id']}/no-sheet", data={"kind": "absent"})
     r = c.post("/rats/test-rat-2/close", follow_redirects=False)
     assert r.status_code == 303
     assert c.app.state.yarats.rats.get("test-rat-2").state == "closed"
@@ -228,7 +231,9 @@ def test_two_rats_in_one_upload_and_closing(env, tmp_path, roster):
     [unknown] = c.app.state.yarats.store.pages("unknown")
     assert "closed" in unknown["message"]
 
-    c.post("/rats/test-rat/close")
+    for sheet in env["key"]["sheets"]:
+        c.post(f"/sheet/{sheet['sheet_id']}/no-sheet", data={"kind": "absent"})   # 409 for the scanned one
+    assert c.post("/rats/test-rat/close", follow_redirects=False).status_code == 303
     assert not pdf.exists()                                   # nothing open left in the first upload
 
 
@@ -299,11 +304,11 @@ def test_deleting_a_course_waits_a_day(env):
     store.update_course(COURSE, end_at="2000-01-01T00:00:00+00:00")    # the day has gone
     assert app.courses.run_due() == [(COURSE, "delete")]
     assert store.course(COURSE) is None and app.rats.get(env["rat"]) is None
-    ta = store.user_by_email("ta@example.com")
-    assert ta is not None and store.roles(ta["id"]) == {}               # accounts stay, roles go
+    assert store.user_by_email("ta@example.com") is None                # left with no course: deleted
     assert store.uploads() == [] and store.enrollments(COURSE) == {}
     assert not any(env["scans"].iterdir()) and not any((data / "uploads").glob("*.pdf"))
-    assert c.get(f"/courses/{COURSE}").status_code == 404
+    assert c.get(f"/courses/{COURSE}", follow_redirects=False).status_code == 303   # signed out
+    assert root.get(f"/courses/{COURSE}").status_code == 404
 
 
 def test_archiving_keeps_the_questions(env):
@@ -335,13 +340,15 @@ def test_archiving_keeps_the_questions(env):
     assert view.key.sheets == [] and store.enrollments(COURSE) == {} and store.uploads() == []
     assert not any(env["scans"].iterdir()) and not any((data / "uploads").glob("*.pdf"))
 
-    home = c.get("/").text
+    assert store.user_by_email("ta@example.com") is None                    # the TA is off it, and deleted
+    assert c.get("/", follow_redirects=False).status_code == 303           # signed out
+    home = admin.get("/").text                                              # its admin keeps it
     assert "Archived courses (1)" in home and "coursecard" not in home
-    page = c.get(f"/courses/{COURSE}").text
+    page = admin.get(f"/courses/{COURSE}").text
     assert "Archived" in page and "Upload scans" not in page and f'href="/rats/{env["rat"]}"' in page
-    questions = c.get(f"/rats/{env['rat']}").text
+    questions = admin.get(f"/rats/{env['rat']}").text
     assert "read-only" in questions and "circle-check" in questions
     scan = env["pdf"](env["front"](1)[0])
-    assert c.post(f"/courses/{COURSE}/uploads", files=[("files", ("s.pdf", scan, "application/pdf"))],
-                  follow_redirects=False).status_code == 409                  # read-only
+    assert admin.post(f"/courses/{COURSE}/uploads", files=[("files", ("s.pdf", scan, "application/pdf"))],
+                      follow_redirects=False).status_code == 409              # read-only
     assert admin.post(f"/courses/{COURSE}/archive").status_code == 409

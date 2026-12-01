@@ -5,12 +5,17 @@
   {% set done = builds|selectattr("state", "equalto", "done")|list %}
   {% if view.state == "draft" %}
     <div class="tratsetting">
+      <div>
       {% if view.row.has_trat %}
-        <p><i class="fa-solid fa-people-group" aria-hidden="true"></i> <b>With a tRAT.</b> After the students' sheets, the
-          PDF has one sheet per team, with the questions and a QR code that opens the team's scratchcard on a phone.</p>
+        <h3><i class="fa-solid fa-people-group" aria-hidden="true"></i> The RAT will include a Team RAT</h3>
+        <p class="meta">After the Individual RAT, each team answers the same questions together on a phone: the PDF gets
+          a team sheet per team, with a QR code that opens the team's scratchcard.{% if role == "admin" %} If this RAT
+          shouldn't have one, click here.{% endif %}</p>
       {% else %}
-        <p><i class="fa-solid fa-user" aria-hidden="true"></i> <b>No tRAT.</b> Only the students' iRAT sheets.</p>
+        <h3><i class="fa-solid fa-user" aria-hidden="true"></i> The RAT has no Team RAT</h3>
+        <p class="meta">Only the Individual RAT, on paper.{% if role == "admin" %} To add a Team RAT, click here.{% endif %}</p>
       {% endif %}
+      </div>
       {% if role == "admin" and not building %}
       <form method="post" action="/rats/{{ view.id }}/trat/setting"><input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="has_trat" value="{{ 0 if view.row.has_trat else 1 }}">
@@ -18,7 +23,7 @@
       {% endif %}
     </div>
   {% elif not view.row.has_trat %}
-    <p class="meta">No tRAT: only the students' iRAT sheets.</p>
+    <p class="meta">No Team RAT: only the students' Individual RAT sheets.</p>
   {% endif %}
   {% if building %}
     <p class="busy">Building the sheets… this page reloads by itself.</p>
@@ -40,8 +45,9 @@
     {% endfor %}
     </ul>
     <p class="fine">Print two-sided (duplex long edge) in black and white. Each student's sheet is personal (name and team
-      on it) with its own order of questions and options.{% if trat.has %} The team sheets come last, one per team:
-      keep them apart for the tRAT.{% endif %}</p>
+      on it) with its own order of questions and options.{% if trat.has %} The PDF goes team by team: each team's
+      Team RAT sheet, then its students' sheets, so each team's stack is ready to hand out. Keep the team sheet back
+      until the Individual RAT is done.{% endif %}</p>
   {% elif view.state == "draft" and not building %}
     <p class="meta">No sheets yet. {% if active %}{{ active }} active students in the course get one each.
       {% else %}The course has no students yet: <a href="/courses/{{ view.course_id }}/students">add the roster</a>.{% endif %}</p>
@@ -50,21 +56,15 @@
   <div class="actions">
     {% if view.state == "draft" and active and not problems %}
       <form method="post" action="/rats/{{ view.id }}/build"
-            onsubmit="return confirm('Build the sheets? The RAT leaves draft: its questions are locked (typos can still be fixed, and the scoring adjusted). Until a sheet is scanned, it can go back to draft or be deleted, at the bottom of its page.')">
+            onsubmit="return confirm('Finalize this RAT? The draft ends: the questions are locked (typos can still be fixed, and the scoring adjusted), and the sheets are built. Until a sheet is scanned, it can go back to draft or be deleted, at the bottom of its page.')">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn primary" type="submit">Build sheets for {{ active }} students{{ ' and their teams' if view.row.has_trat }}</button></form>
-      <p class="fine">Building ends the draft: the questions are locked once the sheets exist.</p>
+        <button class="btn primary" type="submit"><i class="fa-solid fa-lock" aria-hidden="true"></i>Finalize: build sheets for {{ active }} students{{ ' and their teams' if view.row.has_trat }}</button></form>
+      <p class="fine">Finalizing ends the draft: the questions are locked, and the sheets are built to print.</p>
     {% endif %}
     {% if view.state == "printed" and missing %}
       <form method="post" action="/rats/{{ view.id }}/build"><input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="missing" value="1">
         <button class="btn primary" type="submit">Build sheets for {{ missing }} student{{ 's' if missing != 1 }} without one</button></form>
-    {% endif %}
-    {% if view.state == "printed" and not answered and not trat.scratched %}
-      <form method="post" action="/rats/{{ view.id }}/build"
-            onsubmit="return confirm('Build every sheet again? Sheets already printed stop working: they get new sheet ids{{ ' and new QR codes' if trat.has }}.')">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn" type="submit">Build all again</button></form>
     {% endif %}
   </div>
   {% if view.state == "printed" and missing %}<p class="fine">{{ missing }} active student{{ 's' if missing != 1 }} joined after the sheets were built.</p>{% endif %}

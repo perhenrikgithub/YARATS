@@ -118,7 +118,7 @@ def test_written_in_the_editor_then_built(site):
     rat_id = new_rat(c)
     doc = c.get(f"/api/rats/{rat_id}").json()
     c.put(f"/api/rats/{rat_id}", json=filled(doc, 3))
-    assert "Build sheets for 2 students" in c.get(f"/rats/{rat_id}").text
+    assert "build sheets for 2 students" in c.get(f"/rats/{rat_id}").text
     assert c.post(f"/rats/{rat_id}/build", follow_redirects=False).status_code == 303
     build = store.builds(rat_id)[0]["id"]
     assert app.state.yarats.builds.wait(build) == "done"
@@ -303,10 +303,13 @@ def test_edit_the_questions_before_scanning(site):
 def test_scoring_another_option_or_not_counted(built):
     c, rat_id = built["admin"], built["rat"]
     assert points(built, rat_id) == {"s1": (3, 3), "s2": (2, 3), "s3": (2, 3)}
+    assert c.get(f"/courses/{COURSE}/scores.csv").text.strip().splitlines()[0] == (
+        "student_id,name,login,team,Total (%)")                                    # the tRAT not held: no RAT
+    c.post(f"/rats/{rat_id}/trat/cancel")                                          # the iRAT counts 100 %
     course_csv = c.get(f"/courses/{COURSE}/scores.csv").text                      # sent to Canvas
     header, *rows = course_csv.strip().splitlines()
-    assert header == "student_id,name,login,team,iRAT 1 (of 3)"                # the tRAT: not held
-    assert len(rows) == 3
+    assert header == "student_id,name,login,team,Total (%),iRAT 1 (of 3),RAT 1 total (%)"
+    assert len(rows) == 3 and "s1,Kari Nordmann,kari,1,100.0,3,100.0" in rows
     url = f"/api/rats/{rat_id}/scoring"
     assert c.post(url, json={"question": "q01", "accepted": ["b", "c"]}).status_code == 422   # no reason
     same = {"question": "q01", "accepted": ["b"], "reason": "x"}                   # the scoring it has

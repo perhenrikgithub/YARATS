@@ -8,7 +8,8 @@ course's admin. Until then everyone on the course sees what will happen when.
     archive   the normal end of a semester (the course's admins, site admins).
               Its RATs stay, read-only, to be copied into a later course;
               everything about its students goes: roster, sheets, scans,
-              answers, scores, uploads, built PDFs. Staff keep their roles.
+              answers, scores, uploads, built PDFs. Its admins keep their role;
+              its TAs come off it (an account left without a course is deleted).
     delete    everything goes (site admins), also an archived course.
 
 A background timer carries them out (store.archive_course / delete_course) and

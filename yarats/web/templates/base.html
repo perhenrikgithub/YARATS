@@ -21,10 +21,13 @@
     <nav class="tabs" aria-label="Main">
       <a href="/" class="{{ 'on' if tab == 'courses' }}"><i class="fa-solid fa-layer-group"
           aria-hidden="true"></i>Courses</a>
+      {% if user.site_admin %}<a href="/admin/accounts" class="{{ 'on' if tab == 'accounts' }}"><i class="fa-solid fa-users" aria-hidden="true"></i>Accounts</a>{% endif %}
       <a href="/help" class="{{ 'on' if tab == 'help' }}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>Help</a>
     </nav>
     <form method="post" action="/logout" class="signout"><input type="hidden" name="csrf" value="{{ csrf }}">
-      <span class="who-am-i"><i class="fa-solid fa-circle-user" aria-hidden="true"></i>{{ user.name }}</span>
+      {% set my_roles = user_roles.values()|list %}
+      <span class="who-am-i"><i class="fa-solid fa-circle-user" aria-hidden="true"></i>{{ user.name }}
+        {%- if user.site_admin %} (site admin){% elif my_roles %} ({{ ((['TA'] if 'ta' in my_roles else []) + (['admin'] if 'admin' in my_roles else []))|join('/') }}){% endif %}</span>
       <button type="submit"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Sign out</button></form>
       {% endif %}
   </header>

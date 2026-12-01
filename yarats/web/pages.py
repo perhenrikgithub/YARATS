@@ -9,8 +9,9 @@
     /help/scanning            how to scan on the printers
     /help/markdown            the Markdown syntax for RATs
 
-Forms post here for uploads, Absent / Sheet missing (mark 0) / Mark manually, assigning a page nobody
-could identify, and closing a RAT (admins). Plus scan images, only for the
+Forms post here for uploads, Give 0 / Mark manually (a sheet that never came in),
+assigning a page nobody could identify, and closing a RAT (admins and TAs, once its
+sheets are all finished). Plus scan images, only for the
 course's staff. Staff and RATs are managed in admin.py.
 """
 from __future__ import annotations
@@ -161,6 +162,7 @@ def rat_page(request: Request, rat_id: str, reviewed: int = 0):
                 scoring=_scoring_notes(c, view, states),
                 lengths={b["id"]: c.builds.length(b["id"]) for b in builds if b["state"] == "done"},
                 duplicates=[p for p in pages if p["outcome"] == "duplicate"],
+                pages_in=any(p["rat_id"] == view.id for p in pages),
                 not_scanned=sections[Section.NOT_SCANNED.value])
 
 
@@ -194,11 +196,16 @@ def review_next(request: Request, rat_id: str, after: str = ""):
 
 @router.post("/rats/{rat_id}/close")
 def close_rat(request: Request, rat_id: str):
-    """Scores are final: the RAT's scan images and uploaded PDFs are deleted (admins)."""
+    """Scores are final: the RAT's scan images and uploaded PDFs are deleted (admins and
+    TAs). Only once every sheet is finished and the tRAT closed or cancelled
+    (workflow.stage's `closable`)."""
     c = ctx(request)
-    view = c.rat_for(request, rat_id, need="admin")
+    view = c.rat_for(request, rat_id)
     if view.state != "printed":
         raise HTTPException(409, "Only a RAT with printed sheets can be closed")
+    why = stage(c.store, view)["closable"]
+    if why:
+        raise HTTPException(409, f"The RAT can't be closed yet: {why[0].lower() + why[1:]}")
     c.rats.close(view.id, require_user(request)["id"])
     return back(f"/courses/{view.course_id}")
 
@@ -258,9 +265,9 @@ def _not_scanned(request: Request, c: Context, sid: str) -> tuple[RatView, str]:
 
 @router.post("/sheet/{sid}/no-sheet")
 def mark_no_sheet(request: Request, sid: str, kind: str = Form(...), points: str = Form("")):
-    """Not scanned: Absent (the student wasn't there: 0 on the iRAT and the tRAT), Sheet missing
-    (was there, no sheet came in: 0 on the iRAT, the team's tRAT score), or Mark manually with
-    the score entered by hand."""
+    """Not scanned: Give 0 ("absent": no sheet, 0 on the iRAT and the tRAT), or Mark
+    manually with the score entered by hand ("score"). ("zero", 0 too, is from before
+    the two were one button.)"""
     c = ctx(request)
     view, sid = _not_scanned(request, c, sid)
     user = require_user(request)["id"]

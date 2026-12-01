@@ -1,14 +1,18 @@
 """A course's results: every RAT with sheets, every student, in one table (the scores
-page and its CSV, the course page's Scores card). A RAT with team sheets has a second
-column, its tRAT (docs/trat-plan.md).
+page and its CSV, the course page's Scores card). A column per RAT: in each cell the
+student's iRAT score, tRAT score and the RAT's total; first, each student's total over
+the RATs.
 
-A column is in the download only when it is ready, and the table greys out the others
-with why (`why`):
+A RAT's total is a percentage: the iRAT and the tRAT weighted by the course's
+`trat_weight` (30 % tRAT, 70 % iRAT unless changed). A RAT without a tRAT, or whose
+tRAT was cancelled, has "-" for the tRAT and its total is the iRAT alone. A student's
+total is the average of their RAT totals, over the RATs that count.
+
+A RAT counts (is in the total and the download) only when it is ready; the table
+greys out the others with why (`why`):
     iRAT   every sheet finished (read, reviewed and accepted, or marked by hand)
-    tRAT   closed (or cancelled: each student's iRAT score counts for it)
+    tRAT   closed or cancelled (or none planned)
     both   not left out by hand (`rats.in_scores`: a RAT nobody took, say)
-A student's iRAT cell is there once their sheet is finished; a tRAT cell once the tRAT
-is closed or cancelled, or set by hand (trat.py). Otherwise the cell is empty.
 """
 from __future__ import annotations
 
@@ -18,61 +22,74 @@ from .status import Status
 
 
 def course_scores(c: Context, course_id: str) -> dict:
-    """{"rats": [{id, title, max, finished, sheets, stale, trat, in_scores}], "columns": [{rat
-    id, title, kind ("irat" or "trat"), label ("iRAT 3", "tRAT 3"), topic, max, finished,
-    sheets, included, why}], "students": [{id, name, login, team, cells: [points or None,
-    ...] (one per column)}], "any": bool (a column to download), "stale": [titles]}. A
-    student's team is the one they have now (each RAT keeps the team printed on its sheets)."""
+    """{"rats": [{id, title, label ("RAT 3"), topic, max, trat (None, or {state, max}),
+    finished, sheets, in_scores, included, why, stale}], "students": [{id, name, login,
+    team, total (percent or None), cells: [{irat, trat ("-": none), total}] (one per
+    RAT)}], "weight" (the tRAT's percent), "any" (a RAT to download), "stale": [titles]}.
+    A student's team is the one they have now (each RAT keeps the team printed on its
+    sheets)."""
     roster = c.store.enrollments(course_id)
+    weight = c.store.course(course_id)["trat_weight"] / 100
     views = [v for v in c.rats.all(course_id) if v.state in ("printed", "closed")]
     views.sort(key=lambda v: (v.row["number"] or split_title(v.rat.title)[0] or 0, v.rat.title))
-    rats, columns, by_student = [], [], {}
+    rats, cells, by_student = [], [], {}
     for v in views:
         number, topic = split_title(v.rat.title)
         number = v.row["number"] or number
-        labels = {k: f"{k[0]}RAT {number}" if number else f"{v.rat.title} · {k[0]}RAT"
-                  for k in ("irat", "trat")}
         states = v.sheets.states()
         changed, exported = v.row["scores_changed"], v.row["exported"]
         finished = sum(s["status"] == Status.DONE.value for s in states)
-        by_hand = not v.row["in_scores"]
-        rat = {"id": v.id, "title": v.rat.title, "max": states[0]["max_points"] if states else 0,
-               "finished": finished, "sheets": len(states), "trat": None, "in_scores": not by_hand,
-               "stale": bool(changed and exported and exported <= changed)}
-        rats.append(rat)
-        why = ("Left out by hand" if by_hand
+        top = states[0]["max_points"] if states else 0
+        state = v.row["trat_state"]
+        team_sheets = bool(c.store.team_sheets(v.id))
+        counts = team_sheets and state != "cancelled"            # the tRAT is part of the total
+        trat = {"state": state, "max": c.trat.max_points(v)} if team_sheets else None
+        why = ("Left out by hand" if not v.row["in_scores"]
                else "Nothing scanned or marked yet" if not finished
                else f"{len(states) - finished} of {len(states)} sheets not finished yet"
                if finished < len(states)
+               else "The tRAT hasn't been held" if counts and state is None
+               else "The tRAT is still open" if counts and state == "open"
                else None)
-        cells = {s["student"]["id"]: s["points"] if s["status"] == Status.DONE.value else None
-                 for s in states}
-        columns.append({"rat": v.id, "title": v.rat.title, "kind": "irat", "label": labels["irat"],
-                        "topic": topic, "max": rat["max"], "finished": finished, "sheets": len(states),
-                        "included": why is None, "why": why, "cells": cells})
-        if c.store.team_sheets(v.id):
-            state = v.row["trat_state"]
-            scores = c.trat.student_scores(v, states)
-            tcells = {sid: sc["points"] for sid, sc in scores.items()}
-            rat["trat"] = {"state": state, "max": c.trat.max_points(v)}
-            why = ("Left out by hand" if by_hand
-                   else "The tRAT hasn't been held" if state is None
-                   else "The tRAT is still open" if state == "open"
-                   else None)
-            columns.append({"rat": v.id, "title": v.rat.title, "kind": "trat", "label": labels["trat"],
-                            "topic": topic, "max": rat["trat"]["max"],
-                            "finished": sum(p is not None for p in tcells.values()), "sheets": len(states),
-                            "included": why is None, "why": why, "cells": tcells})
+        rats.append({"id": v.id, "title": v.rat.title, "label": f"RAT {number}" if number else v.rat.title,
+                     "number": number, "topic": topic, "max": top, "trat": trat, "trat_counts": counts,
+                     "finished": finished, "sheets": len(states), "in_scores": bool(v.row["in_scores"]),
+                     "included": why is None, "why": why,
+                     "stale": bool(changed and exported and exported <= changed)})
+        tscores = c.trat.student_scores(v, states) if counts else {}
+        col = {}
         for s in states:
+            sid = s["student"]["id"]
+            irat = s["points"] if s["status"] == Status.DONE.value else None
+            tr = tscores.get(sid, {}).get("points") if counts else "-"
+            col[sid] = {"irat": irat, "trat": tr,
+                        "total": _total(irat, top, tr, trat["max"] if trat else 0, weight,
+                                        closed=state == "closed")}
             st = s["student"]
-            by_student.setdefault(st["id"], {"id": st["id"], "name": st["name"], "login": st["student_no"],
-                                             "team": roster[st["id"]]["team"] if st["id"] in roster
-                                             else st["team"]})
+            by_student.setdefault(sid, {"id": sid, "name": st["name"], "login": st["student_no"],
+                                        "team": roster[sid]["team"] if sid in roster else st["team"]})
+        cells.append(col)
+    empty = {"irat": None, "trat": None, "total": None}
     for s in by_student.values():
-        s["cells"] = [col["cells"].get(s["id"]) for col in columns]
-    for col in columns:
-        del col["cells"]
+        s["cells"] = [col.get(s["id"], empty) for col in cells]
+        mine = [cell["total"] for cell, r in zip(s["cells"], rats)
+                if r["included"] and cell["total"] is not None]
+        s["total"] = round(sum(mine) / len(mine), 1) if mine else None
     students = sorted(by_student.values(), key=lambda s: (s["name"].split()[-1].lower() if s["name"] else "",
                                                           s["name"]))
-    return {"rats": rats, "columns": columns, "students": students,
-            "any": any(col["included"] for col in columns), "stale": [r["title"] for r in rats if r["stale"]]}
+    return {"rats": rats, "students": students, "weight": round(weight * 100),
+            "any": any(r["included"] for r in rats), "stale": [r["title"] for r in rats if r["stale"]]}
+
+
+def _total(irat, irat_max: int, trat, trat_max: int, weight: float, closed: bool) -> float | None:
+    """A RAT's total for one student, in percent (one decimal). Without a tRAT ("-"),
+    the iRAT alone; a tRAT score missing once the tRAT is closed (a student with no
+    team card) counts as no tRAT too."""
+    if irat is None or not irat_max:
+        return None
+    i = irat / irat_max
+    if trat == "-" or not trat_max or (trat is None and closed):
+        return round(100 * i, 1)
+    if trat is None:
+        return None
+    return round(100 * ((1 - weight) * i + weight * trat / trat_max), 1)

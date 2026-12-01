@@ -53,8 +53,8 @@ Tables
                   read, state
     pages         one per page of an upload: its outcome (yarats.scan.pdf), sheet id,
                   RAT, page image, and for an unreadable page the sheet a TA assigned
-    no_sheet      a student without a scanned sheet whom a TA marked absent ("absent"),
-                  0 ("zero") or gave a score by hand ("score"). A scan arriving later
+    no_sheet      a student without a scanned sheet whom a TA gave 0 ("absent"; "zero"
+                  from before is the same) or a score by hand ("score"). A scan arriving later
                   replaces it.
     team_sheets   the tRAT: one per team and RAT, with the team's option order (as
                   `sheets.questions`), and the hashes of its link token and short code
@@ -113,6 +113,7 @@ class Course(Base):
     end_action = Column(String)                           # asked for: "archive" or "delete", at end_at
     end_at = Column(String)
     archived_at = Column(String)                          # archived: its RATs kept, read-only
+    trat_weight = Column(Integer, nullable=False, default=30, server_default="30")   # % of a RAT's total
 
 
 class User(Base):
