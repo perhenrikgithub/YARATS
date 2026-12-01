@@ -225,7 +225,7 @@ def test_the_staff_fix_cards_and_set_scores(site):
     rats = [(r["label"], r["max"], r["trat"]["max"], r["included"], r["why"]) for r in table["rats"]]
     assert rats == [("RAT 3", 10, 10, False, "3 of 4 sheets not finished yet")]
     cells = {s["id"]: s["cells"][0] for s in table["students"]}
-    assert cells["s1"] == {"irat": 0, "trat": 0, "total": 0.0}            # given 0: no sheet
+    assert cells["s1"] == {"irat": 0, "trat": 0, "total": 0.0, "dropped": False}   # given 0: no sheet
     assert {s: cell["trat"] for s, cell in cells.items()} == {"s1": 0, "s2": 1, "s3": 1, "s4": 0}
     assert cells["s2"]["total"] is None                                    # no iRAT score yet
     assert all(s["total"] is None for s in table["students"])              # the RAT doesn't count yet
@@ -363,13 +363,17 @@ def test_the_scores_have_a_total_per_rat_and_a_weighting(site):
     table = course_scores(c, course)
     by = {s["id"]: s for s in table["students"]}
     assert table["rats"][0]["included"] and table["any"]
-    assert by["s1"]["cells"][0] == {"irat": 10, "trat": 1, "total": 73.0}    # .7 * 100 + .3 * 10
+    assert by["s1"]["cells"][0] == {"irat": 10, "trat": 1, "total": 73.0, "dropped": False}   # .7*100 + .3*10
     assert by["s1"]["total"] == 73.0
     page = staff.get(f"/courses/{course}/scores").text
     assert "iRAT 70 % and tRAT 30 %" in page and "73.0 %" in page
 
-    assert staff.post(f"/courses/{course}/weight", data={"trat": "101"}).status_code == 422
-    staff.post(f"/courses/{course}/weight", data={"trat": "50"})
+    settings = f"/courses/{course}/scores/settings"
+    assert 'data-dialog="scores-settings"' in page                          # the cogwheel
+    assert 'name="best" type="number" min="1" max="99" step="1" value="" required\n          disabled' in page
+    assert staff.post(settings, data={"trat": "101"}).status_code == 422
+    assert staff.post(settings, data={"trat": "50", "best": "0"}).status_code == 422
+    staff.post(settings, data={"trat": "50", "best": ""})
     by = {s["id"]: s for s in course_scores(c, course)["students"]}
     assert by["s1"]["cells"][0]["total"] == 55.0                             # .5 * 100 + .5 * 10
     csv = staff.get(f"/courses/{course}/scores.csv").text.splitlines()
@@ -380,7 +384,8 @@ def test_the_scores_have_a_total_per_rat_and_a_weighting(site):
     assert "Cancel the tRAT" not in staff.get(f"/rats/{rid}").text
     ta = TestClient(site["app"])
     sign_in(ta, "ta@example.com", course=course)
-    assert ta.post(f"/courses/{course}/weight", data={"trat": "10"}).status_code == 403   # admins only
+    assert ta.post(settings, data={"trat": "10"}).status_code == 403                    # admins only
+    assert 'data-dialog="scores-settings"' not in ta.get(f"/courses/{course}/scores").text
     assert ta.post(f"/rats/{rid}/close", follow_redirects=False).status_code == 303      # TAs close
 
 
@@ -391,6 +396,41 @@ def test_a_cancelled_trat_counts_the_irat_alone(site):
     table = course_scores(c, course)
     by = {s["id"]: s for s in table["students"]}
     assert table["rats"][0]["included"] and not table["rats"][0]["trat_counts"]
-    assert by["s2"]["cells"][0] == {"irat": 5, "trat": "-", "total": 50.0}
+    assert by["s2"]["cells"][0] == {"irat": 5, "trat": "-", "total": 50.0, "dropped": False}
     csv = staff.get(f"/courses/{course}/scores.csv").text.splitlines()
     assert csv[0] == "student_id,name,login,team,Total (%),iRAT 3 (of 10),RAT 3 total (%)"
+
+
+def test_only_the_best_n_rats_count(site):
+    """Two RATs: with the best 1 counting, each student's total is their better RAT, and
+    the other is marked as dropped (each student their own)."""
+    c, staff, course = site["c"], site["staff"], site["course"]
+    staff.post(f"/rats/{site['rat'].id}/trat/cancel")                         # RAT 3: the iRAT alone
+    _finish_irat(site, {"s1": 10, "s2": 2, "s3": 6, "s4": 8})
+    data = json.loads(RAT.read_text())
+    data["rat"]["id"], data["rat"]["title"] = "rat-five", "RAT 5 · Again"
+    rat = load_rat(RAT)
+    rat.id, rat.title = "rat-five", "RAT 5 · Again"
+    c.rats.import_rat(rat, data, course)
+    students = [s.student for s in c.store.answer_key(site["rat"].id).sheets]
+    c.rats.import_key(AnswerKey(rat.id, load_layout().version, [plan_sheet(rat, s) for s in students]))
+    for sheet in c.store.answer_key(rat.id).sheets:                           # no team sheets: no tRAT
+        c.store.set_no_sheet(sheet.sheet_id, "score", {"s1": 4, "s2": 9, "s3": 6, "s4": 8}[sheet.student.id])
+    table = course_scores(c, course)
+    by = {s["id"]: s for s in table["students"]}
+    assert [r["label"] for r in table["rats"]] == ["RAT 3", "RAT 5"] and table["best"] is None
+    assert by["s1"]["total"] == 70.0 and by["s2"]["total"] == 55.0          # (100 + 40) / 2, (20 + 90) / 2
+
+    staff.post(f"/courses/{course}/scores/settings", data={"trat": "30", "best": "1"})
+    table = course_scores(c, course)
+    by = {s["id"]: s for s in table["students"]}
+    assert table["best"] == 1
+    assert by["s1"]["total"] == 100.0 and [cell["dropped"] for cell in by["s1"]["cells"]] == [False, True]
+    assert by["s2"]["total"] == 90.0 and [cell["dropped"] for cell in by["s2"]["cells"]] == [True, False]
+    page = staff.get(f"/courses/{course}/scores").text
+    assert "best 1</b> RAT" in page and 'class="rat dropped"' in page
+    assert 'id="set-best-on" checked' in page and 'value="1" required\n          >' in page   # on, editable
+    csv = staff.get(f"/courses/{course}/scores.csv").text.splitlines()
+    assert csv[0].startswith('student_id,name,login,team,"Total (%, best 1 RATs)"')
+    staff.post(f"/courses/{course}/scores/settings", data={"trat": "30", "best": ""})   # all again
+    assert course_scores(c, course)["best"] is None

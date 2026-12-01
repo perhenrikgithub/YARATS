@@ -90,8 +90,9 @@
       <ol class="steps">
         {% call step("Scores to Canvas", ["ta", "admin"]) %}On the course page, <b>Scores</b> has every RAT in one table
           and one CSV: each RAT's cell has its iRAT, its tRAT and its total (70 % iRAT and 30 % tRAT unless an admin
-          changes the weighting; without a tRAT, or with it cancelled, 100 % iRAT), and each student's total comes
-          first. A RAT is in the totals and the CSV once it is ready (every sheet finished, the tRAT closed); the
+          changes it; without a tRAT, or with it cancelled, 100 % iRAT), and each student's total comes first: the
+          average of their RATs, or of only their best few. An admin sets both with the cogwheel on the scores
+          page. A RAT is in the totals and the CSV once it is ready (every sheet finished, the tRAT closed); the
           table greys out the others and says why. An admin can leave a RAT out by hand. Turning the CSV into Canvas's
           import file is still done outside the site.{% endcall %}
         {% call step("If a question was unclear", ["admin"]) %}In the editor, <b>Scoring</b> can accept more options or

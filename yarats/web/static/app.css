@@ -687,10 +687,7 @@ dialog.settings section.danger .actions .btn { flex: 0 0 auto; }
 .scoretable .trio.head { margin-top: 4px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
 .scoretable th.total, .scoretable td.total { background: var(--bg); font-weight: 600; text-align: right; }
 .weighting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.weighting .meta { display: block; }
-.weightform { display: flex; align-items: center; gap: 8px; margin: 0; }
-.card .weightform label:not(.drop):not(.btn) { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
-.weightform input { width: 4.5em; min-height: 32px; font: inherit; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; }
+.weighting .meta { display: inline; }
 .scoretable th.rat { text-align: center; }
 .sortbtn { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit;
   font-weight: 600; color: inherit; cursor: pointer; }
@@ -705,3 +702,29 @@ th.total .sortbtn { margin-left: auto; }
 .ratlist .rowlink::after { content: ""; position: absolute; inset: 0; }
 .ratlist .rowlink:hover { text-decoration: none; }
 .ratlist .rowactions { position: relative; z-index: 1; }
+/* scores: the settings (cogwheel), and a RAT that isn't among a student's best n */
+dialog.settings section + section { margin-top: 14px; }
+.desk dialog.settings section h3 { margin: 0 0 4px; }
+.settingrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.card .settingrow label:not(.drop):not(.btn), .settingrow label { margin: 0; font-weight: 600; }
+.settingrow input { width: 5em; min-height: 36px; font: inherit; padding: 2px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.scoretable td.dropped .trio { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(0,0,0,.25); }
+.scoretable td.dropped .trio b { font-weight: 400; }
+.pagehead > .headactions { flex: 0 0 auto; flex-wrap: nowrap; }
+.pagehead > .headactions .btn { white-space: nowrap; }
+dialog.settings header + section { margin-top: 8px; }
+.weighting p { margin: 0; } .weighting p + p { margin-top: 4px; }
+.weighting > .iconbtn { flex: 0 0 auto; }
+.settingrow input:disabled { background: var(--bg); color: var(--muted); cursor: not-allowed; }
+.settingrow.best:has(input:disabled) { opacity: .55; }
+/* an on/off switch: a checkbox */
+.card label.switch:not(.drop):not(.btn), label.switch { display: inline-flex; align-items: center; gap: 10px; margin: 6px 0 0;
+  font-weight: 600; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .track { position: relative; flex: 0 0 auto; width: 38px; height: 22px; border-radius: 999px; background: #c9d1dc;
+  transition: background .15s; }
+.switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.switch input:checked + .track { background: var(--brand); }
+.switch input:checked + .track::after { transform: translateX(16px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--brand); outline-offset: 2px; }

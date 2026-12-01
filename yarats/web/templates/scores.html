@@ -7,26 +7,67 @@
   <p class="meta">Every RAT with sheets, every student. Each RAT's cell has the Individual RAT (iRAT), the Team RAT
     (tRAT) and the RAT's total. A greyed-out RAT isn't in the totals or the download yet: hover it, or read its header,
     to see why. A RAT is in once every sheet is finished and its tRAT is closed.</p></div>
+  <div class="headactions">
   {% if any %}<a class="btn primary" href="/courses/{{ course.id }}/scores.csv" download>
     <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download scores (CSV)</a>
   {% else %}<span class="tip" tabindex="0" data-tip="No RAT is ready yet (every sheet finished, and its tRAT closed): there is nothing to download.">
     <button class="btn" type="button" disabled><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download
       scores (CSV)</button></span>{% endif %}
+  </div>
 </div>
 {% if stale %}<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
   The scoring of {{ stale|join(", ") }} changed after the scores were downloaded.</b>
   <p class="meta">Download them again for Canvas.</p></div>{% endif %}
 
 <div class="card weighting">
-  <div><b>Each RAT's total:</b> iRAT {{ 100 - weight }} % and tRAT {{ weight }} %.
-    <span class="meta">Without a tRAT, or with it cancelled, the iRAT counts 100 %. A student's total is the average of
-      their RATs' totals.</span></div>
-  {% if role == "admin" %}
-  <form method="post" action="/courses/{{ course.id }}/weight" class="weightform"><input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>tRAT <input name="trat" type="number" min="0" max="100" step="1" value="{{ weight }}" required> %</label>
-    <button class="btn small" type="submit">Change</button></form>
-  {% endif %}
+  <div>
+    <p><b>Each RAT's total:</b> iRAT {{ 100 - weight }} % and tRAT {{ weight }} %
+      <span class="meta">(without a tRAT, or with it cancelled, 100 % iRAT)</span></p>
+    <p><b>A student's total:</b> {% if best %}the average of their <b>best {{ best }}</b> RAT{{ 's' if best != 1 }}
+      <span class="meta">(the others are greyed out in their row)</span>{% else %}the average of all their
+      RATs{% endif %} <span class="meta">· only RATs that aren't greyed out count</span></p>
+  </div>
+  {% if role == "admin" %}<button class="iconbtn big" type="button" data-dialog="scores-settings" aria-label="Score settings"
+      title="Score settings"><i class="fa-solid fa-gear" aria-hidden="true"></i></button>{% endif %}
 </div>
+
+{% if role == "admin" %}
+<dialog id="scores-settings" class="confirm settings" aria-labelledby="scores-settings-title">
+  <form method="post" action="/courses/{{ course.id }}/scores/settings">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <header><h2 id="scores-settings-title"><i class="fa-solid fa-gear" aria-hidden="true"></i>Score settings</h2>
+      <button class="iconbtn" type="button" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>
+    <section>
+      <h3>Each RAT's total</h3>
+      <p class="meta">How much the Individual RAT and the Team RAT count. Without a tRAT, or with it cancelled, the iRAT
+        counts 100 %.</p>
+      <div class="settingrow"><label for="set-trat">tRAT</label>
+        <input id="set-trat" name="trat" type="number" min="0" max="100" step="1" value="{{ weight }}" required
+          oninput="document.getElementById('set-irat').textContent = 100 - (+this.value || 0)"> %
+        <span class="meta">and iRAT <b id="set-irat">{{ 100 - weight }}</b> %</span></div>
+    </section>
+    <section>
+      <h3>The RATs that count</h3>
+      <p class="meta">A student's total is the average of their RATs' totals. So that a bad day doesn't count, only each
+        student's best RATs can count.</p>
+      {% set ready = rats|selectattr("included")|list|length %}
+      <label class="switch"><input type="checkbox" role="switch" id="set-best-on" {{ 'checked' if best }}
+          onchange="const n = document.getElementById('set-best'); n.disabled = !this.checked;
+                    if (this.checked) { if (!n.value) n.value = Math.max(1, {{ ready }} - 1); n.focus(); }">
+        <span class="track" aria-hidden="true"></span>Only the best RATs count</label>
+      <div class="settingrow best"><label for="set-best">The best</label>
+        <input id="set-best" name="best" type="number" min="1" max="99" step="1" value="{{ best or '' }}" required
+          {{ 'disabled' if not best }}>
+        <span class="meta">RATs count ({{ ready }} of {{ rats|length }} RAT{{ 's' if rats|length != 1 }} ready now)</span></div>
+    </section>
+    <p class="fine">Changing these changes every total: download the scores again for Canvas afterwards.</p>
+    <div class="actions end">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
 
 {% if rats %}
 <div class="card scroll">
@@ -46,7 +87,7 @@
   {% for s in students %}
     <tr data-name="{{ (s.name.split()[-1] if s.name else '')|lower }} {{ s.name|lower }}" data-team="{{ s.team or '' }}" data-total="{{ '' if s.total is none else s.total }}"><td>{{ s.name }}</td><td>{{ s.team or "" }}</td>
       <td class="num total">{% if s.total is not none %}{{ s.total }} %{% endif %}</td>
-      {% for cell in s.cells %}{% set r = rats[loop.index0] %}<td class="rat{{ ' out' if not r.included }}"><span class="trio">
+      {% for cell in s.cells %}{% set r = rats[loop.index0] %}<td class="rat{{ ' out' if not r.included }}{{ ' dropped' if cell.dropped }}"{% if cell.dropped %} title="Not among {{ s.name }}'s best {{ best }}: doesn't count in the total"{% endif %}><span class="trio">
         <span title="iRAT, of {{ r.max }}">{{ num(cell.irat) }}</span><span title="{{ 'tRAT, of ' ~ r.trat.max if r.trat_counts else 'No tRAT: the iRAT counts 100 %' }}">{{ num(cell.trat) }}</span><b>{% if cell.total is not none %}{{ cell.total }} %{% endif %}</b></span></td>{% endfor %}</tr>
   {% endfor %}
   </tbody>
@@ -57,4 +98,4 @@
   <p class="meta">A RAT shows here once its sheets are built.</p></div>
 {% endif %}
 {% endblock %}
-{% block script %}<script>{ const t = document.getElementById("scoretable"); if (t) initSort(t); }</script>{% endblock %}
+{% block script %}<script>{ const t = document.getElementById("scoretable"); if (t) initSort(t); } initToggles(document);</script>{% endblock %}
