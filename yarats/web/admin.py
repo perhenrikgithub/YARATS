@@ -39,10 +39,10 @@ from .auth import (
 )
 from .context import ctx
 from .courses import DEFAULT_ICON, ICONS
-from .editor import rat_problems
-from .pages import home_page
+from .ratdoc import rat_problems
 from .rats import course_slug
 from .sheets import surname_key
+from .views import home_page
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 MAX_FILE = 5 * 1024 * 1024

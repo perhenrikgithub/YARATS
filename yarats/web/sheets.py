@@ -105,6 +105,18 @@ class Sheets:
         return [st["sheet_id"] for st in Sheets.sections(states)[Section.FLAGGED.value]]
 
     @staticmethod
+    def next_flagged(states: list[dict], after: str = "", held: set[str] = frozenset()) -> str | None:
+        """The next flagged sheet that isn't finished, in review order after `after`
+        (wrapping round), preferring those nobody else has open (`held`); if the only ones
+        left are open elsewhere, the first of them. None when every flagged sheet is done."""
+        order = Sheets.flagged_order(states)
+        done = {st["sheet_id"] for st in states if st["status"] == Status.DONE.value}
+        start = order.index(after) + 1 if after in order else 0
+        left = [sid for sid in order[start:] + order[:start] if sid not in done]
+        free = [sid for sid in left if sid not in held]
+        return (free or left or [None])[0]
+
+    @staticmethod
     def progress(states: list[dict]) -> dict:
         count = {s: sum(st["status"] == s.value for st in states) for s in Status}
         flagged = [st for st in states if st["section"] == Section.FLAGGED.value]

@@ -79,6 +79,24 @@ class Uploads:
             time.sleep(0.05)
         raise TimeoutError(f"upload {upload_id} still reading after {timeout} s")
 
+    def summary(self, upload) -> dict:
+        """What a read upload held: sheets per RAT (title, count), back sides, pages that
+        couldn't be read, and pages set aside (sheets of another course or a closed RAT,
+        or a QR code that isn't one of this course's sheets)."""
+        pages = self.store.pages(upload_id=upload["id"])
+        per_rat: dict[str, int] = {}
+        for p in pages:
+            if p["outcome"] in ("sheet", "duplicate") and p["rat_id"]:
+                per_rat[p["rat_id"]] = per_rat.get(p["rat_id"], 0) + 1
+        rats = [{"id": rid, "title": (row["title"] if (row := self.store.rat(rid)) else rid), "sheets": n}
+                for rid, n in sorted(per_rat.items(), key=lambda kv: -kv[1])]
+        count = {o: sum(p["outcome"] == o for p in pages)
+                 for o in ("no_sheet", "unreadable", "unknown", "duplicate")}
+        closed = sum(p["outcome"] == "unknown" and "which is closed" in (p["message"] or "") for p in pages)
+        return {"rats": rats, "sheets": sum(per_rat.values()), "backs": count["no_sheet"],
+                "unreadable": count["unreadable"], "set_aside": count["unknown"], "closed": closed,
+                "duplicates": count["duplicate"]}
+
     # ---- reading -----------------------------------------------------------
     def _run(self) -> None:
         while True:

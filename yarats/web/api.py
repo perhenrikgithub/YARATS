@@ -7,7 +7,6 @@ from pydantic import BaseModel
 
 from .auth import csrf_protect, require_user, role_in
 from .context import ctx
-from .pages import upload_summary
 
 router = APIRouter(prefix="/api", dependencies=[Depends(csrf_protect)])
 
@@ -69,7 +68,7 @@ def uploads(request: Request, ids: str = ""):
         row = {"id": u["id"], "filename": u["filename"], "pages": u["pages"], "done": u["done"],
                "state": u["state"], "error": u["error"], "rats": [], "set_aside": 0}
         if u["state"] == "done":
-            s = upload_summary(c, u)
+            s = c.uploads.summary(u)
             row.update(rats=[r["id"] for r in s["rats"]], set_aside=s["set_aside"])
         out.append(row)
     return out

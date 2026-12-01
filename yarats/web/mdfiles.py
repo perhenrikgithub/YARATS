@@ -26,7 +26,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from ..ratmd import MarkdownError, from_markdown, split_title, template, to_markdown
 from .auth import csrf_protect
 from .context import ctx
-from .editor import MAX_IMAGE, _create, _other_numbers, doc_of, image_ext, images_dir
+from .ratdoc import MAX_IMAGE, create_draft, doc_of, image_ext, images_dir, other_numbers
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 MAX_UPLOAD = 60 * 1024 * 1024          # all the files of one import together
@@ -144,7 +144,7 @@ def import_one(c, course, user, bundle: Bundle, md: str) -> Result:
                     stored[ref] = (f"{secrets.token_hex(8)}.{ext}", data)
                 out["image"] = stored[ref][0]
         questions.append(out)
-    res.rat_id = _create(c, course, user, got.topic, questions, number=got.number, date=got.date)
+    res.rat_id = create_draft(c, course, user, got.topic, questions, number=got.number, date=got.date)
     if stored:
         folder = images_dir(c, res.rat_id)
         folder.mkdir(parents=True, exist_ok=True)
@@ -214,7 +214,7 @@ def markdown_template(request: Request, course_id: str):
     """A RAT to fill in: the course's next number, the syntax in comments, two questions."""
     c = ctx(request)
     course, _user = c.course(request, course_id, need="admin")
-    number = max(_other_numbers(c, course_id, ""), default=0) + 1
+    number = max(other_numbers(c, course_id, ""), default=0) + 1
     name = f"{course_id}-rat{number:02d}.md"
     return Response(template(number, f"{course['code']} {course['semester']}"),
                     media_type="text/markdown; charset=utf-8",

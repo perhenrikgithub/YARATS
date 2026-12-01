@@ -19,27 +19,19 @@ import csv
 import io
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 
-from .auth import can_create, csrf_protect, require_course, require_user, role_in
+from .auth import csrf_protect, require_course, require_user, role_in
 from .context import Context, ctx
-from .courses import DEFAULT_ICON, ICONS
 from .db import now
-from .editor import rat_problems
+from .ratdoc import rat_problems
 from .rats import RatView
-from .scores import course_scores
+from .results import course_scores
 from .status import Section, Status
 from .uploads import MAX_PDF, UploadError
+from .views import back, home_page, page
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
-
-
-def page(request: Request, c: Context, name: str, **values):
-    return c.templates.TemplateResponse(request, name, values)
-
-
-def back(url: str) -> RedirectResponse:
-    return RedirectResponse(url, status_code=303)
 
 
 @router.get("/favicon.ico", include_in_schema=False)
@@ -48,22 +40,6 @@ def favicon():
 
 
 # ---- courses and uploads ---------------------------------------------------------
-def home_page(request: Request, status: int = 200, **values) -> HTMLResponse:
-    """The home page: a card per course with what is left to do in its RATs, and
-    (site admins and course admins) the form for creating a course, open when `values` has `form`."""
-    c = ctx(request)
-    user = require_user(request)
-    roles = c.store.roles(user["id"])
-    courses = [co for co in c.store.courses() if user["site_admin"] or co["id"] in roles]
-    cards = [c.courses.card(co) for co in courses]
-    return c.templates.TemplateResponse(request, "home.html", {
-        "cards": [k for k in cards if not k["course"]["archived_at"]],
-        "archived": [k for k in cards if k["course"]["archived_at"]], "roles": roles, "active": "courses",
-        "icons": ICONS, "default_icon": DEFAULT_ICON,
-        "can_create": can_create(c.store, user), "form": None, "error": "", "note": "", "link": "",
-        **values}, status_code=status)
-
-
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
     return home_page(request)
@@ -107,25 +83,6 @@ def upload_pdfs(request: Request, course_id: str, files: list[UploadFile] = File
     return back(url + ("&error=" + " · ".join(errors) if errors else ""))
 
 
-def upload_summary(c: Context, upload) -> dict:
-    """What a read upload held: sheets per RAT (title, count), back sides, pages that
-    couldn't be read, and pages set aside (sheets of another course or a closed RAT,
-    or a QR code that isn't one of this course's sheets)."""
-    pages = c.store.pages(upload_id=upload["id"])
-    per_rat: dict[str, int] = {}
-    for p in pages:
-        if p["outcome"] in ("sheet", "duplicate") and p["rat_id"]:
-            per_rat[p["rat_id"]] = per_rat.get(p["rat_id"], 0) + 1
-    rats = [{"id": rid, "title": (v.rat.title if (v := c.rats.get(rid)) else rid), "sheets": n}
-            for rid, n in sorted(per_rat.items(), key=lambda kv: -kv[1])]
-    count = {o: sum(p["outcome"] == o for p in pages)
-             for o in ("no_sheet", "unreadable", "unknown", "duplicate")}
-    closed = sum(p["outcome"] == "unknown" and "which is closed" in (p["message"] or "") for p in pages)
-    return {"rats": rats, "sheets": sum(per_rat.values()), "backs": count["no_sheet"],
-            "unreadable": count["unreadable"], "set_aside": count["unknown"], "closed": closed,
-            "duplicates": count["duplicate"]}
-
-
 @router.get("/uploads", response_class=HTMLResponse)
 def uploads_page(request: Request, ids: str = "", error: str = ""):
     c = ctx(request)
@@ -133,7 +90,7 @@ def uploads_page(request: Request, ids: str = "", error: str = ""):
     wanted = {int(i) for i in ids.split(",") if i.strip().isdigit()}
     rows = [u for u in c.store.uploads() if (not wanted or u["id"] in wanted)
             and role_in(c.store, user, u["course_id"])]
-    summaries = {u["id"]: upload_summary(c, u) for u in rows if u["state"] == "done"}
+    summaries = {u["id"]: c.uploads.summary(u) for u in rows if u["state"] == "done"}
     one_course = len({u["course_id"] for u in rows}) == 1
     course = c.store.course(rows[0]["course_id"]) if one_course else None
     return page(request, c, "uploads.html", uploads=rows, ids=ids, error=error, summaries=summaries,
@@ -217,13 +174,9 @@ def review_next(request: Request, rat_id: str, after: str = ""):
     c = ctx(request)
     view = c.rat_for(request, rat_id)
     me = require_user(request)["id"]
-    states = view.sheets.states()
-    order = view.sheets.flagged_order(states)
-    done = {st["sheet_id"] for st in states if st["status"] == Status.DONE.value}
     held = {sid for sid, h in c.store.holds().items() if h["user_id"] != me}
-    start = order.index(after) + 1 if after in order else 0
-    left = [sid for sid in order[start:] + order[:start] if sid not in done]
-    for sid in [s for s in left if s not in held] + left:
+    sid = view.sheets.next_flagged(view.sheets.states(), after, held)
+    if sid:
         return back(f"/review/{sid}")
     return back(f"/rats/{view.id}?reviewed=1")
 

@@ -17,38 +17,12 @@ import io
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, Response
 
-from ..ratmd import split_title
 from .auth import csrf_protect
-from .context import Context, ctx
+from .context import ctx
 from .db import now
-from .status import Status
+from .results import course_scores
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
-
-
-def course_scores(c: Context, course_id: str) -> dict:
-    """{"rats": [{id, title, max, finished, sheets, stale}], "students": [{id, name, login,
-    team, cells: [points or None, ...]}], "any": bool, "stale": [titles]}."""
-    views = [v for v in c.rats.all(course_id) if v.state in ("printed", "closed")]
-    views.sort(key=lambda v: (c.store.rat(v.id)["number"] or split_title(v.rat.title)[0] or 0, v.rat.title))
-    rats, by_student = [], {}
-    for i, v in enumerate(views):
-        states = v.sheets.states()
-        row = c.store.rat(v.id)
-        changed, exported = row["scores_changed"], row["exported"]
-        rats.append({"id": v.id, "title": v.rat.title, "max": states[0]["max_points"] if states else 0,
-                     "finished": sum(s["status"] == Status.DONE.value for s in states), "sheets": len(states),
-                     "stale": bool(changed and exported and exported <= changed)})
-        for s in states:
-            st = s["student"]
-            entry = by_student.setdefault(st["id"], {"id": st["id"], "name": st["name"],
-                                                     "login": st["student_no"], "team": st["team"],
-                                                     "cells": [None] * len(views)})
-            entry["cells"][i] = s["points"] if s["status"] == Status.DONE.value else None
-    students = sorted(by_student.values(), key=lambda s: (s["name"].split()[-1].lower() if s["name"] else "",
-                                                          s["name"]))
-    return {"rats": rats, "students": students, "any": any(r["finished"] for r in rats),
-            "stale": [r["title"] for r in rats if r["stale"]]}
 
 
 @router.get("/courses/{course_id}/scores", response_class=HTMLResponse)

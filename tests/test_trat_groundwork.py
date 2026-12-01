@@ -1,4 +1,4 @@
-"""What the tRAT builds on (docs/trat-plan.md, part 1): a RAT is never read stale."""
+"""What the tRAT builds on (docs/trat-plan.md, part 1): a RAT is never read stale, and the review queue."""
 import json
 
 import pytest
@@ -12,6 +12,7 @@ from yarats.key import AnswerKey
 from yarats.layout import load_layout
 from yarats.ratfile import Student, load_rat
 from yarats.web.app import create_app
+from yarats.web.sheets import Sheets
 
 from .conftest import EXAMPLES, sign_in
 
@@ -44,3 +45,16 @@ def test_a_rat_changed_behind_the_sites_back_is_seen_at_once(site):
     c.store.save_rat_data(rid, data, "RAT 3 · Changed", None, None)
     assert c.rats.get(rid).rat.title == "RAT 3 · Changed"
     assert c.rats.of_sheet(site["sheets"]["s3"]).id == rid and c.rats.of_sheet("ZZZZZZZZZ") is None
+
+
+# ---- the review queue ------------------------------------------------------------------
+def test_next_flagged_sheet():
+    def st(sid, name, status="needs_ta"):
+        return {"sheet_id": sid, "student": {"name": name}, "section": "flagged", "status": status}
+    states = [st("A", "Ann Aas"), st("B", "Bo Berg", "done"), st("C", "Cy Cruz"), st("D", "Di Dahl")]
+    assert Sheets.next_flagged(states) == "A"
+    assert Sheets.next_flagged(states, after="A") == "C"                    # B is done
+    assert Sheets.next_flagged(states, after="D") == "A"                    # round again
+    assert Sheets.next_flagged(states, after="A", held={"C"}) == "D"        # C is open elsewhere
+    assert Sheets.next_flagged(states, held={"A", "C", "D"}) == "A"         # all open elsewhere: the first
+    assert Sheets.next_flagged([st("B", "Bo Berg", "done")]) is None
