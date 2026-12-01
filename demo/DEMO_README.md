@@ -277,7 +277,9 @@ any order, upside down, with backs.*
   - The first column is each student's **Total**. Click *Student*, *Team* or *Total* to
     sort, and again to sort the other way. Then a column per RAT, and in each
     cell the student's **iRAT**, **tRAT** and the RAT's **total**: 70 % iRAT and 30 %
-    tRAT. (Lars, as admin, can change the weighting at the top.)
+    tRAT. (Lars, as admin, has a **cogwheel** there: the weighting, and *the best n
+    RATs count*, so a student's worst RATs can be left out of their total; those cells
+    are greyed out in their row.)
   - A RAT that isn't ready is greyed out and says why: RAT 2 has sheets not finished,
     RAT 3 has nothing scanned. Greyed-out RATs aren't in the totals.
   - **Download scores (CSV)** has only the ready RATs.
