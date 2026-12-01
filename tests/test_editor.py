@@ -305,7 +305,7 @@ def test_scoring_another_option_or_not_counted(built):
     assert points(built, rat_id) == {"s1": (3, 3), "s2": (2, 3), "s3": (2, 3)}
     course_csv = c.get(f"/courses/{COURSE}/scores.csv").text                      # sent to Canvas
     header, *rows = course_csv.strip().splitlines()
-    assert header.startswith("student_id,name,login,team,RAT") and header.endswith("(of 3)")
+    assert header == "student_id,name,login,team,iRAT 1 (of 3)"                # the tRAT: not held
     assert len(rows) == 3
     url = f"/api/rats/{rat_id}/scoring"
     assert c.post(url, json={"question": "q01", "accepted": ["b", "c"]}).status_code == 422   # no reason

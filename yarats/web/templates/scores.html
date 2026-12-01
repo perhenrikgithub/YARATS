@@ -3,10 +3,11 @@
 {% block content %}
 <div class="pagehead"><div>
   <h1>Scores</h1>
-  <p class="meta">Every RAT with sheets, every student. A score shows once the sheet is finished.</p></div>
+  <p class="meta">Every RAT with sheets, every student. A greyed-out column isn't in the download yet: hover it, or read
+    its header, to see why. An iRAT is in once every sheet is finished, a tRAT once it is closed.</p></div>
   {% if any %}<a class="btn primary" href="/courses/{{ course.id }}/scores.csv" download>
     <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download scores (CSV)</a>
-  {% else %}<span class="tip" tabindex="0" data-tip="No finished sheets yet: there is nothing to download.">
+  {% else %}<span class="tip" tabindex="0" data-tip="No RAT is ready yet (every sheet finished, or a tRAT closed): there is nothing to download.">
     <button class="btn" type="button" disabled><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download
       scores (CSV)</button></span>{% endif %}
 </div>
@@ -17,11 +18,18 @@
 <div class="card scroll">
 <table class="scoretable">
   <thead><tr><th>Student</th><th>Team</th>
-    {% for r in rats %}<th><a href="/rats/{{ r.id }}">{{ r.title }}</a><small>of {{ r.max }} · {{ r.finished }}/{{ r.sheets }} finished</small></th>{% endfor %}</tr></thead>
+    {% for col in columns %}<th class="{{ col.kind }}{{ ' out' if not col.included }}"
+        title="{{ col.title }}{% if not col.included %}: not in the download. {{ col.why }}.{% endif %}"><a href="/rats/{{ col.rat }}{{ '/trat' if col.kind == 'trat' }}">{{ col.label }}</a>
+      <small>{% if col.topic %}{{ col.topic }} · {% endif %}of {{ col.max }} · {{ col.finished }}/{{ col.sheets }} {{ 'scored' if col.kind == 'trat' else 'finished' }}</small>
+      {% if not col.included %}<small class="why"><i class="fa-solid fa-circle-minus" aria-hidden="true"></i> {{ col.why }}</small>{% endif %}
+      {% if role == "admin" and col.kind == "irat" %}{% set r = rats|selectattr("id", "equalto", col.rat)|first %}
+      <form method="post" action="/rats/{{ col.rat }}/in-scores"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="include" value="{{ 0 if r.in_scores else 1 }}">
+        <button class="linkbtn" type="submit">{{ 'Leave out' if r.in_scores else 'Take back in' }}</button></form>{% endif %}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for s in students %}
     <tr><td>{{ s.name }}</td><td>{{ s.team or "" }}</td>
-      {% for p in s.cells %}<td class="num">{{ p if p is not none else "" }}</td>{% endfor %}</tr>
+      {% for p in s.cells %}<td class="num{{ ' out' if not columns[loop.index0].included }}">{{ p if p is not none else "" }}</td>{% endfor %}</tr>
   {% endfor %}
   </tbody>
 </table>

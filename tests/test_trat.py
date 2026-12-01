@@ -16,6 +16,7 @@ from yarats.layout import load_layout
 from yarats.ratfile import RatFileError, Student, load_rat
 from yarats.trat import grade_card, plan_card
 from yarats.web.app import create_app
+from yarats.web.results import course_scores
 from yarats.web.trat import card_of, digest, new_credentials
 from yarats.web.workflow import stage
 
@@ -218,6 +219,19 @@ def test_the_staff_fix_cards_and_set_scores(site):
     assert c.store.audit("trat_score", f"{rid}/s2")[0]["new"] == "1: sat with team 2"
     staff.post(f"/rats/{rid}/trat/score", data={"student_id": "s2", "points": ""})   # back to the team's
     assert c.trat.student_scores(view, view.sheets.states())["s2"]["points"] == 1
+
+    table = course_scores(c, site["course"])
+    cols = [(col["label"], col["max"], col["included"], col["why"]) for col in table["columns"]]
+    assert cols == [("iRAT 3", 10, False, "3 of 4 sheets not finished yet"), ("tRAT 3", 10, True, None)]
+    assert {s["id"]: s["cells"][1] for s in table["students"]} == {"s1": 0, "s2": 1, "s3": 1, "s4": 0}
+    csv = staff.get(f"/courses/{site['course']}/scores.csv").text.splitlines()
+    assert csv[0] == "student_id,name,login,team,tRAT 3 (of 10)"         # only what is ready
+    assert "not finished yet" in staff.get(f"/courses/{site['course']}/scores").text
+    staff.post(f"/rats/{rid}/in-scores", data={"include": "0"})          # left out by hand
+    table = course_scores(c, site["course"])
+    assert [col["why"] for col in table["columns"]] == ["Left out by hand"] * 2 and not table["any"]
+    csv = staff.get(f"/courses/{site['course']}/scores.csv").text.splitlines()
+    assert csv[0] == "student_id,name,login,team"
 
 
 def test_cancelling_the_trat_counts_the_irat(site):
