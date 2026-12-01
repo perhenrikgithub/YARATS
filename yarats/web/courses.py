@@ -55,16 +55,16 @@ class Courses:
         self._timer: threading.Timer | None = None
 
     # ---- archiving and deleting ------------------------------------------------
-    def schedule(self, course_id: str, action: str) -> str:
+    def schedule(self, course_id: str, action: str, user: int | None = None) -> str:
         """Ask for a course to be archived or deleted; returns when (UTC, ISO)."""
         if action not in ACTIONS:
             raise ValueError(action)
         at = (datetime.now(timezone.utc) + END_AFTER).isoformat(timespec="seconds")
-        self.store.update_course(course_id, end_action=action, end_at=at)
+        self.store.update_course(course_id, user, end_action=action, end_at=at)
         return at
 
-    def keep(self, course_id: str) -> None:
-        self.store.update_course(course_id, end_action=None, end_at=None)
+    def keep(self, course_id: str, user: int | None = None) -> None:
+        self.store.update_course(course_id, user, end_action=None, end_at=None)
 
     def run_due(self) -> list[tuple[str, str]]:
         """Archive or delete the courses whose time has come; returns (id, action)."""

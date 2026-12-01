@@ -297,7 +297,7 @@ def delete_rat(request: Request, rat_id: str):
     view = c.rat_for(request, rat_id, need="admin")
     if view.state != "draft":
         raise HTTPException(409, "Only a RAT without sheets can be deleted")
-    for build_id in c.store.delete_rat(rat_id):
+    for build_id in c.store.delete_rat(rat_id, require_user(request)["id"]):
         shutil.rmtree(c.builds.folder / str(build_id), ignore_errors=True)
     shutil.rmtree(images_dir(c, rat_id), ignore_errors=True)
     return RedirectResponse(f"/courses/{view.course_id}", status_code=303)

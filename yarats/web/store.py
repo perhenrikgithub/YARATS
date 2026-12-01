@@ -2,7 +2,11 @@
 
 Rows come back as read-only mappings: row["field"]. Writes run in a transaction
 under one lock (SQLite has one writer; several TAs and the upload worker share it).
-Every change to an answer or a sheet's state goes into `changes`, with the user.
+Every change to an answer or a sheet's state goes into `changes`, with the user; a
+RAT's text and scoring into `rat_changes` (log_rat_change); everything else that
+staff change (courses, accounts, roles, the roster, RATs deleted or closed) into
+`audit`. The write methods take the user who made the change (None: the command
+line, or the site itself).
 """
 from __future__ import annotations
 
@@ -25,6 +29,7 @@ A, S, SH, CH = T["answers"], T["scans"], T["sheets"], T["changes"]
 UP, PG, NS, RA, ST, US, BU, HO = (T["uploads"], T["pages"], T["no_sheet"], T["rats"], T["students"],
                                   T["users"], T["builds"], T["review_holds"])
 CO, CS, IN, EN, RC = T["courses"], T["course_staff"], T["invites"], T["enrollments"], T["rat_changes"]
+AU = T["audit"]
 Row = RowMapping
 
 
@@ -53,6 +58,34 @@ class Store:
         c.execute(insert(CH).values(sheet_id=sheet_id, position=position, old=old, new=new, source=source,
                                     at=at, user_id=user))
 
+    @staticmethod
+    def _audit(c, what: str, key: str, field: str | None, old, new, user: int | None) -> None:
+        def text(v):
+            return None if v is None else str(v)
+        c.execute(insert(AU).values(at=now(), user_id=user, what=what, key=key, field=field,
+                                    old=text(old), new=text(new)))
+
+    def _update_logged(self, c, table, what: str, key: str, where, fields: dict, user: int | None,
+                       hidden: tuple[str, ...] = ()) -> None:
+        """Update one row and log each field that changes (`hidden` ones as "(changed)")."""
+        before = c.execute(select(table).where(where)).mappings().first()
+        c.execute(update(table).where(where).values(**fields))
+        for f, new in fields.items():
+            old = before[f] if before is not None else None
+            if old != new:
+                if f in hidden:                      # a password hash: say that it changed, not what to
+                    old, new = ("(set)" if old else None), "(changed)"
+                self._audit(c, what, key, f, old, new, user)
+
+    def audit(self, what: str | None = None, key: str | None = None) -> list[Row]:
+        """The audit log, newest first, with who made each change (`name`)."""
+        q = select(AU, US.c.name).outerjoin(US, US.c.id == AU.c.user_id).order_by(AU.c.id.desc())
+        if what:
+            q = q.where(AU.c.what == what)
+        if key:
+            q = q.where(AU.c.key == key)
+        return self._all(q)
+
     # ---- courses -----------------------------------------------------------------
     def courses(self) -> list[Row]:
         return self._all(select(CO).order_by(CO.c.code, CO.c.semester.desc()))
@@ -61,15 +94,16 @@ class Store:
         return self._one(select(CO).where(CO.c.id == course_id))
 
     def add_course(self, course_id: str, code: str, semester: str = "", name: str = "", institution: str = "",
-                   programme: str = "", icon: str = "book") -> None:
+                   programme: str = "", icon: str = "book", user: int | None = None) -> None:
         with self._write() as c:
             c.execute(insert(CO).values(id=course_id, code=code, semester=semester, name=name,
                                         institution=institution, programme=programme, icon=icon,
                                         created=now()))
+            self._audit(c, "course", course_id, None, None, f"created: {code} {semester}".strip(), user)
 
-    def update_course(self, course_id: str, **fields) -> None:
+    def update_course(self, course_id: str, user: int | None = None, **fields) -> None:
         with self._write() as c:
-            c.execute(update(CO).where(CO.c.id == course_id).values(**fields))
+            self._update_logged(c, CO, "course", course_id, CO.c.id == course_id, fields, user)
 
     def courses_due(self) -> list[Row]:
         """Courses whose archiving or deletion time has come."""
@@ -112,6 +146,7 @@ class Store:
         everything about its students (_clear_course). Staff keep their roles."""
         with self._write() as c:
             self._clear_course(c, course_id)
+            self._audit(c, "course", course_id, None, None, "archived", None)
             c.execute(update(RA).where(RA.c.course_id == course_id).values(state="archived"))
             c.execute(update(CO).where(CO.c.id == course_id).values(
                 archived_at=now(), end_action=None, end_at=None))
@@ -125,6 +160,7 @@ class Store:
             c.execute(delete(RA).where(RA.c.course_id == course_id))
             c.execute(delete(CS).where(CS.c.course_id == course_id))
             c.execute(delete(CO).where(CO.c.id == course_id))
+            self._audit(c, "course", course_id, None, "the course and everything in it", "deleted", None)
 
     # ---- users and staff -----------------------------------------------------------
     def users(self) -> list[Row]:
@@ -137,15 +173,19 @@ class Store:
         return self._one(select(US).where(func.lower(US.c.email) == email.strip().lower()))
 
     def add_user(self, email: str, name: str, password_hash: str | None = None,
-                 site_admin: bool = False) -> int:
+                 site_admin: bool = False, by: int | None = None) -> int:
         values = dict(email=email.strip().lower(), name=name.strip(), password_hash=password_hash,
                       site_admin=site_admin, active=True, created=now())
         with self._write() as c:
-            return c.execute(insert(US).values(**values)).inserted_primary_key[0]
+            uid = c.execute(insert(US).values(**values)).inserted_primary_key[0]
+            self._audit(c, "user", str(uid), None, None,
+                        f"created: {values['email']}" + (" (site admin)" if site_admin else ""), by)
+            return uid
 
-    def update_user(self, user_id: int, **fields) -> None:
+    def update_user(self, user_id: int, by: int | None = None, **fields) -> None:
         with self._write() as c:
-            c.execute(update(US).where(US.c.id == user_id).values(**fields))
+            self._update_logged(c, US, "user", str(user_id), US.c.id == user_id, fields, by,
+                                hidden=("password_hash",))
 
     def roles(self, user_id: int) -> dict[str, str]:
         """Course id -> the user's role there ("admin" or "ta")."""
@@ -156,12 +196,16 @@ class Store:
         return self._all(select(US, CS.c.role).join(CS, CS.c.user_id == US.c.id)
                          .where(CS.c.course_id == course_id).order_by(CS.c.role, US.c.name))
 
-    def set_role(self, course_id: str, user_id: int, role: str | None) -> None:
+    def set_role(self, course_id: str, user_id: int, role: str | None, by: int | None = None) -> None:
         """Add someone to a course's staff, change their role, or (None) remove them."""
         with self._write() as c:
+            mine = (CS.c.course_id == course_id) & (CS.c.user_id == user_id)
+            old = c.execute(select(CS.c.role).where(mine)).scalar()
             c.execute(delete(CS).where(CS.c.course_id == course_id, CS.c.user_id == user_id))
             if role:
                 c.execute(insert(CS).values(course_id=course_id, user_id=user_id, role=role))
+            if old != role:
+                self._audit(c, "staff", f"{course_id}/{user_id}", "role", old, role, by)
 
     def add_invite(self, token_hash: str, user_id: int, expires: str, by: int | None) -> None:
         with self._write() as c:
@@ -174,7 +218,8 @@ class Store:
     def use_invites(self, user_id: int, password_hash: str) -> None:
         """Set a password from an invite link; every link of that user stops working."""
         with self._write() as c:
-            c.execute(update(US).where(US.c.id == user_id).values(password_hash=password_hash))
+            self._update_logged(c, US, "user", str(user_id), US.c.id == user_id,
+                                {"password_hash": password_hash}, user_id, hidden=("password_hash",))
             c.execute(delete(IN).where(IN.c.user_id == user_id))
 
     # ---- students ----------------------------------------------------------------
@@ -185,14 +230,28 @@ class Store:
             .where(EN.c.course_id == course_id))}
 
     def save_students(self, course_id: str, students: Iterable[RosterStudent],
-                      deactivate_others: bool = False) -> None:
+                      deactivate_others: bool = False, user: int | None = None) -> None:
         """Add or update a course's students (matched on id) and their teams. With
         deactivate_others, students not in the list are marked as having left the
-        course (kept: their sheets and scores stay)."""
+        course (kept: their sheets and scores stay). What changes is logged."""
         at = now()
         students = list(students)
         with self._write() as c:
+            before = {r["id"]: r for r in c.execute(
+                select(ST, EN.c.team, EN.c.active).join(EN, EN.c.student_id == ST.c.id)
+                .where(EN.c.course_id == course_id)).mappings()}
             for s in students:
+                key = f"{course_id}/{s.id}"
+                old = before.get(s.id)
+                if old is None:
+                    self._audit(c, "enrollment", key, None, None, f"joined: {s.name}, team {s.team or '-'}",
+                                user)
+                else:
+                    for field, was, now_ in (("name", old["name"], s.name),
+                                             ("login", old["login"], s.student_no or ""),
+                                             ("team", old["team"], s.team), ("active", old["active"], True)):
+                        if was != now_:
+                            self._audit(c, "enrollment", key, field, was, now_, user)
                 c.execute(upsert(ST).values(id=s.id, name=s.name, login=s.student_no or "", updated=at)
                           .on_conflict_do_update(index_elements=["id"], set_={
                               "name": s.name, "login": s.student_no or "", "updated": at}))
@@ -201,8 +260,11 @@ class Store:
                           .on_conflict_do_update(index_elements=["course_id", "student_id"], set_={
                               "team": s.team, "active": True, "updated": at}))
             if deactivate_others:
-                c.execute(update(EN).where(EN.c.course_id == course_id,
-                                           EN.c.student_id.not_in([s.id for s in students]))
+                ids = {s.id for s in students}
+                for sid, old in before.items():
+                    if sid not in ids and old["active"]:
+                        self._audit(c, "enrollment", f"{course_id}/{sid}", "active", True, False, user)
+                c.execute(update(EN).where(EN.c.course_id == course_id, EN.c.student_id.not_in(ids))
                           .values(active=False, updated=at))
 
     # ---- RATs, builds and answer keys -------------------------------------------
@@ -289,21 +351,23 @@ class Store:
             c.execute(update(RA).where(RA.c.id == rat_id).values(state="draft"))
             return builds
 
-    def delete_rat(self, rat_id: str) -> list[int]:
+    def delete_rat(self, rat_id: str, user: int | None = None) -> list[int]:
         """Remove a RAT that has no sheets (a draft) and its builds; returns the build ids."""
         with self._write() as c:
             if c.execute(select(SH.c.sheet_id).where(SH.c.rat_id == rat_id).limit(1)).first():
                 raise ValueError(f"RAT {rat_id} has sheets")
+            title = c.execute(select(RA.c.title).where(RA.c.id == rat_id)).scalar()
+            self._audit(c, "rat", rat_id, None, title, "deleted (a draft)", user)
             builds = [r[0] for r in c.execute(select(BU.c.id).where(BU.c.rat_id == rat_id))]
             c.execute(delete(BU).where(BU.c.rat_id == rat_id))
             c.execute(delete(RC).where(RC.c.rat_id == rat_id))
             c.execute(delete(RA).where(RA.c.id == rat_id))
             return builds
 
-    def set_rat_state(self, rat_id: str, state: str) -> None:
+    def set_rat_state(self, rat_id: str, state: str, user: int | None = None) -> None:
         with self._write() as c:
-            c.execute(update(RA).where(RA.c.id == rat_id).values(
-                state=state, closed_at=now() if state == "closed" else None))
+            self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id,
+                                {"state": state, "closed_at": now() if state == "closed" else None}, user)
 
     def new_build(self, rat_id: str, layout: str, user: int | None = None) -> int:
         with self._write() as c:
@@ -343,13 +407,16 @@ class Store:
             for s in key.sheets:
                 c.execute(insert(SH).values(
                     sheet_id=s.sheet_id, rat_id=key.rat_id, build_id=build_id, student_id=s.student.id,
-                    qr=s.qr, seed=str(s.seed), layout=key.layout,
+                    qr=s.qr, seed=str(s.seed), layout=key.layout, team=s.student.team,
                     questions=json.dumps([{"position": q.position, "question_id": q.question_id,
                                            "options": q.options} for q in s.questions])))
 
     def answer_key(self, rat_id: str) -> AnswerKey:
-        """A RAT's answer key, with each student's team in the RAT's course."""
-        rows = self._all(select(SH, ST.c.name, ST.c.login, EN.c.team)
+        """A RAT's answer key, each student with the team printed on their sheet (sheets
+        from before that was kept: their team in the course now)."""
+        rows = self._all(select(SH.c.sheet_id, SH.c.qr, SH.c.student_id, SH.c.seed, SH.c.layout,
+                                SH.c.questions, ST.c.name, ST.c.login,
+                                func.coalesce(SH.c.team, EN.c.team).label("team"))
                          .join(ST, ST.c.id == SH.c.student_id).join(RA, RA.c.id == SH.c.rat_id)
                          .outerjoin(EN, (EN.c.student_id == SH.c.student_id)
                                     & (EN.c.course_id == RA.c.course_id))
@@ -405,8 +472,8 @@ class Store:
         `finals` gives it. A sheet marked without a scan (no_sheet) loses that mark."""
         at = now()
         finals = finals or {}
-        old = self.answers(sheet_id)
         with self._write() as c:
+            old = {r["position"]: r for r in c.execute(select(A).where(A.c.sheet_id == sheet_id)).mappings()}
             scan_id = c.execute(insert(S).values(sheet_id=sheet_id, created=at, image=image, markers=markers,
                                                  page_id=page_id, blank=blank, confirmed=confirmed,
                                                  user_id=user)).inserted_primary_key[0]

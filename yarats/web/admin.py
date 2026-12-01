@@ -82,13 +82,13 @@ def add_staff(request: Request, course_id: str, email: str = Form(""), name: str
     if person is None:
         if not name:
             return _staff_page(request, course_id, 422, error="Give the person's name too.")
-        uid = c.store.add_user(email, name)
+        uid = c.store.add_user(email, name, by=me["id"])
         link = new_invite(c.store, uid, me["id"])
         note = f"{name} has an account now. Send them this link to set a password (valid 7 days):"
     else:
         uid = person["id"]
         note = f"{person['name']} already has an account and can sign in."
-    c.store.set_role(course_id, uid, role)
+    c.store.set_role(course_id, uid, role, by=me["id"])
     return _staff_page(request, course_id, link=link and str(request.base_url).rstrip("/") + link, note=note)
 
 
@@ -105,7 +105,7 @@ def change_staff(request: Request, course_id: str, user_id: int, role: str = For
     if role != "admin" and _admins(c, course_id) == [user_id]:
         return _staff_page(request, course_id, 409, error="A course needs at least one admin. Make someone "
                            "else admin first.")
-    c.store.set_role(course_id, user_id, None if role == "remove" else role)
+    c.store.set_role(course_id, user_id, None if role == "remove" else role, by=me["id"])
     return RedirectResponse(f"/courses/{course_id}/staff", status_code=303)
 
 
@@ -197,7 +197,7 @@ def roster_preview(request: Request, course_id: str, roster: UploadFile = File(.
 @router.post("/courses/{course_id}/students/apply")
 def roster_apply(request: Request, course_id: str, token: str = Form(...)):
     c = ctx(request)
-    c.course(request, course_id, need="admin")
+    _course, me = c.course(request, course_id, need="admin")
     pending = _pending(c, token)
     if not pending.is_file():
         return _students_page(request, course_id, 410,
@@ -206,7 +206,8 @@ def roster_apply(request: Request, course_id: str, token: str = Form(...)):
     pending.unlink()
     if data["course"] != course_id:
         raise HTTPException(404, "Not found")
-    c.store.save_students(course_id, [Student(**s) for s in data["students"]], deactivate_others=True)
+    c.store.save_students(course_id, [Student(**s) for s in data["students"]], deactivate_others=True,
+                          user=me["id"])
     return RedirectResponse(f"/courses/{course_id}/students", status_code=303)
 
 
@@ -235,22 +236,23 @@ def create_course(request: Request, code: str = Form(""), semester: str = Form("
                          error="Give the course code and the semester, e.g. TTM4100 and 2027V.")
     if c.store.course(cid):
         return home_page(request, 409, form=form, error=f"{code} {semester} exists already.")
-    c.store.add_course(cid, code, semester, name.strip(), icon=icon if icon in ICONS else DEFAULT_ICON)
+    c.store.add_course(cid, code, semester, name.strip(), icon=icon if icon in ICONS else DEFAULT_ICON,
+                       user=me["id"])
     link, note = "", f"{code} {semester} is created."
     email = admin_email.strip().lower() if me["site_admin"] else me["email"]
     if not me["site_admin"]:
-        c.store.set_role(cid, me["id"], "admin")
+        c.store.set_role(cid, me["id"], "admin", by=me["id"])
         note += " You are its admin."
     elif email:
         person = c.store.user_by_email(email)
         if person is None:
-            uid = c.store.add_user(email, tidy_name(admin_name) or email)
+            uid = c.store.add_user(email, tidy_name(admin_name) or email, by=me["id"])
             link = str(request.base_url).rstrip("/") + new_invite(c.store, uid, me["id"])
             note += f" Send {tidy_name(admin_name) or email} this link to set a password (valid 7 days):"
         else:
             uid = person["id"]
             note += f" {person['name']} is its admin."
-        c.store.set_role(cid, uid, "admin")
+        c.store.set_role(cid, uid, "admin", by=me["id"])
     return home_page(request, link=link, note=note)
 
 
@@ -258,21 +260,21 @@ def create_course(request: Request, code: str = Form(""), semester: str = Form("
 def archive_course(request: Request, course_id: str):
     """The course's admins: archived END_AFTER from now (its RATs kept, its students' data gone)."""
     c = ctx(request)
-    course, _user = c.course(request, course_id, need="admin")
+    course, me = c.course(request, course_id, need="admin")
     if course["archived_at"]:
         raise HTTPException(409, "The course is archived already")
-    c.courses.schedule(course_id, "archive")
+    c.courses.schedule(course_id, "archive", me["id"])
     return RedirectResponse(f"/courses/{course_id}", status_code=303)
 
 
 @router.post("/courses/{course_id}/delete")
 def delete_course(request: Request, course_id: str):
     """Site admins: the course and everything in it is deleted END_AFTER from now."""
-    require_site_admin(request)
+    me = require_site_admin(request)
     c = ctx(request)
     if c.store.course(course_id) is None:
         raise HTTPException(404, "Not found")
-    c.courses.schedule(course_id, "delete")
+    c.courses.schedule(course_id, "delete", me["id"])
     return RedirectResponse(f"/courses/{course_id}", status_code=303)
 
 
@@ -280,8 +282,8 @@ def delete_course(request: Request, course_id: str):
 def keep_course(request: Request, course_id: str):
     """Undo archiving or deleting that hasn't happened yet (site admins and the course's admins)."""
     c = ctx(request)
-    c.course(request, course_id, need="admin", allow_archived=True)
-    c.courses.keep(course_id)
+    _course, me = c.course(request, course_id, need="admin", allow_archived=True)
+    c.courses.keep(course_id, me["id"])
     return RedirectResponse(f"/courses/{course_id}", status_code=303)
 
 

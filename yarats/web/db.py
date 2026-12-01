@@ -24,7 +24,9 @@ Tables
                   scan images deleted)
     builds        each time a RAT's sheets were built: layout, PDF file, state
     sheets        the answer key: per printed sheet, its RAT, student, seed and the
-                  question and option order (JSON, as in key.KeySheet)
+                  question and option order (JSON, as in key.KeySheet), and the team
+                  printed on it: the student's team for that RAT, whatever later
+                  rosters say
     scans         one row per scanned page that held a sheet (newest per sheet is the
                   current one). `image` names its image files, kept until the RAT is
                   closed. `blank`: no mark anywhere on the sheet. `confirmed`: finished
@@ -37,6 +39,10 @@ Tables
     changes       every change to an answer or a sheet, with who and when (FR16)
     rat_changes   every change to a RAT after its sheets were built: text fixes and
                   scoring adjustments, with who, when and (scoring) why
+    audit         every other change (FR16): courses, accounts, staff roles, the
+                  roster, RATs deleted or closed. `what` and `key` name the thing
+                  ("course" "ttm4100-2027v", "staff" "ttm4100-2027v/3", "enrollment"
+                  "ttm4100-2027v/<student id>"), `field` what changed, old and new
     uploads       one per uploaded PDF, in a course: file name, pages, how many are
                   read, state
     pages         one per page of an upload: its outcome (yarats.scan.pdf), sheet id,
@@ -170,6 +176,18 @@ class RatChange(Base):
     reason = Column(Text)
 
 
+class Audit(Base):
+    __tablename__ = "audit"
+    id = Column(Integer, primary_key=True)
+    at = Column(String, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"))     # none: the command line or the site itself
+    what = Column(String, nullable=False)                 # course, user, staff, enrollment, rat
+    key = Column(String, nullable=False, index=True)
+    field = Column(String)                                # none: the thing was created or removed
+    old = Column(Text)
+    new = Column(Text)
+
+
 class Build(Base):
     __tablename__ = "builds"
     id = Column(Integer, primary_key=True)
@@ -192,6 +210,7 @@ class Sheet(Base):
     seed = Column(String, nullable=False)                 # 64-bit, kept as text
     layout = Column(String, nullable=False)
     questions = Column(Text, nullable=False)              # JSON: [{position, question_id, options}]
+    team = Column(String)                                 # as printed on the sheet
 
 
 class Scan(Base):

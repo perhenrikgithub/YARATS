@@ -135,7 +135,7 @@ class Rats:
         self.import_key(key)
         return self.get(rat.id)
 
-    def close(self, rat_id: str) -> None:
+    def close(self, rat_id: str, user: int | None = None) -> None:
         """Scores are final: delete the RAT's scan images, and uploaded PDFs that hold
         nothing of an open RAT any more. Answers, readings and the change log stay."""
         sheets, pages = self.store.rat_images(rat_id)
@@ -146,7 +146,7 @@ class Rats:
             if p["image"]:
                 self.media.delete(p["image"])
         self.store.forget_page_images(p["id"] for p in pages)
-        self.store.set_rat_state(rat_id, "closed")
+        self.store.set_rat_state(rat_id, "closed", user)
         for upload_id in {p["upload_id"] for p in pages}:
             if not self.store.open_upload_rats(upload_id):
                 (self.uploads_dir / f"{upload_id}.pdf").unlink(missing_ok=True)

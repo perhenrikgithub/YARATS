@@ -14,7 +14,9 @@ from .status import Status
 
 def course_scores(c: Context, course_id: str) -> dict:
     """{"rats": [{id, title, max, finished, sheets, stale}], "students": [{id, name, login,
-    team, cells: [points or None, ...]}], "any": bool, "stale": [titles]}."""
+    team, cells: [points or None, ...]}], "any": bool, "stale": [titles]}. A student's team is
+    the one they have now (each RAT keeps the team printed on its sheets)."""
+    roster = c.store.enrollments(course_id)
     views = [v for v in c.rats.all(course_id) if v.state in ("printed", "closed")]
     views.sort(key=lambda v: (v.row["number"] or split_title(v.rat.title)[0] or 0, v.rat.title))
     rats, by_student = [], {}
@@ -27,7 +29,9 @@ def course_scores(c: Context, course_id: str) -> dict:
         for s in states:
             st = s["student"]
             entry = by_student.setdefault(st["id"], {"id": st["id"], "name": st["name"],
-                                                     "login": st["student_no"], "team": st["team"],
+                                                     "login": st["student_no"],
+                                                     "team": roster[st["id"]]["team"] if st["id"] in roster
+                                                     else st["team"],
                                                      "cells": [None] * len(views)})
             entry["cells"][i] = s["points"] if s["status"] == Status.DONE.value else None
     students = sorted(by_student.values(), key=lambda s: (s["name"].split()[-1].lower() if s["name"] else "",

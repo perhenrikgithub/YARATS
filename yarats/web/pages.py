@@ -188,7 +188,7 @@ def close_rat(request: Request, rat_id: str):
     view = c.rat_for(request, rat_id, need="admin")
     if view.state != "printed":
         raise HTTPException(409, "Only a RAT with printed sheets can be closed")
-    c.rats.close(view.id)
+    c.rats.close(view.id, require_user(request)["id"])
     return back(f"/courses/{view.course_id}")
 
 
