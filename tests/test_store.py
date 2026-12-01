@@ -51,7 +51,8 @@ def test_answer_key_round_trip(store):
     assert k.sheets[0].seed == 2**64 - 1                     # 64-bit seeds survive (stored as text)
     assert k.sheets[0].questions[0].options == ["b", "a", "c", "d"]
     assert k.sheets[1].student.name == "Student 1" and k.layout == "v2"
-    assert store.sheet_rats() == {"AAAAAAAAA": "rat1", "BBBBBBBBB": "rat1", "CCCCCCCCC": "rat2"}
+    assert [store.rat_of_sheet(s) for s in ("AAAAAAAAA", "BBBBBBBBB", "CCCCCCCCC", "ZZZZZZZZZ")] == [
+        "rat1", "rat1", "rat2", None]
 
 
 def test_bulk_queries_match_the_per_sheet_ones(store):

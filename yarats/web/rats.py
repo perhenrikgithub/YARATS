@@ -1,6 +1,6 @@
 """The RATs, from the database: each belongs to a course and has its RAT file,
-answer key and sheet states (Sheets). Kept in memory and reloaded when a RAT or
-its key changes.
+answer key and sheet states (Sheets). Read fresh on every call (about 2 ms for a
+class of 100): there is no cache to fall behind a change.
 
     draft     the RAT exists, no sheets built yet
     printed   sheets built (answer key stored): scanning and review
@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import re
-import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,43 +51,22 @@ class RatView:
 class Rats:
     def __init__(self, store: Store, media: Media, uploads_dir: Path):
         self.store, self.media, self.uploads_dir = store, media, uploads_dir
-        self._lock = threading.Lock()
-        self._cache: dict[str, RatView] = {}
-        self._sheet_rat: dict[str, str] | None = None
 
     # ---- reading -----------------------------------------------------------
-    def changed(self, rat_id: str | None = None) -> None:
-        """Forget what is cached (after a RAT, its key or its state changed)."""
-        with self._lock:
-            if rat_id is None:
-                self._cache.clear()
-            else:
-                self._cache.pop(rat_id, None)
-            self._sheet_rat = None
-
     def get(self, rat_id: str) -> RatView | None:
-        with self._lock:
-            if rat_id in self._cache:
-                return self._cache[rat_id]
         row = self.store.rat(rat_id)
         if row is None:
             return None
         rat = parse_rat(json.loads(row["data"]))
         key = self.store.answer_key(rat_id)
-        view = RatView(row, rat, key, Sheets(rat, key, self.store, self.media))
-        with self._lock:
-            self._cache[rat_id] = view
-        return view
+        return RatView(row, rat, key, Sheets(rat, key, self.store, self.media))
 
     def all(self, course_id: str | None = None) -> list[RatView]:
         """Every RAT (of one course), newest first."""
         return [v for r in self.store.rats(course_id) if (v := self.get(r["id"]))]
 
     def of_sheet(self, sheet_id: str) -> RatView | None:
-        with self._lock:
-            if self._sheet_rat is None:
-                self._sheet_rat = self.store.sheet_rats()
-            rat_id = self._sheet_rat.get(sheet_id)
+        rat_id = self.store.rat_of_sheet(sheet_id)
         return self.get(rat_id) if rat_id else None
 
     def lookup(self, sheet_id: str, course_id: str) -> tuple[list[int], str] | None:
@@ -110,7 +88,6 @@ class Rats:
         m = re.match(r"\s*RAT\s*(\d+)", rat.title, re.I)
         self.store.save_rat(rat.id, course_id, rat.title, rat.date, data,
                             number=int(m.group(1)) if m else None)
-        self.changed(rat.id)
 
     def import_key(self, key: AnswerKey, build_id: int | None = None, add: bool = False) -> None:
         """Store a RAT's answer key (and the students on it): the RAT is printed.
@@ -122,7 +99,6 @@ class Rats:
             if row["state"] != "printed":
                 raise RatFileError(f"RAT {key.rat_id} has no sheets to add to")
             self.store.save_key(key, build_id, add=True)
-            self.changed(key.rat_id)
             return
         if self.store.rat_has_answers(key.rat_id):
             raise RatFileError(f"RAT {key.rat_id} already has scanned or entered answers, "
@@ -133,7 +109,6 @@ class Rats:
         self.store.save_students(row["course_id"], new)
         self.store.save_key(key, build_id)
         self.store.set_rat_state(key.rat_id, "printed")
-        self.changed(key.rat_id)
 
     def course_of_file(self, rat: Rat) -> str:
         """The course a RAT file names (code and semester), added if it isn't there."""
@@ -175,7 +150,6 @@ class Rats:
         for upload_id in {p["upload_id"] for p in pages}:
             if not self.store.open_upload_rats(upload_id):
                 (self.uploads_dir / f"{upload_id}.pdf").unlink(missing_ok=True)
-        self.changed(rat_id)
 
 
 def course_slug(code: str, semester: str) -> str:

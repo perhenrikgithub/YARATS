@@ -362,9 +362,10 @@ class Store:
         sheets.sort(key=lambda s: (s.student.team_sort_key, s.student.name))
         return AnswerKey(rat_id, layout, sheets)
 
-    def sheet_rats(self) -> dict[str, str]:
-        """Every sheet id -> its RAT id."""
-        return {r["sheet_id"]: r["rat_id"] for r in self._all(select(SH.c.sheet_id, SH.c.rat_id))}
+    def rat_of_sheet(self, sheet_id: str) -> str | None:
+        """The RAT a sheet id belongs to (sheet ids are unique across RATs and courses)."""
+        row = self._one(select(SH.c.rat_id).where(SH.c.sheet_id == sheet_id))
+        return row["rat_id"] if row else None
 
     def rat_has_answers(self, rat_id: str) -> bool:
         return self._one(select(A.c.sheet_id).join(SH, SH.c.sheet_id == A.c.sheet_id)

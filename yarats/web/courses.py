@@ -92,7 +92,6 @@ class Courses:
                 (self.uploads_dir / f"{uid}.pdf").unlink(missing_ok=True)
             for bid in files["builds"]:
                 shutil.rmtree(self.builds_dir / str(bid), ignore_errors=True)
-            self.rats.changed()
             log.info("course %s: %s done", cid, action)
             done.append((cid, action))
         return done

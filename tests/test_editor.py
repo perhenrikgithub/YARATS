@@ -255,7 +255,6 @@ def built(site):
     answer("s1", {"q01": "b", "q02": "b", "q03": "b"})
     answer("s2", {"q01": "c", "q02": "b", "q03": "b"})
     store.set_no_sheet(by_student["s3"].sheet_id, "score", 2)
-    app.state.yarats.rats.changed(rat_id)
     return {**site, "rat": rat_id, "sheets": by_student}
 
 

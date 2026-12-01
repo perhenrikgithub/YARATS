@@ -207,8 +207,6 @@ def roster_apply(request: Request, course_id: str, token: str = Form(...)):
     if data["course"] != course_id:
         raise HTTPException(404, "Not found")
     c.store.save_students(course_id, [Student(**s) for s in data["students"]], deactivate_others=True)
-    for view in c.rats.all(course_id):
-        c.rats.changed(view.id)                     # teams in the sheet lists
     return RedirectResponse(f"/courses/{course_id}/students", status_code=303)
 
 

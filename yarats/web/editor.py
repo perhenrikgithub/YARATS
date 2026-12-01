@@ -238,7 +238,6 @@ def _create(c: Context, course: Row, user: Row, topic: str = "", questions: list
     if copied_from:
         data["rat"]["copied_from"] = copied_from
     c.store.save_rat(rat_id, course_id, data["rat"]["title"], None, data, number=number, user=user["id"])
-    c.rats.changed(rat_id)
     return rat_id
 
 
@@ -375,7 +374,6 @@ def save_rat(request: Request, rat_id: str, body: RatIn):
                         "Reload to see their changes (yours since then are not saved)."}
     if mode == "fix":
         _log_fixes(c, rat_id, user["id"], old, data)
-    c.rats.changed(rat_id)
     return _full_doc(c, request, c.store.rat(rat_id))
 
 
@@ -483,7 +481,6 @@ def scoring(request: Request, rat_id: str, body: ScoringIn):
     c.store.save_rat_data(rat_id, new, row["title"], row["date"], user["id"], scores_changed=now())
     c.store.log_rat_change(rat_id, user["id"], "scoring", f"Question {n}: scoring", body.question,
                            describe(q), describe(nq), body.reason.strip())
-    c.rats.changed(rat_id)
     return {"ok": True, "impact": impact, "doc": _full_doc(c, request, c.store.rat(rat_id))}
 
 
@@ -503,7 +500,6 @@ def unlock(request: Request, rat_id: str):
         shutil.rmtree(c.builds.folder / str(build_id), ignore_errors=True)
     c.store.log_rat_change(rat_id, require_user(request)["id"], "unlock",
                            "The built sheets were thrown away to change the questions")
-    c.rats.changed(rat_id)
     return RedirectResponse(f"/rats/{rat_id}/edit", status_code=303)
 
 
@@ -583,5 +579,4 @@ def delete_rat(request: Request, rat_id: str):
     for build_id in c.store.delete_rat(rat_id):
         shutil.rmtree(c.builds.folder / str(build_id), ignore_errors=True)
     shutil.rmtree(images_dir(c, rat_id), ignore_errors=True)
-    c.rats.changed(rat_id)
     return RedirectResponse(f"/courses/{view.course_id}", status_code=303)
