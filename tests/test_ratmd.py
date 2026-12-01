@@ -118,7 +118,7 @@ def test_import_and_download(site):  # noqa: F811
     with zipfile.ZipFile(io.BytesIO(z.content)) as f:
         names = f.namelist()
         text = f.read(f"{rat_id}.md").decode()
-    assert f"images/{q1['image']}" in names and f"![](images/{q1['image']})" in text
+    assert f"figures/{q1['image']}" in names and f"![](figures/{q1['image']})" in text
 
     again = _import(c, ("back.zip", z.content))                             # a .zip imports back
     assert "RAT 4 exists already in the course: this is RAT 5" in again.text
@@ -151,10 +151,10 @@ def test_several_rats_at_once(site):  # noqa: F811
     c = site["admin"]
     other_png = PNG + b"other"
     semester = _zip({
-        "rats/rat02/rat02.md": "# RAT 2 · Routing\n## 1\nQ\n![](images/fig.png)\n- [x] a\n- [ ] b\n",
-        "rats/rat02/images/fig.png": PNG,
-        "rats/rat03/rat03.md": "# RAT 3 · MPLS\n## 1\nQ\n![](images/fig.png)\n- [x] a\n- [ ] b\n",
-        "rats/rat03/images/fig.png": other_png,                   # the same name: each finds its own
+        "rats/rat02/rat02.md": "# RAT 2 · Routing\n## 1\nQ\n![](figures/fig.png)\n- [x] a\n- [ ] b\n",
+        "rats/rat02/figures/fig.png": PNG,
+        "rats/rat03/rat03.md": "# RAT 3 · MPLS\n## 1\nQ\n![](figures/fig.png)\n- [x] a\n- [ ] b\n",
+        "rats/rat03/figures/fig.png": other_png,                   # the same name: each finds its own
         "rats/notes.md": "Just notes, no questions",
         "__MACOSX/rats/._rat02.md": "junk",
     })
