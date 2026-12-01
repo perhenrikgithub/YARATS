@@ -215,6 +215,7 @@ pre.log { white-space: pre-wrap; font-size: 12px; max-height: 200px; overflow: a
 .desk .pagehead h1, .desk .pagehead h2 { margin: 0; }
 .tip { position: relative; display: inline-block; }
 .tip::after { content: attr(data-tip); position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; width: max-content;
+              white-space: normal; text-align: left; font-weight: 400;
               max-width: 260px; padding: 8px 10px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 13px;
               line-height: 1.35; opacity: 0; pointer-events: none; transform: translateY(-4px); transition: opacity .15s, transform .15s; }
 .tip:hover::after, .tip:focus-visible::after { opacity: 1; transform: none; }
@@ -271,7 +272,7 @@ details.iconpick[open] > summary .caret { transform: rotate(180deg); }
 details.iconpick fieldset { position: absolute; z-index: 10; top: calc(100% + 6px); left: 0; display: grid;
   grid-template-columns: repeat(5, 42px); gap: 6px; width: max-content; margin: 0; padding: 10px; border: 1px solid var(--line);
   border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(24,32,43,.15); }
-.card .iconpick label { position: relative; margin: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 8px;
+.card .iconpick label:not(.drop):not(.btn) { position: relative; margin: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 8px;
                   border: 1px solid var(--line); background: #fff; color: var(--muted); font-size: 17px; cursor: pointer; }
 .card .iconpick label:hover { border-color: var(--brand); color: var(--brand); }
 .iconpick input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
@@ -680,11 +681,27 @@ dialog.settings section.danger .actions .btn { flex: 0 0 auto; }
 /* scores: a RAT's cell is iRAT, tRAT and total side by side; the total column first */
 .scoretable th, .scoretable td { vertical-align: top; }
 .scoretable th.rat, .scoretable td.rat { border-left: 1px solid var(--line); }
-.scoretable .trio { display: grid; grid-template-columns: 3.2em 3.2em 4.6em; text-align: right; font-variant-numeric: tabular-nums; }
+.scoretable .trio { display: grid; grid-template-columns: 3.2em 3.2em 4.6em; justify-content: center; text-align: right;
+  font-variant-numeric: tabular-nums; }
 .scoretable .trio b { font-weight: 600; }
 .scoretable .trio.head { margin-top: 4px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
 .scoretable th.total, .scoretable td.total { background: var(--bg); font-weight: 600; text-align: right; }
 .weighting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .weighting .meta { display: block; }
 .weightform { display: flex; align-items: center; gap: 8px; margin: 0; }
+.card .weightform label:not(.drop):not(.btn) { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .weightform input { width: 4.5em; min-height: 32px; font: inherit; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; }
+.scoretable th.rat { text-align: center; }
+.sortbtn { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit;
+  font-weight: 600; color: inherit; cursor: pointer; }
+.sortbtn i { font-size: 11px; color: var(--muted); opacity: .5; }
+th[aria-sort] .sortbtn i { opacity: 1; color: var(--brand); }
+th[aria-sort=ascending] .sortbtn i::before { content: "\f0de"; }      /* fa-sort-up */
+th[aria-sort=descending] .sortbtn i::before { content: "\f0dd"; }     /* fa-sort-down */
+th.total .sortbtn { margin-left: auto; }
+/* a RAT's row on the course page: the whole row opens it (its title's link covers the row) */
+.ratlist li { position: relative; transition: background .12s; }
+.ratlist li:hover { background: #f3f5f8; }
+.ratlist .rowlink::after { content: ""; position: absolute; inset: 0; }
+.ratlist .rowlink:hover { text-decoration: none; }
+.ratlist .rowactions { position: relative; z-index: 1; }

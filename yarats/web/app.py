@@ -39,6 +39,7 @@ from fastapi.exception_handlers import http_exception_handler, request_validatio
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -113,6 +114,28 @@ async def validation_error(request: Request, exc: RequestValidationError):
                       + (f" ({', '.join(fields)})." if fields else "."))
 
 
+class FreshPages:
+    """Pages (HTML) are never kept by the browser (Cache-Control: no-store), so the
+    back button shows a page as it is now: a draft made a moment ago is in the list.
+    A page costs a few milliseconds to make again; static files are cached as before."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def send_fresh(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                if headers.get("content-type", "").startswith("text/html") and "cache-control" not in headers:
+                    headers["Cache-Control"] = "no-store"
+            await send(message)
+
+        await self.app(scope, receive, send_fresh)
+
+
 def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_path: str | Path | None = None,
                https: bool | None = None) -> FastAPI:
     """The site on a data folder (database, uploads, images). With a RAT file and the
@@ -137,6 +160,7 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
 
     app = FastAPI(title="YARATS", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.yarats = Context(store, media, rats, uploads, builds, courses, Trat(store), templates, data)
+    app.add_middleware(FreshPages)
     app.add_middleware(SessionMiddleware, secret_key=secret_key(data), session_cookie="yarats_session",
                        max_age=auth.SESSION_HOURS * 3600, same_site="lax", https_only=https)
     app.add_exception_handler(auth.NotSignedIn, auth.not_signed_in)

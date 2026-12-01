@@ -19,8 +19,18 @@
       <div id="ed-latex"></div>
       <div class="actions col">
         <button class="btn" type="button" id="ed-preview"><i class="fa-solid fa-eye" aria-hidden="true"></i>Preview sheet</button>
-        <a class="btn" href="/rats/{{ doc.id }}/markdown" title="As Markdown, to keep or write elsewhere (help: /help/markdown)">
+        <a class="btn" href="/rats/{{ doc.id }}/markdown" title="As Markdown, to keep or write elsewhere">
           <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download .md</a>
+        {% if doc.mode == 'draft' %}
+        <form method="post" action="/rats/{{ doc.id }}/import" enctype="multipart/form-data" class="importmd">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label class="btn" title="One .md file with its images, or a .zip: it replaces this draft">
+            <i class="fa-solid fa-file-import" aria-hidden="true"></i>Import .md / .zip
+            <input type="file" name="files" accept=".md,.markdown,.txt,.zip,image/png,image/jpeg" multiple hidden
+              onclick="return confirm('Import a file into this draft? Its questions, topic and date replace what is here now: your current work in this draft is lost. Download .md first to keep it.')"
+              onchange="this.form.submit()"></label>
+        </form>
+        {% endif %}
         <a class="btn" href="/rats/{{ doc.id }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i>{{ 'Build sheets' if doc.state == 'draft' else 'The RAT’s page' }}</a>
         {% if doc.mode == 'draft' %}
         <form method="post" action="/rats/{{ doc.id }}/delete"

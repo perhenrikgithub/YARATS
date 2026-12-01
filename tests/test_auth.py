@@ -105,8 +105,14 @@ def test_courses_are_kept_apart(site):
 
 def test_ta_and_admin_rights(site):
     c = site["client"]()
-    sign_in(c, "ta@example.com", course="test")
-    assert c.get("/courses/test/staff").status_code == 403
+    ta = sign_in(c, "ta@example.com", course="test")
+    staff = c.get("/courses/test/staff")                          # a TA may look, not change
+    assert staff.status_code == 200 and "ta@example.com" in staff.text
+    assert not any(x in staff.text for x in ("Add a TA", "New password link", 'value="remove"'))
+    new_ta = {"email": "x@example.com", "name": "X", "role": "ta"}
+    assert c.post("/courses/test/staff", data=new_ta).status_code == 403
+    assert c.post(f"/courses/test/staff/{ta}/link").status_code == 403
+    assert 'href="/courses/test/staff"' in c.get("/courses/test").text
     assert c.post("/courses/test/rats/new").status_code == 403
     assert c.post("/rats/test-rat/close").status_code == 409     # a TA may close it, once it's ready
     assert "Close this RAT" in c.get("/rats/test-rat").text

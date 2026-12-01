@@ -1,7 +1,8 @@
 """Running a course: its staff and its RATs (course admins), and courses.
 
-    /courses/<id>/staff       add or remove a TA, new password link; site admins also
-                              make, change and remove admins
+    /courses/<id>/staff       who works on the course (its TAs may look); its admins add
+                              or remove a TA and make new password links; site admins
+                              also make, change and remove admins
     /courses/<id>/students    the roster: upload the Canvas group roster, see what changes,
                               confirm (teams change, new students join, others leave)
     /rats/<id>/build          build the RAT's sheets (all, or only students without one)
@@ -60,9 +61,10 @@ MAX_FILE = 5 * 1024 * 1024
 
 def _staff_page(request: Request, course_id: str, status: int = 200, **values) -> HTMLResponse:
     c = ctx(request)
-    course, user = c.course(request, course_id, need="admin")
+    course, user = c.course(request, course_id)
     return c.templates.TemplateResponse(request, "staff.html", {
         "course": course, "staff": c.store.staff(course_id), "me": user, "roles": ROLES,
+        "manage": role_in(c.store, user, course_id) == "admin",
         "staff_courses": {uid: len(rows) for uid, rows in c.store.all_roles().items()},
         "link": None, "error": "", "note": "", **values}, status_code=status)
 

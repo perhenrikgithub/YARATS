@@ -2,7 +2,8 @@
 {% block title %}Import{% endblock %}
 {% block content %}
 <div class="pagehead"><h1>{% if done %}Imported {{ done|length }} RAT{{ 's' if done|length != 1 }}{% else %}Nothing imported{% endif %}</h1>
-  <a class="btn" href="/courses/{{ course.id }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to the course</a></div>
+  {% if into %}<a class="btn" href="/rats/{{ into }}/edit"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to the editor</a>
+  {% else %}<a class="btn" href="/courses/{{ course.id }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to the course</a>{% endif %}</div>
 {% for r in results %}
 <div class="card {{ 'error' if r.error }}">
   {% if r.error %}
@@ -11,7 +12,7 @@
   {% else %}
   <div class="pagehead"><h2>{{ r.title }}</h2>
     <a class="btn small primary" href="/rats/{{ r.rat_id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>Open in the editor</a></div>
-  <p class="meta">{{ r.count }} question{{ 's' if r.count != 1 }} from {{ r.source }}, as a draft.
+  <p class="meta">{{ r.count }} question{{ 's' if r.count != 1 }} from {{ r.source }}, {{ 'in place of the draft’s' if into else 'as a draft' }}.
     {% if not r.warnings %}Nothing to look at.{% endif %}</p>
   {% if r.warnings %}<ul>{% for w in r.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
   {% endif %}

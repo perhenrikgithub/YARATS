@@ -2,6 +2,8 @@
 
     POST /courses/<id>/rats/import  .md files and their images, and/or .zip files of them:
                                     every .md becomes a draft
+    POST /rats/<id>/import          from the editor: one .md (or .zip) replaces a draft's
+                                    questions, topic and date
     GET  /rats/<id>/markdown        the RAT as .md, or as a .zip with its images
     GET  /courses/<id>/rats/template.md  an empty RAT to write in a text editor
 
@@ -20,11 +22,11 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
-from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from ..ratmd import MarkdownError, from_markdown, split_title, template, to_markdown
-from .auth import csrf_protect
+from ..ratmd import MarkdownError, from_markdown, split_title, template, title_of, to_markdown
+from .auth import csrf_protect, require_user
 from .context import ctx
 from .ratdoc import MAX_IMAGE, create_draft, doc_of, image_ext, images_dir, other_numbers
 
@@ -114,16 +116,17 @@ def _unzip(name: str, data: bytes) -> Bundle:
     return out
 
 
-def import_one(c, course, user, bundle: Bundle, md: str) -> Result:
-    res = Result(f"{bundle.name} › {md}" if bundle.name else md)
+def _parse(bundle: Bundle, md: str, res: Result):
+    """The .md's RAT: (parsed, questions as stored, {image in the file: (stored name,
+    bytes)}), or None with `res.error` said."""
     try:
         got = from_markdown(bundle.files[md].decode("utf-8"))
     except UnicodeDecodeError:
         res.error = "Not a Markdown file: it isn't UTF-8 text."
-        return res
+        return None
     except MarkdownError as e:
         res.error = str(e)
-        return res
+        return None
     res.warnings = list(got.warnings)
     stored: dict[str, tuple[str, bytes]] = {}                  # image in the file -> (stored name, bytes)
     questions = []
@@ -144,16 +147,55 @@ def import_one(c, course, user, bundle: Bundle, md: str) -> Result:
                     stored[ref] = (f"{secrets.token_hex(8)}.{ext}", data)
                 out["image"] = stored[ref][0]
         questions.append(out)
-    res.rat_id = create_draft(c, course, user, got.topic, questions, number=got.number, date=got.date)
+    return got, questions, stored
+
+
+def _save_images(c, rat_id: str, stored: dict) -> None:
     if stored:
-        folder = images_dir(c, res.rat_id)
+        folder = images_dir(c, rat_id)
         folder.mkdir(parents=True, exist_ok=True)
         for name, data in stored.values():
             (folder / name).write_bytes(data)
+
+
+def import_one(c, course, user, bundle: Bundle, md: str) -> Result:
+    res = Result(f"{bundle.name} › {md}" if bundle.name else md)
+    parsed = _parse(bundle, md, res)
+    if parsed is None:
+        return res
+    got, questions, stored = parsed
+    res.rat_id = create_draft(c, course, user, got.topic, questions, number=got.number, date=got.date)
+    _save_images(c, res.rat_id, stored)
     row = c.store.rat(res.rat_id)
     if got.number and row["number"] != got.number:
         res.warnings.insert(0, f"RAT {got.number} exists already in the course: this is RAT {row['number']}")
     res.title, res.count = row["title"], len(questions)
+    return res
+
+
+def replace_draft(c, row, user, bundle: Bundle, md: str) -> Result:
+    """The draft `row` gets the .md's questions, topic and date (what it had is gone);
+    the .md's number too, if no other RAT of the course has it."""
+    res = Result(f"{bundle.name} › {md}" if bundle.name else md)
+    parsed = _parse(bundle, md, res)
+    if parsed is None:
+        return res
+    got, questions, stored = parsed
+    _save_images(c, row["id"], stored)
+    number = row["number"]
+    if got.number and got.number != number:
+        if got.number in other_numbers(c, row["course_id"], row["id"]):
+            res.warnings.insert(0, f"RAT {got.number} exists already in the course: this stays RAT {number}")
+        else:
+            number = got.number
+    data = json.loads(row["data"])
+    r = data.setdefault("rat", {})
+    r.update(number=number, topic=got.topic, title=title_of(number, got.topic), date=got.date or None)
+    r["irat"] = {**(r.get("irat") or {}), "questions": [q["id"] for q in questions]}
+    data["questions"] = questions
+    c.store.save_rat(row["id"], row["course_id"], r["title"], got.date or None, data, number=number,
+                     user=user["id"])
+    res.rat_id, res.title, res.count = row["id"], r["title"], len(questions)
     return res
 
 
@@ -182,6 +224,30 @@ def import_rats(request: Request, course_id: str, files: list[UploadFile] = File
         return RedirectResponse(f"/rats/{done[0].rat_id}/edit", status_code=303)
     return c.templates.TemplateResponse(request, "imported.html", {
         "course": course, "results": results, "done": done}, status_code=200 if done else 422)
+
+
+@router.post("/rats/{rat_id}/import", response_class=HTMLResponse)
+def import_into(request: Request, rat_id: str, files: list[UploadFile] = File(...)):
+    """From the editor: one .md (with its images, or in a .zip) replaces this draft's
+    questions. What the draft had is lost (the editor asks first)."""
+    c = ctx(request)
+    view = c.rat_for(request, rat_id, need="admin")
+    if view.state != "draft":
+        raise HTTPException(409, "Only a draft can be replaced by an imported file")
+    course = c.store.course(view.course_id)
+    bundles, results = read_uploads(files)
+    todo = [(b, md) for b in bundles for md in b.markdown()]
+    if len(todo) > 1:
+        results.append(Result(", ".join(md for _b, md in todo),
+                              error="One .md at a time here: it replaces this draft. To import several, "
+                                    "use Import on the course page."))
+    elif todo:
+        results.insert(0, replace_draft(c, c.store.rat(rat_id), require_user(request), *todo[0]))
+    done = [r for r in results if r.rat_id]
+    if len(results) == 1 and done and not done[0].warnings:
+        return RedirectResponse(f"/rats/{rat_id}/edit", status_code=303)
+    return c.templates.TemplateResponse(request, "imported.html", {
+        "course": course, "results": results, "done": done, "into": rat_id}, status_code=200 if done else 422)
 
 
 @router.get("/rats/{rat_id}/markdown")

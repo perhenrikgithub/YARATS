@@ -352,3 +352,16 @@ def test_archiving_keeps_the_questions(env):
     assert admin.post(f"/courses/{COURSE}/uploads", files=[("files", ("s.pdf", scan, "application/pdf"))],
                       follow_redirects=False).status_code == 409              # read-only
     assert admin.post(f"/courses/{COURSE}/archive").status_code == 409
+
+
+def test_give_0_to_all_students_without_a_sheet(env):
+    c = env["make_app"]()
+    upload(c, env["pdf"](env["front"](0)[0]))
+    page = c.get(f"/rats/{env['rat']}").text
+    assert "Give 0 to all 3" in page
+    r = c.post(f"/rats/{env['rat']}/no-sheet/all", follow_redirects=False)
+    assert r.status_code == 303
+    states = [state(c, s["sheet_id"]) for s in env["key"]["sheets"]]
+    assert [s["status_label"] for s in states[1:]] == ["No sheet: 0"] * 3
+    assert states[0]["section"] != "no_sheet"                                   # the scanned one is untouched
+    assert "Give 0 to all" not in c.get(f"/rats/{env['rat']}").text

@@ -33,6 +33,10 @@
     <a class="btn" href="/courses/{{ course.id }}/staff"><i class="fa-solid fa-user-shield" aria-hidden="true"></i>Staff</a>
     {{ settings_button() }}
   </div>
+  {% else %}
+  <div class="headactions">
+    <a class="btn" href="/courses/{{ course.id }}/staff"><i class="fa-solid fa-user-shield" aria-hidden="true"></i>Staff</a>
+  </div>
   {% endif %}
 </div>
 
@@ -88,14 +92,14 @@
 
   {% if cards %}
   <ul class="list actionlist ratlist">
-  {% for view, st, progress in cards %}
+  {% for view, st, progress in cards %}{% set edit = view.state == "draft" and role == "admin" %}
     <li>
-      <span class="who"><b><a class="plain" href="/rats/{{ view.id }}">{{ view.rat.title }}</a></b>
+      <span class="who"><b><a class="plain rowlink" href="/rats/{{ view.id }}{{ '/edit' if edit }}">{{ view.rat.title }}</a></b>
         <small>{{ view.rat.irat_questions|length }} question{{ 's' if view.rat.irat_questions|length != 1 }}{% if view.rat.date %} · {{ view.rat.date }}{% endif %}</small></span>
       <span class="badge {{ st.headline[1] }}"><i class="fa-solid fa-{{ st.headline[2] }}" aria-hidden="true"></i>{{ st.headline[0] }}</span>
       <span class="rowactions">
         {% if progress and progress.flagged_left %}<a class="btn small primary" href="/rats/{{ view.id }}/review">Start review ({{ progress.flagged_left }} flagged)</a>{% endif %}
-        {% if view.state == "draft" and role == "admin" %}<a class="btn small" href="/rats/{{ view.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit draft</a>
+        {% if edit %}<a class="btn small" href="/rats/{{ view.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit draft</a>
         {% else %}<a class="btn small" href="/rats/{{ view.id }}">Details</a>{% endif %}
       </span>
     </li>
@@ -109,7 +113,7 @@
   {% if closed %}
   <details class="older"><summary>Closed RATs ({{ closed|length }})</summary>
     <ul class="list actionlist ratlist">
-    {% for v in closed %}<li><span class="who"><b><a class="plain" href="/rats/{{ v.id }}">{{ v.rat.title }}</a></b>
+    {% for v in closed %}<li><span class="who"><b><a class="plain rowlink" href="/rats/{{ v.id }}">{{ v.rat.title }}</a></b>
       <small>closed {{ v.row.closed_at[:10] }}</small></span>
       <span class="badge muted"><i class="fa-solid fa-lock" aria-hidden="true"></i>Closed</span>
       <span class="rowactions"><a class="btn small" href="/rats/{{ v.id }}">Details</a></span></li>{% endfor %}
