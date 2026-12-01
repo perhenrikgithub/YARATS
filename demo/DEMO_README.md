@@ -194,6 +194,11 @@ looks after accounts.*
   personal iRAT sheets of team 1's students (name, team, a QR code, the questions in a
   different order for each student), then team 2, and so on. Each team's stack is
   ready to hand out; the team sheet is held back until the iRAT is done.
+- **Do:** The **cogwheel** › **Download all RATs (.zip)**.
+- **Show:** Every RAT as Markdown with its images, a folder each: a backup, and it
+  imports into another course as it is (*Import .md / .zip*). Import also takes RATs
+  in **Frank's legacy format** (.txt files with a `figures/` folder of PDFs): they are
+  converted, and the PDF figures become images.
 - **Do:** Course page › **Copy from another course**.
 - **Show:** Last year's RATs from the archived course are listed. A copy is a new
   draft, with nothing of last year's students in it. (Leave it, or delete the draft.)

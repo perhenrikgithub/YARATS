@@ -14,6 +14,8 @@
   <h2>RATs</h2>
   <p class="meta">The course is archived: its students, sheets and scores are deleted. The questions are kept, to be
     copied into a later course.</p>
+  {% if role == 'admin' %}<div class="actions"><a class="btn" href="/courses/{{ course.id }}/rats.zip" download>
+    <i class="fa-solid fa-file-zipper" aria-hidden="true"></i>Download all RATs (.zip)</a></div>{% endif %}
   <ul class="list ratarchive">
   {% for v in archived %}<li><a href="/rats/{{ v.id }}"><span class="who"><b>{{ v.rat.title }}</b>
     <small>{{ v.rat.irat_questions|length }} question{{ 's' if v.rat.irat_questions|length != 1 }}{% if v.rat.date %} · {{ v.rat.date }}{% endif %}</small></span>
@@ -75,9 +77,9 @@
         <i class="fa-solid fa-copy" aria-hidden="true"></i>Copy from another course</a>
       <form method="post" action="/courses/{{ course.id }}/rats/import" enctype="multipart/form-data" class="importmd">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label class="btn" title="One or more .md files with their images, or .zip files: each .md becomes a draft">
+        <label class="btn" title="One or more .md files (or .txt in Frank's legacy format) with their images, or .zip files: each becomes a draft">
           <i class="fa-solid fa-file-import" aria-hidden="true"></i>Import .md / .zip
-          <input type="file" name="files" accept=".md,.markdown,.txt,.zip,image/png,image/jpeg" multiple hidden
+          <input type="file" name="files" accept=".md,.markdown,.txt,.zip,image/png,image/jpeg,.pdf" multiple hidden
             onchange="this.form.submit()"></label>
       </form>
     </div>
@@ -85,7 +87,7 @@
   </div>
   {% if role == 'admin' %}
   <p class="fine"><i>Import</i> takes .md files with their images, or .zip files, several at once: each .md becomes a
-    draft. Writing from scratch? Start from
+    draft. A .txt in Frank's legacy format is converted, and PDF figures become images. Writing from scratch? Start from
     <a href="/courses/{{ course.id }}/rats/template.md" download>the Markdown template</a>.
     <a href="/help/markdown">The syntax and the .zip layout</a>.</p>
   {% endif %}

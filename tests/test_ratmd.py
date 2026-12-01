@@ -170,7 +170,7 @@ def test_several_rats_at_once(site):  # noqa: F811
     assert c.get(f"/api/rats/{COURSE}-rat04").json()["number"] == 4    # no number: after the others
 
     only_images = _import(c, ("fig.png", PNG))
-    assert only_images.status_code == 422 and "No .md file" in only_images.text
+    assert only_images.status_code == 422 and "No RAT in these files" in only_images.text
     assert "No .md file in the .zip" in _import(c, ("x.zip", _zip({"a.png": PNG}))).text
 
 

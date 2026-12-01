@@ -92,9 +92,42 @@ def image_url(rat_id: str, name: str) -> str:
 
 
 def image_ext(data: bytes) -> str | None:
-    """"png" or "jpg" by the file's first bytes, else None."""
+    """"png" or "jpg" by the file's first bytes, else None (a PDF: pdf_to_png first)."""
     return ("png" if data.startswith(b"\x89PNG\r\n\x1a\n")
             else "jpg" if data.startswith(b"\xff\xd8\xff") else None)
+
+
+PDF_DPI = 200                # a PDF figure becomes a PNG at this resolution
+PDF_MAX_SIDE = 2400          # pixels
+
+
+def pdf_to_png(data: bytes) -> bytes | None:
+    """A PDF figure (its first page) as a PNG, white margins trimmed; None if it can't
+    be read. Figures from LaTeX documents often are PDFs."""
+    if not data.startswith(b"%PDF"):
+        return None
+    try:
+        import cv2
+        import numpy as np
+        import pypdfium2 as pdfium
+        doc = pdfium.PdfDocument(data)
+        try:
+            page = doc[0]
+            w, h = page.get_size()
+            scale = min(PDF_DPI / 72, PDF_MAX_SIDE / max(w, h, 1))
+            img = page.render(scale=scale, fill_color=(255, 255, 255, 255)).to_numpy()
+        finally:
+            doc.close()
+        gray = img[..., :3].min(axis=2)
+        ys, xs = np.nonzero(gray < 245)                             # what isn't white
+        if len(xs):
+            pad = 8
+            img = img[max(ys.min() - pad, 0):ys.max() + pad + 1, max(xs.min() - pad, 0):xs.max() + pad + 1]
+        bgr = cv2.cvtColor(np.ascontiguousarray(img[..., :3]), cv2.COLOR_RGB2BGR)
+        ok, png = cv2.imencode(".png", bgr)
+        return png.tobytes() if ok else None
+    except Exception:                       # a damaged PDF, or no renderer installed
+        return None
 
 
 def images_dir(c: Context, rat_id: str):

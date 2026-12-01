@@ -13,6 +13,7 @@
   <div class="pagehead"><h2>{{ r.title }}</h2>
     <a class="btn small primary" href="/rats/{{ r.rat_id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>Open in the editor</a></div>
   <p class="meta">{{ r.count }} question{{ 's' if r.count != 1 }} from {{ r.source }}, {{ 'in place of the draft’s' if into else 'as a draft' }}.
+    {% if r.legacy %}Converted from Frank's legacy format.{% endif %}
     {% if not r.warnings %}Nothing to look at.{% endif %}</p>
   {% if r.warnings %}<ul>{% for w in r.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
   {% endif %}

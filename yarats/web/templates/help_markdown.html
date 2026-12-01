@@ -73,9 +73,44 @@ With a window of $N = 4$ and $k = 3$ bits, the sender can have
 │       └── mpls.png
 └── rat03.md</pre>
 <p>An image is looked for at its path from the .md file, then by its file name anywhere in the same .zip (or
-  among the files chosen with it). PNG or JPG, up to 5 MB each. A .md that can't be read is reported and the
+  among the files chosen with it). PNG or JPG, up to 5 MB each, or a PDF: its first page becomes a PNG, the white
+  margins trimmed (figures from LaTeX documents often are PDFs). The editor takes PDF images too. A .md that can't be read is reported and the
   others are still imported. Numbers: each RAT keeps the number in its title if that is free in the course,
   otherwise it gets the next free one. At most 30 RATs per import.</p>
+
+<p><i>Import .md / .zip</i> in the editor does the same for one file, but replaces the draft that is open (after a
+  warning: what is in it is lost).</p>
+
+<h2 id="legacy">Frank's legacy format (.txt files)</h2>
+<p>RATs written for the old system are .txt files, often in a .zip with a <code>figures/</code> folder of PDF figures.
+  Import them as they are: each is converted to the Markdown above, and the figures to PNGs.</p>
+<pre class="mdexample">---
+title: "RAT 4: State Machines"
+---
+
+#
+
+Assume the state machine is in state \textbf{A}. What happens on e3?
+
+![](figures/stm-4.pdf)
+
+{1} true: The exit action increases x to 6.
+{2} fake: x keeps its value of 5.
+{2} fake: Nothing happens.</pre>
+<ul>
+  <li><code>title:</code> in the part between the <code>---</code> lines gives the number and the topic.</li>
+  <li>A line with only <code>#</code> starts a question.</li>
+  <li><code>{n} true:</code> is the correct option, <code>{n} fake:</code> a wrong one (the number doesn't matter).</li>
+  <li><code>\textbf{…}</code> becomes <b>bold</b>, <code>\emph{…}</code> and <code>\textit{…}</code>
+    <i>italic</i>, <code>\texttt{…}</code> <code>code</code>.</li>
+</ul>
+<p>A .txt that isn't in this format (a README, say) is left out. <i>Download .md</i> then gives the RAT in the new
+  format.</p>
+
+<h2 id="export">All of a course's RATs</h2>
+<p>The cogwheel on the course page › <i>Download all RATs (.zip)</i> (admins): every RAT, a folder each with its .md
+  and images, laid out as above. It is a backup, and it imports into another course as it is: each RAT becomes a
+  draft there. An archived course has the same button by its RATs.</p>
 
 <h2>What isn't in the file</h2>
 <p>The scoring adjustments made after a RAT (extra options that give the point, questions that don't count), the

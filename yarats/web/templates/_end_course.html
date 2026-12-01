@@ -1,11 +1,21 @@
-{# The course's settings dialog (opened by the cogwheel, data-dialog="course-settings"): ending the course,
-   and its confirm dialogs. Needs course, rat_count, students and (for the archive warning) printed:
+{# The course's settings dialog (opened by the cogwheel, data-dialog="course-settings"): exporting its RATs,
+   ending the course, and its confirm dialogs. Needs course, rat_count, students and (for the archive warning) printed:
    the RATs whose sheets were built and that aren't closed. #}
 {% set open_rats = printed if printed is defined else [] %}
 <dialog id="course-settings" class="confirm settings" aria-labelledby="course-settings-title">
   <header><h2 id="course-settings-title"><i class="fa-solid fa-gear" aria-hidden="true"></i>{{ course.code }}
       {{ course.semester }}: settings</h2>
     <button class="iconbtn" type="button" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>
+  {% if user.site_admin or user_roles.get(course.id) == 'admin' %}
+  <section>
+    <h3>Export the RATs</h3>
+    <p class="meta">Every RAT of the course as Markdown with its images, one folder each, in a .zip: a backup, or
+      to import into another course (<i>Import .md / .zip</i> there makes each RAT a draft). The students, sheets and
+      scores aren't in it.</p>
+    <div class="actions"><a class="btn" href="/courses/{{ course.id }}/rats.zip" download>
+      <i class="fa-solid fa-file-zipper" aria-hidden="true"></i>Download all RATs (.zip)</a></div>
+  </section>
+  {% endif %}
   <section class="danger">
     <h3>End the course</h3>
     {% if course.end_at %}
