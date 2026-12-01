@@ -89,7 +89,7 @@ def test_upload_review_and_accept(env):
     assert (p["finished"], p["expected"], p["flagged"], p["flagged_left"]) == (2, 4, 1, 1)
 
     page = c.get(f"/rats/{env['rat']}").text
-    assert "Review 1 flagged sheet" in page and "Couldn't read" in page
+    assert "Start review (1 flagged sheet)" in page and "Couldn't read" in page
     assert "without a sheet (back sides)" in page
     for url in (f"/courses/{COURSE}", "/help/scanning", "/uploads", f"/review/{sids[0]}",
                 f"/rats/{env['rat']}/export.csv"):
@@ -138,11 +138,11 @@ def test_students_without_a_sheet(env, tmp_path):
 
     s1, s2 = state(c, sids[1]), state(c, sids[2])
     assert (s1["section"], s1["status"], s1["points"]) == ("no_sheet", "done", 0)
-    assert s1["status_label"] == "Marked 0"
+    assert s1["status_label"] == "No sheet: 0"
     assert (s2["section"], s2["points"], s2["no_sheet"]) == ("no_sheet", 9, {"kind": "score", "points": 9})
     assert progress(c, env["rat"])["finished"] == 3
     csv = c.get(f"/rats/{env['rat']}/export.csv").text
-    assert "Marked 0" in csv and ",9," in csv
+    assert "No sheet: 0" in csv and ",9," in csv
     (tmp_path / "scores.csv").write_text(csv, encoding="utf-8")
     ids = [s["student"]["id"] for s in env["key"]["sheets"]]          # what the Canvas step reads
     scores = scores_from_results(tmp_path / "scores.csv", 100)
@@ -210,6 +210,9 @@ def test_two_rats_in_one_upload_and_closing(env, tmp_path, roster):
     start = c.get(f"/courses/{COURSE}").text
     assert "Test RAT 2" in start and "Test RAT" in start
 
+    assert c.post("/rats/test-rat-2/close").status_code == 409            # sheets not finished yet
+    for sheet in key2["sheets"][1:]:
+        c.post(f"/sheet/{sheet['sheet_id']}/no-sheet", data={"kind": "absent"})
     r = c.post("/rats/test-rat-2/close", follow_redirects=False)
     assert r.status_code == 303
     assert c.app.state.yarats.rats.get("test-rat-2").state == "closed"
@@ -228,7 +231,9 @@ def test_two_rats_in_one_upload_and_closing(env, tmp_path, roster):
     [unknown] = c.app.state.yarats.store.pages("unknown")
     assert "closed" in unknown["message"]
 
-    c.post("/rats/test-rat/close")
+    for sheet in env["key"]["sheets"]:
+        c.post(f"/sheet/{sheet['sheet_id']}/no-sheet", data={"kind": "absent"})   # 409 for the scanned one
+    assert c.post("/rats/test-rat/close", follow_redirects=False).status_code == 303
     assert not pdf.exists()                                   # nothing open left in the first upload
 
 

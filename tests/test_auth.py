@@ -108,14 +108,14 @@ def test_ta_and_admin_rights(site):
     sign_in(c, "ta@example.com", course="test")
     assert c.get("/courses/test/staff").status_code == 403
     assert c.post("/courses/test/rats/new").status_code == 403
-    assert c.post("/rats/test-rat/close").status_code == 403
-    assert "Close this RAT" not in c.get("/rats/test-rat").text
+    assert c.post("/rats/test-rat/close").status_code == 409     # a TA may close it, once it's ready
+    assert "Close this RAT" in c.get("/rats/test-rat").text
     assert "/admin/courses" not in c.get("/courses/test").text and c.get("/admin/courses").status_code == 404
 
     sign_in(c, "boss@example.com", course="test", role="admin")
     assert c.get("/courses/test/staff").status_code == 200
     page = c.get("/rats/test-rat").text
-    assert "Close this RAT" not in page and "Delete this RAT" in page      # nothing scanned: nothing to close
+    assert "Close this RAT</button></span>" in page and "Delete this RAT" in page   # greyed out: none in
     c.post(f"/sheet/{site['sids'][0]}/no-sheet", data={"kind": "absent"})
     page = c.get("/rats/test-rat").text
     assert "Close this RAT" in page and "Delete this RAT" not in page

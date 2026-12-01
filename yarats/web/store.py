@@ -590,14 +590,14 @@ class Store:
             select(NS).join(SH, SH.c.sheet_id == NS.c.sheet_id).where(SH.c.rat_id == rat_id))}
 
     def set_no_sheet(self, sheet_id: str, kind: str, points: int, user: int | None = None) -> None:
-        """A sheet that never came in: the student was absent ("absent", 0), was there but no
-        sheet came in ("zero", 0), or has a score entered by hand ("score")."""
+        """A sheet that never came in: given 0 ("absent"; "zero" from before is the same),
+        or a score entered by hand ("score")."""
         at = now()
         with self._write() as c:
             c.execute(upsert(NS).values(sheet_id=sheet_id, kind=kind, points=points, at=at, user_id=user)
                       .on_conflict_do_update(index_elements=["sheet_id"], set_={
                           "kind": kind, "points": points, "at": at, "user_id": user}))
-            what = {"absent": "marked absent (0)", "zero": "marked 0 (no sheet)"}.get(
+            what = {"absent": "no sheet: given 0", "zero": "no sheet: given 0"}.get(
                 kind, f"sheet missing: score {points} entered by hand")
             self._log(c, sheet_id, None, None, what, "ta", at, user)
 

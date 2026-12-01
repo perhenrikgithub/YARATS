@@ -36,7 +36,7 @@
 <section id="students">
   <h2>Students</h2>
   <p class="meta">Each student gets their team's score (the team printed on their iRAT sheet) once the tRAT is closed,
-    0 if marked <i>Absent</i>, or a score set here by hand: for someone who sat with another team, say.</p>
+    0 if given 0 for a missing iRAT sheet, or a score set here by hand: for someone who sat with another team, say.</p>
   <ul class="list actionlist tstudents">
   {% for st in students %}{% set sc = scores[st.student.id] %}{% set h = hand.get(st.student.id) %}
     <li><span class="who"><b>{{ st.student.name }}</b><small>Team {{ st.student.team or "–" }}</small></span>

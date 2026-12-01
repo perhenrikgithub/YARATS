@@ -1,35 +1,53 @@
 {% extends "base.html" %}
 {% block title %}Scores · {{ course.code }} {{ course.semester }}{% endblock %}
+{% macro num(v) %}{{ "" if v is none else v }}{% endmacro %}
 {% block content %}
 <div class="pagehead"><div>
   <h1>Scores</h1>
-  <p class="meta">Every RAT with sheets, every student. A greyed-out column isn't in the download yet: hover it, or read
-    its header, to see why. An iRAT is in once every sheet is finished, a tRAT once it is closed.</p></div>
+  <p class="meta">Every RAT with sheets, every student. Each RAT's cell has the Individual RAT (iRAT), the Team RAT
+    (tRAT) and the RAT's total. A greyed-out RAT isn't in the totals or the download yet: hover it, or read its header,
+    to see why. A RAT is in once every sheet is finished and its tRAT is closed.</p></div>
   {% if any %}<a class="btn primary" href="/courses/{{ course.id }}/scores.csv" download>
     <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download scores (CSV)</a>
-  {% else %}<span class="tip" tabindex="0" data-tip="No RAT is ready yet (every sheet finished, or a tRAT closed): there is nothing to download.">
+  {% else %}<span class="tip" tabindex="0" data-tip="No RAT is ready yet (every sheet finished, and its tRAT closed): there is nothing to download.">
     <button class="btn" type="button" disabled><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download
       scores (CSV)</button></span>{% endif %}
 </div>
 {% if stale %}<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
   The scoring of {{ stale|join(", ") }} changed after the scores were downloaded.</b>
   <p class="meta">Download them again for Canvas.</p></div>{% endif %}
+
+<div class="card weighting">
+  <div><b>Each RAT's total:</b> iRAT {{ 100 - weight }} % and tRAT {{ weight }} %.
+    <span class="meta">Without a tRAT, or with it cancelled, the iRAT counts 100 %. A student's total is the average of
+      their RATs' totals.</span></div>
+  {% if role == "admin" %}
+  <form method="post" action="/courses/{{ course.id }}/weight" class="weightform"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>tRAT <input name="trat" type="number" min="0" max="100" step="1" value="{{ weight }}" required> %</label>
+    <button class="btn small" type="submit">Change</button></form>
+  {% endif %}
+</div>
+
 {% if rats %}
 <div class="card scroll">
 <table class="scoretable">
-  <thead><tr><th>Student</th><th>Team</th>
-    {% for col in columns %}<th class="{{ col.kind }}{{ ' out' if not col.included }}"
-        title="{{ col.title }}{% if not col.included %}: not in the download. {{ col.why }}.{% endif %}"><a href="/rats/{{ col.rat }}{{ '/trat' if col.kind == 'trat' }}">{{ col.label }}</a>
-      <small>{% if col.topic %}{{ col.topic }} · {% endif %}of {{ col.max }} · {{ col.finished }}/{{ col.sheets }} {{ 'scored' if col.kind == 'trat' else 'finished' }}</small>
-      {% if not col.included %}<small class="why"><i class="fa-solid fa-circle-minus" aria-hidden="true"></i> {{ col.why }}</small>{% endif %}
-      {% if role == "admin" and col.kind == "irat" %}{% set r = rats|selectattr("id", "equalto", col.rat)|first %}
-      <form method="post" action="/rats/{{ col.rat }}/in-scores"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <thead><tr><th>Student</th><th>Team</th><th class="total">Total</th>
+    {% for r in rats %}<th class="rat{{ ' out' if not r.included }}"
+        title="{{ r.title }}{% if not r.included %}: not in the totals or the download. {{ r.why }}.{% endif %}">
+      <a href="/rats/{{ r.id }}">{{ r.label }}</a>
+      <small>{% if r.topic %}{{ r.topic }} · {% endif %}{{ r.finished }}/{{ r.sheets }} finished</small>
+      {% if not r.included %}<small class="why"><i class="fa-solid fa-circle-minus" aria-hidden="true"></i> {{ r.why }}</small>{% endif %}
+      <span class="trio head"><span title="Individual RAT, of {{ r.max }}">iRAT</span><span title="{{ 'Team RAT, of ' ~ r.trat.max if r.trat_counts else ('The tRAT was cancelled' if r.trat else 'No tRAT') }}">tRAT</span><span>Total</span></span>
+      {% if role == "admin" %}
+      <form method="post" action="/rats/{{ r.id }}/in-scores"><input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="include" value="{{ 0 if r.in_scores else 1 }}">
         <button class="linkbtn" type="submit">{{ 'Leave out' if r.in_scores else 'Take back in' }}</button></form>{% endif %}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for s in students %}
     <tr><td>{{ s.name }}</td><td>{{ s.team or "" }}</td>
-      {% for p in s.cells %}<td class="num{{ ' out' if not columns[loop.index0].included }}">{{ p if p is not none else "" }}</td>{% endfor %}</tr>
+      <td class="num total">{% if s.total is not none %}{{ s.total }} %{% endif %}</td>
+      {% for cell in s.cells %}{% set r = rats[loop.index0] %}<td class="rat{{ ' out' if not r.included }}"><span class="trio">
+        <span title="iRAT, of {{ r.max }}">{{ num(cell.irat) }}</span><span title="{{ 'tRAT, of ' ~ r.trat.max if r.trat_counts else 'No tRAT: the iRAT counts 100 %' }}">{{ num(cell.trat) }}</span><b>{% if cell.total is not none %}{{ cell.total }} %{% endif %}</b></span></td>{% endfor %}</tr>
   {% endfor %}
   </tbody>
 </table>

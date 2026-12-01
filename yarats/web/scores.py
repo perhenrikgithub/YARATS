@@ -1,9 +1,11 @@
 """A course's scores: every RAT with sheets, every student, in one table and one CSV.
 
     GET /courses/<id>/scores       the table (course staff)
-    GET /courses/<id>/scores.csv   the same as CSV, for Canvas: one row per student, a
-                                   column per RAT ("iRAT 3 (of 10)") and its tRAT ("tRAT 3"),
-                                   only those ready (results.py): the table greys out the rest
+    GET /courses/<id>/scores.csv   the same as CSV, for Canvas: one row per student, their
+                                   total, then per RAT its iRAT ("iRAT 3 (of 10)"), tRAT and
+                                   total, only the RATs ready (results.py): the table greys
+                                   out the rest
+    POST /courses/<id>/weight      the tRAT's share of each RAT's total, in percent (admins)
     POST /rats/<id>/in-scores      leave a RAT out of the download by hand, or take it back in
                                    (course admins)
 
@@ -17,7 +19,7 @@ from __future__ import annotations
 import csv
 import io
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
 from .auth import csrf_protect, require_user, role_in
@@ -44,16 +46,44 @@ def scores_csv(request: Request, course_id: str):
     table = course_scores(c, course_id)
     buf = io.StringIO()
     w = csv.writer(buf)
-    keep = [i for i, col in enumerate(table["columns"]) if col["included"]]
-    w.writerow(["student_id", "name", "login", "team"]
-               + [f"{table['columns'][i]['label']} (of {table['columns'][i]['max']})" for i in keep])
+    keep = [i for i, r in enumerate(table["rats"]) if r["included"]]
+    head = ["Total (%)"]
+    for i in keep:
+        r = table["rats"][i]
+        n = r["number"] or r["title"]
+        head += [f"iRAT {n} (of {r['max']})"]
+        head += [f"tRAT {n} (of {r['trat']['max']})"] if r["trat_counts"] else []
+        head += [f"{r['label']} total (%)"]
+    w.writerow(["student_id", "name", "login", "team"] + head)
+    blank = lambda v: "" if v is None else v                      # noqa: E731
     for s in table["students"]:
-        w.writerow([s["id"], s["name"], s["login"], s["team"] or ""]
-                   + ["" if s["cells"][i] is None else s["cells"][i] for i in keep])
-    for rid in {table["columns"][i]["rat"] for i in keep}:
-        c.store.update_rat(rid, exported=now())
+        row = [s["id"], s["name"], s["login"], s["team"] or "", blank(s["total"])]
+        for i in keep:
+            cell = s["cells"][i]
+            row += [blank(cell["irat"])]
+            row += [blank(cell["trat"])] if table["rats"][i]["trat_counts"] else []
+            row += [blank(cell["total"])]
+        w.writerow(row)
+    for i in keep:
+        c.store.update_rat(table["rats"][i]["id"], exported=now())
     return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{course_id}_scores.csv"'})
+
+
+@router.post("/courses/{course_id}/weight")
+def set_weight(request: Request, course_id: str, trat: str = Form(...)):
+    """The tRAT's percent of each RAT's total (the iRAT has the rest). A download made
+    before is out of date afterwards."""
+    c = ctx(request)
+    course, user = c.course(request, course_id, need="admin")
+    if not trat.strip().isdigit() or not 0 <= int(trat) <= 100:
+        raise HTTPException(422, "The tRAT's share is a whole number from 0 to 100")
+    if int(trat) != course["trat_weight"]:
+        c.store.update_course(course_id, user["id"], trat_weight=int(trat))
+        for v in c.rats.all(course_id):
+            if v.row["exported"]:
+                c.store.update_rat(v.id, scores_changed=now())
+    return back(f"/courses/{course_id}/scores")
 
 
 @router.post("/rats/{rat_id}/in-scores")

@@ -87,7 +87,7 @@ def test_build_sheets_in_the_site_and_scan_them(site, filled_rat):
 
     add_rat(app, filled_rat)
     page = c.get("/rats/test-rat").text
-    assert "Build sheets for 4 students" in page
+    assert "build sheets for 4 students" in page
     assert c.post("/rats/test-rat/build", follow_redirects=False).status_code == 303
     [build] = store.builds("test-rat")
     assert builds.wait(build["id"]) == "done", store.build(build["id"])["error"]

@@ -29,7 +29,8 @@
       ("Write, copy, import and build RATs", 0, 1, 1),
       ("Fix a RAT's text and adjust its scoring", 0, 1, 1),
       ("Upload the roster, add and remove TAs", 0, 1, 1),
-      ("Create a course, close a RAT, archive a course", 0, 1, 1),
+      ("Close a RAT", 1, 1, 1),
+      ("Create a course, archive a course", 0, 1, 1),
       ("Make or remove admins, delete a course", 0, 0, 1),
     ] %}
       <tr><td>{{ task }}</td>{% for ok in [ta, admin, site] %}<td>{% if ok %}<i class="fa-solid fa-check" aria-label="yes"></i>{% else %}<i class="fa-solid fa-minus no" aria-label="no"></i>{% endif %}</td>{% endfor %}</tr>
@@ -54,31 +55,33 @@
       <ol class="steps">
         {% call step("1. Write", ["admin"]) %}<b>New RAT</b>, <b>Copy from another course</b> or <b>Import .md / .zip</b> on the course
           page (<a href="/help/markdown">RATs in Markdown</a>). The editor saves as you type. On the RAT's page, decide
-          whether it has a tRAT (it does unless you say <i>No tRAT for this RAT</i>).{% endcall %}
-        {% call step("2. Build", ["admin"]) %}Fix the problems the editor lists, look at <b>Preview sheet</b>, then
-          <b>Build sheets</b>. This ends the draft: every student gets a personal sheet with the questions shuffled,
-          and with a tRAT, each team a team sheet with a QR code, at the end of the same PDF. Until a sheet is scanned,
-          <b>Back to draft</b> or <b>Delete this RAT</b> at the bottom of its page undoes it.{% endcall %}
+          whether it has a Team RAT (tRAT) as well as the Individual RAT (iRAT): it does unless you click <i>No tRAT
+          for this RAT</i>.{% endcall %}
+        {% call step("2. Finalize", ["admin"]) %}Fix the problems the editor lists, look at <b>Preview sheet</b>, then
+          <b>Finalize</b>. This ends the draft and locks the questions: every student gets a personal sheet with the
+          questions shuffled, and with a tRAT, each team a team sheet with a QR code. The PDF goes team by team: the
+          team's sheet, then its students' sheets. Until a sheet is scanned, <b>Back to draft</b> or <b>Delete this
+          RAT</b> at the bottom of its page undoes it.{% endcall %}
         {% call step("3. Print", ["ta", "admin"]) %}Download the PDF and print it two-sided in black and white. The page
           then says who downloaded it, and when, so nobody prints it twice.{% endcall %}
-        {% call step("4. In class", ["ta", "admin"]) %}The iRAT on paper, sheets handed out by name. Then the tRAT: hand
-          out the team sheets and <b>Open the tRAT</b>. A team scans its QR code and scratches on a phone; several
+        {% call step("4. In class", ["ta", "admin"]) %}The Individual RAT on paper, sheets handed out by name. Then the
+          Team RAT: hand out the team sheets and <b>Open the tRAT</b>. A team scans its QR code and scratches on a phone; several
           phones may follow the same card. The <b>Live view</b> shows every team's card; <i>Void a scratch</i> undoes
           a mis-tap. <b>Close the tRAT</b> when time is up, or <b>Cancel the tRAT</b> if it can't be held: then each
-          student's iRAT score counts for it.{% endcall %}
-        {% call step("5. Scan and upload", ["ta", "admin"]) %}Scan the iRAT sheets at 300 dpi in grayscale (<a
-          href="/help/scanning">how to scan</a>) and drop the PDF on <b>Upload scans</b>, on the RAT's page or the
-          course page. Order and orientation don't matter.{% endcall %}
+          student's iRAT score counts for it (100 % iRAT). A closed tRAT can't be cancelled; leave the RAT out of the
+          scores instead.{% endcall %}
+        {% call step("5. Scan", ["ta", "admin"]) %}Scan the iRAT sheets at 300 dpi in grayscale (<a
+          href="/help/scanning">how to scan</a>) and drop the PDF on <b>Upload scans</b>, on the RAT's page (once its
+          PDF has been downloaded) or the course page. Order and orientation don't matter.{% endcall %}
       </ol>
 
       <div class="scope sheet">
         <h3 class="scopehead"><i class="fa-solid fa-file" aria-hidden="true"></i>For each sheet that needs a look</h3>
         <ol class="steps">
-          {% call step("Flagged sheets", ["ta", "admin"]) %}Open <b>Review</b>, answer what is on the paper and
-            <b>Accept</b>. Several TAs can review at once.{% endcall %}
-          {% call step("Students without a sheet", ["ta", "admin"]) %}They are under <i>Not scanned</i>. Choose
-            <b>Absent</b> if the student wasn't there (0 on the iRAT and the tRAT), <b>Sheet missing (mark 0)</b> if they
-            were there but no sheet came in, or <b>Mark manually</b> to enter a score or the answers.{% endcall %}
+          {% call step("6. Review flagged sheets", ["ta", "admin"]) %}<b>Start review</b> opens the first flagged sheet:
+            answer what is on the paper and <b>Accept</b>. Several TAs can review at once.{% endcall %}
+          {% call step("Students without a sheet", ["ta", "admin"]) %}They are under <i>Not scanned</i>. <b>Give 0</b>
+            (0 on the iRAT and the tRAT), or <b>Mark manually</b> to enter a score or the answers.{% endcall %}
           {% call step("Someone with another team", ["ta", "admin"]) %}In the tRAT's live view, under <i>Students</i>,
             set that student's tRAT score by hand, with why. It is logged.{% endcall %}
         </ol>
@@ -86,20 +89,25 @@
 
       <ol class="steps">
         {% call step("Scores to Canvas", ["ta", "admin"]) %}On the course page, <b>Scores</b> has every RAT in one table
-          (iRAT 3, tRAT 3, …) and one CSV. A column is in the CSV once it is ready (every sheet finished, the tRAT
-          closed); the table greys out the others and says why. An admin can leave a RAT out by hand. Turning the CSV
-          into Canvas's import file is still done outside the site.{% endcall %}
+          and one CSV: each RAT's cell has its iRAT, its tRAT and its total (70 % iRAT and 30 % tRAT unless an admin
+          changes the weighting; without a tRAT, or with it cancelled, 100 % iRAT), and each student's total comes
+          first. A RAT is in the totals and the CSV once it is ready (every sheet finished, the tRAT closed); the
+          table greys out the others and says why. An admin can leave a RAT out by hand. Turning the CSV into Canvas's
+          import file is still done outside the site.{% endcall %}
         {% call step("If a question was unclear", ["admin"]) %}In the editor, <b>Scoring</b> can accept more options or
           drop the question. Every score is recomputed, so download the CSV again.{% endcall %}
-        {% call step("6. Close", ["admin"]) %}<b>Close this RAT</b> when the scores are final. The scan images are deleted
-          and the scores stay.{% endcall %}
+        {% call step("7. Close", ["ta", "admin"]) %}<b>Close this RAT</b> when the scores are final (it can be clicked
+          once every sheet is finished and the tRAT closed). The scan images are deleted and the scores stay. Keep the
+          paper sheets until the semester is over.{% endcall %}
       </ol>
     </div>
 
     <h3 class="scopehead"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>For each course, at the end</h3>
     <ol class="steps">
       {% call step("Archive", ["admin"]) %}The cogwheel on the course page, <i>End the course</i>. The questions are kept for later
-        courses, and the students' data is deleted a day later.{% endcall %}
+        courses, and the students' data is deleted a day later. Its TAs lose access, and the account of someone with no
+        other course is deleted (adding them to a course later makes a new one). One account can work on several
+        courses, with a role on each.{% endcall %}
     </ol>
   </div>
 </section>
@@ -115,8 +123,8 @@
 <section id="trouble" class="card">
   <h2>Problems</h2>
   <details><summary>“No sheets of this course”</summary>
-    <p>The PDF is from another course, or the sheets were printed before the RAT was built again. A new build gives
-      new sheet ids.</p></details>
+    <p>The PDF is from another course, or the sheets were printed before the RAT went back to draft and was finalized
+      again. A new build gives new sheet ids.</p></details>
   <details><summary>A page “couldn't be read”</summary>
     <p>Under <i>Couldn't read</i> on the RAT's page, pick whose sheet it is.</p></details>
   <details><summary>A typo found after printing</summary>
