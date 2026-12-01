@@ -671,3 +671,11 @@ dialog.settings section.danger .actions .btn { flex: 0 0 auto; }
 .scoretable th form { margin: 2px 0 0; }
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--brand); text-decoration: underline; cursor: pointer; }
 .pagehead > .btn, .pagehead > .tip { white-space: nowrap; flex: 0 0 auto; }
+/* accounts (site admins) */
+.accounts li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.accounts .acourses { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
+.accounts .acourses { align-items: center; justify-content: flex-end; }
+.accounts .acourses .badge { display: inline-flex; min-height: 0; padding: 4px 10px;
+  line-height: 1.4; text-decoration: none; color: inherit; }
+.accounts .acourses .badge.ok { color: var(--ok); } .accounts .acourses .badge.info { color: var(--brand); }
+.accounts .acourses .badge.muted { color: var(--muted); }

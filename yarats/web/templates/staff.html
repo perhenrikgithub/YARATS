@@ -28,7 +28,7 @@
           <i class="fa-solid fa-key" aria-hidden="true"></i>New password link</button></form>
       {% if me.site_admin or s.role == 'ta' %}
       <form method="post" action="/courses/{{ course.id }}/staff/{{ s.id }}"
-            data-confirm="Remove {{ s.name }} from {{ course.code }} {{ course.semester }}? Their account stays, but they no longer see this course.">
+            data-confirm="Remove {{ s.name }} from {{ course.code }} {{ course.semester }}? {{ 'They work on no other course, so their account is deleted too: adding them again makes a new one.' if (staff_courses.get(s.id, 0) <= 1 and not s.site_admin) else 'They keep their account for their other courses.' }}">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="role" value="remove">
         <button class="btn small bad-text" type="submit" aria-label="Remove {{ s.name }} from the course" title="Remove from the course">
           <i class="fa-solid fa-user-xmark" aria-hidden="true"></i>Remove</button></form>

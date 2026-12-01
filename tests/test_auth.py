@@ -180,8 +180,8 @@ def test_a_course_keeps_an_admin(site):
     r = root.post(f"/courses/test/staff/{me}", data={"role": "ta"})
     assert r.status_code == 409 and "at least one admin" in r.text
     other = sign_in(site["client"](), "second@example.com", course="test", role="admin")
-    assert root.post(f"/courses/test/staff/{other}", data={"role": "remove"},
-                     follow_redirects=False).status_code == 303
+    r = root.post(f"/courses/test/staff/{other}", data={"role": "remove"})
+    assert r.status_code == 200 and "account is deleted" in r.text           # on no other course
     assert "second@example.com" not in admin.get("/courses/test/staff").text
     page = admin.get("/courses/test/staff").text
     assert "The roles" in page and "The course responsible" in page
@@ -199,8 +199,7 @@ def test_only_site_admins_make_admins(site):
     assert r.status_code == 403
     for uid, role in ((ta, "admin"), (other, "ta"), (other, "remove"), (me, "ta")):
         assert admin.post(f"/courses/test/staff/{uid}", data={"role": role}).status_code == 403
-    assert admin.post(f"/courses/test/staff/{ta}", data={"role": "remove"},
-                      follow_redirects=False).status_code == 303          # a TA can be removed
+    assert admin.post(f"/courses/test/staff/{ta}", data={"role": "remove"}).status_code == 200   # a TA can be
     root = site["client"]()
     sign_in(root, "root@example.com", site_admin=True)
     assert 'value="admin"' in root.get("/courses/test/staff").text

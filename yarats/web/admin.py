@@ -8,8 +8,18 @@
     /admin/courses            create a course (the form is on the home page): a course admin
                               becomes its admin; a site admin may name its first admin
     /courses/<id>/archive     archive a course a day from now (its admins): RATs kept,
-                              students' data deleted
+                              students' data deleted, its TAs taken off it
     /courses/<id>/delete      delete a course a day from now (site admins); /keep undoes either
+    /admin/accounts           every account and its roles (site admins), read-only
+
+An account exists while it works on a course: taken off its last one (removed from
+the staff, or the course archived or deleted), it is deleted, since there is nothing
+to keep it for. Adding the person again makes a new account. Site admins' accounts
+stay.
+
+One account can work on any number of courses, with a role on each (admin or TA):
+a TA on two courses sees both on the home page, and loses only the role on a course
+that is archived.
 
 Adding someone who has no account creates one and gives a one-time link (shown
 once) for them to set a password. An admin can make a new link only for someone
@@ -53,6 +63,7 @@ def _staff_page(request: Request, course_id: str, status: int = 200, **values) -
     course, user = c.course(request, course_id, need="admin")
     return c.templates.TemplateResponse(request, "staff.html", {
         "course": course, "staff": c.store.staff(course_id), "me": user, "roles": ROLES,
+        "staff_courses": {uid: len(rows) for uid, rows in c.store.all_roles().items()},
         "link": None, "error": "", "note": "", **values}, status_code=status)
 
 
@@ -105,7 +116,10 @@ def change_staff(request: Request, course_id: str, user_id: int, role: str = For
     if role != "admin" and _admins(c, course_id) == [user_id]:
         return _staff_page(request, course_id, 409, error="A course needs at least one admin. Make someone "
                            "else admin first.")
-    c.store.set_role(course_id, user_id, None if role == "remove" else role, by=me["id"])
+    person = c.store.user(user_id)
+    if c.store.set_role(course_id, user_id, None if role == "remove" else role, by=me["id"]):
+        return _staff_page(request, course_id, note=f"{person['name']} worked on no other course, so their "
+                           "account is deleted. Adding them again makes a new one.")
     return RedirectResponse(f"/courses/{course_id}/staff", status_code=303)
 
 
@@ -209,6 +223,20 @@ def roster_apply(request: Request, course_id: str, token: str = Form(...)):
     c.store.save_students(course_id, [Student(**s) for s in data["students"]], deactivate_others=True,
                           user=me["id"])
     return RedirectResponse(f"/courses/{course_id}/students", status_code=303)
+
+
+# ---- accounts (site admins) -----------------------------------------------------------
+@router.get("/admin/accounts", response_class=HTMLResponse)
+def accounts_page(request: Request):
+    """Every account and its roles, courses being archived last (read-only: people are
+    added to and removed from a course on its Staff page)."""
+    require_site_admin(request)
+    c = ctx(request)
+    users = [u for u in c.store.users() if not u["email"].endswith("@invalid")]
+    roles = {uid: sorted(rows, key=lambda r: (bool(r["archived_at"]), r["code"], r["semester"]))
+             for uid, rows in c.store.all_roles().items()}
+    return c.templates.TemplateResponse(request, "accounts.html", {
+        "users": users, "roles": roles, "active": "accounts"})
 
 
 # ---- courses (admins create and archive; site admins delete) ------------------------

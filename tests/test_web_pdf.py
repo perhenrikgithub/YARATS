@@ -299,11 +299,11 @@ def test_deleting_a_course_waits_a_day(env):
     store.update_course(COURSE, end_at="2000-01-01T00:00:00+00:00")    # the day has gone
     assert app.courses.run_due() == [(COURSE, "delete")]
     assert store.course(COURSE) is None and app.rats.get(env["rat"]) is None
-    ta = store.user_by_email("ta@example.com")
-    assert ta is not None and store.roles(ta["id"]) == {}               # accounts stay, roles go
+    assert store.user_by_email("ta@example.com") is None                # left with no course: deleted
     assert store.uploads() == [] and store.enrollments(COURSE) == {}
     assert not any(env["scans"].iterdir()) and not any((data / "uploads").glob("*.pdf"))
-    assert c.get(f"/courses/{COURSE}").status_code == 404
+    assert c.get(f"/courses/{COURSE}", follow_redirects=False).status_code == 303   # signed out
+    assert root.get(f"/courses/{COURSE}").status_code == 404
 
 
 def test_archiving_keeps_the_questions(env):
@@ -335,13 +335,15 @@ def test_archiving_keeps_the_questions(env):
     assert view.key.sheets == [] and store.enrollments(COURSE) == {} and store.uploads() == []
     assert not any(env["scans"].iterdir()) and not any((data / "uploads").glob("*.pdf"))
 
-    home = c.get("/").text
+    assert store.user_by_email("ta@example.com") is None                    # the TA is off it, and deleted
+    assert c.get("/", follow_redirects=False).status_code == 303           # signed out
+    home = admin.get("/").text                                              # its admin keeps it
     assert "Archived courses (1)" in home and "coursecard" not in home
-    page = c.get(f"/courses/{COURSE}").text
+    page = admin.get(f"/courses/{COURSE}").text
     assert "Archived" in page and "Upload scans" not in page and f'href="/rats/{env["rat"]}"' in page
-    questions = c.get(f"/rats/{env['rat']}").text
+    questions = admin.get(f"/rats/{env['rat']}").text
     assert "read-only" in questions and "circle-check" in questions
     scan = env["pdf"](env["front"](1)[0])
-    assert c.post(f"/courses/{COURSE}/uploads", files=[("files", ("s.pdf", scan, "application/pdf"))],
-                  follow_redirects=False).status_code == 409                  # read-only
+    assert admin.post(f"/courses/{COURSE}/uploads", files=[("files", ("s.pdf", scan, "application/pdf"))],
+                      follow_redirects=False).status_code == 409              # read-only
     assert admin.post(f"/courses/{COURSE}/archive").status_code == 409

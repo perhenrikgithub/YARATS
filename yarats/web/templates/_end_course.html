@@ -43,7 +43,8 @@
     <h2 id="archive-course-title"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive
       {{ course.code }} {{ course.semester }}?</h2>
     <p><b>Kept:</b> the course and its {{ rat_count }} RAT{{ 's' if rat_count != 1 }} (questions and options),
-      read-only, to be copied into a later course. Staff keep access.</p>
+      read-only, to be copied into a later course. Its admins keep access; its TAs lose it (the account of a TA
+      with no other course is deleted).</p>
     <p><b>Deleted:</b> the roster ({{ students }} student{{ 's' if students != 1 }}), their sheets, scans, answers and
       scores, and every upload.</p>
     {% if open_rats %}
