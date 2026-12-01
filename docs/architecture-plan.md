@@ -6,9 +6,9 @@
 > scoring have their own change log, and the store writes everything else to an
 > `audit` table); 2 done for the roster, the gradebook
 > upload not; 3, 4 and 6 done (the RAT editor, without a question bank); 5 partly
-> (the scores CSV; the Canvas file is made with `python -m yarats.canvas`); 7 and 8
-> not started; what phase 7 builds on is done and its design refined in
-> [trat-plan.md](trat-plan.md) (team sheets with a QR code per team). Built
+> (the scores CSV; the Canvas file is made with `python -m yarats.canvas`); 7 built
+> as [trat-plan.md](trat-plan.md) describes (team sheets with a QR code per team,
+> scratching from any phone), not yet used in class; 8 not started. Built
 > differently from the sketch below: `yarats/web/` is flat modules (auth.py,
 > editor.py, …) rather than subpackages, routers importing services but never each
 > other; there is no htmx; and a RAT is one JSON document in `rats` rather than

@@ -52,14 +52,23 @@
     <div class="scope rat">
       <h3 class="scopehead"><i class="fa-solid fa-file-lines" aria-hidden="true"></i>For each RAT</h3>
       <ol class="steps">
-        {% call step("Write", ["admin"]) %}<b>New RAT</b>, <b>Copy from another course</b> or <b>Import .md / .zip</b> on the course
-          page (<a href="/help/markdown">RATs in Markdown</a>). The editor saves as you type.{% endcall %}
-        {% call step("Build", ["admin"]) %}Fix the problems the editor lists, look at <b>Preview sheet</b>, then
-          <b>Build sheets</b>. Every student gets a personal sheet with the questions shuffled.{% endcall %}
-        {% call step("Print", ["ta", "admin"]) %}Download the PDF and print it two-sided in black and white. Hand the
-          sheets out by name.{% endcall %}
-        {% call step("Scan and upload", ["ta", "admin"]) %}Scan at 300 dpi in grayscale (<a href="/help/scanning">how to
-          scan</a>) and drop the PDF on <b>Upload scans</b>. Order and orientation don't matter.{% endcall %}
+        {% call step("1. Write", ["admin"]) %}<b>New RAT</b>, <b>Copy from another course</b> or <b>Import .md / .zip</b> on the course
+          page (<a href="/help/markdown">RATs in Markdown</a>). The editor saves as you type. On the RAT's page, decide
+          whether it has a tRAT (it does unless you say <i>No tRAT for this RAT</i>).{% endcall %}
+        {% call step("2. Build", ["admin"]) %}Fix the problems the editor lists, look at <b>Preview sheet</b>, then
+          <b>Build sheets</b>. This ends the draft: every student gets a personal sheet with the questions shuffled,
+          and with a tRAT, each team a team sheet with a QR code, at the end of the same PDF. Until a sheet is scanned,
+          <b>Back to draft</b> or <b>Delete this RAT</b> at the bottom of its page undoes it.{% endcall %}
+        {% call step("3. Print", ["ta", "admin"]) %}Download the PDF and print it two-sided in black and white. The page
+          then says who downloaded it, and when, so nobody prints it twice.{% endcall %}
+        {% call step("4. In class", ["ta", "admin"]) %}The iRAT on paper, sheets handed out by name. Then the tRAT: hand
+          out the team sheets and <b>Open the tRAT</b>. A team scans its QR code and scratches on a phone; several
+          phones may follow the same card. The <b>Live view</b> shows every team's card; <i>Void a scratch</i> undoes
+          a mis-tap. <b>Close the tRAT</b> when time is up, or <b>Cancel the tRAT</b> if it can't be held: then each
+          student's iRAT score counts for it.{% endcall %}
+        {% call step("5. Scan and upload", ["ta", "admin"]) %}Scan the iRAT sheets at 300 dpi in grayscale (<a
+          href="/help/scanning">how to scan</a>) and drop the PDF on <b>Upload scans</b>, on the RAT's page or the
+          course page. Order and orientation don't matter.{% endcall %}
       </ol>
 
       <div class="scope sheet">
@@ -70,15 +79,19 @@
           {% call step("Students without a sheet", ["ta", "admin"]) %}They are under <i>Not scanned</i>. Choose
             <b>Absent</b> if the student wasn't there (0 on the iRAT and the tRAT), <b>Sheet missing (mark 0)</b> if they
             were there but no sheet came in, or <b>Mark manually</b> to enter a score or the answers.{% endcall %}
+          {% call step("Someone with another team", ["ta", "admin"]) %}In the tRAT's live view, under <i>Students</i>,
+            set that student's tRAT score by hand, with why. It is logged.{% endcall %}
         </ol>
       </div>
 
       <ol class="steps">
-        {% call step("Scores to Canvas", ["ta", "admin"]) %}On the course page, <b>Scores</b> has every RAT in one table and one CSV. Turning
-          it into Canvas's import file is still done outside the site.{% endcall %}
+        {% call step("Scores to Canvas", ["ta", "admin"]) %}On the course page, <b>Scores</b> has every RAT in one table
+          (iRAT 3, tRAT 3, …) and one CSV. A column is in the CSV once it is ready (every sheet finished, the tRAT
+          closed); the table greys out the others and says why. An admin can leave a RAT out by hand. Turning the CSV
+          into Canvas's import file is still done outside the site.{% endcall %}
         {% call step("If a question was unclear", ["admin"]) %}In the editor, <b>Scoring</b> can accept more options or
           drop the question. Every score is recomputed, so download the CSV again.{% endcall %}
-        {% call step("Close", ["admin"]) %}<b>Close this RAT</b> when the scores are final. The scan images are deleted
+        {% call step("6. Close", ["admin"]) %}<b>Close this RAT</b> when the scores are final. The scan images are deleted
           and the scores stay.{% endcall %}
       </ol>
     </div>

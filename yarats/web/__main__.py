@@ -35,8 +35,23 @@ def serve(a) -> None:
         print("  No accounts yet. Make the first:  python -m yarats.web adduser you@example.com "
               "--name 'Your Name' --site-admin")
     host = "localhost" if a.host in ("127.0.0.1", "0.0.0.0") else a.host
-    print(f"\n  Open  http://{host}:{a.port}/\n")
+    print(f"\n  Open  http://{host}:{a.port}/")
+    if a.host == "0.0.0.0":
+        print(f"  On the network (phones, other computers): http://{lan_address()}:{a.port}/\n"
+              "  Open the site at that address when you build team sheets: their QR codes link there.")
+    print()
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+
+
+def lan_address() -> str:
+    """This computer's address on the local network (no packet is sent)."""
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("10.255.255.255", 1))
+            return s.getsockname()[0]
+        except OSError:
+            return "127.0.0.1"
 
 
 def adduser(a) -> None:

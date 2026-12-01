@@ -1,8 +1,10 @@
 # The tRAT: plan
 
 > **Status 2026-12-01.** Part 1 (what has to be in place first) is done; see the
-> list below for where each piece went. Part 2 (the tRAT itself) is not started.
-> It refines phase 7 of [architecture-plan.md](architecture-plan.md).
+> list below for where each piece went. Part 2 (the tRAT itself) is built: see
+> "Built" at the end for where, and where it went another way than planned. Not used
+> in class yet (the campus server). It refines phase 7 of
+> [architecture-plan.md](architecture-plan.md).
 
 The tRAT is taken by each team right after the iRAT, on the same questions. The
 team gets the questions **on paper**: one team sheet per team, with a **QR code
@@ -89,8 +91,9 @@ locally but not used in class before the server exists.
 - The RAT's page: open/close the tRAT, the team sheets' PDF, a live view (polling)
   of every team's card.
 - **Void a scratch** (a mis-tap a TA saw), logged with who and why.
-- **Enter a team's card by hand** (a team without a working phone, or a paper
-  scratchcard as a fallback), logged.
+- ~~Enter a team's card by hand~~: dropped after the first user test (2026-12-01).
+  A team without a working phone uses another member's; if the tRAT can't be held,
+  it is **cancelled** (each student's iRAT score counts for it).
 - **Set one student's tRAT score by hand** for one RAT, with a reason, logged (a
   TA or course admin). It replaces the team's score for that student only; for
   example a student who sat with another team that day gets that team's score.
@@ -120,3 +123,60 @@ locally but not used in class before the server exists.
 - **A student who sat with another team**: not supported as a team change; staff
   set that student's tRAT score by hand.
 - **Absent** is 0 on the iRAT and the tRAT; **only the first scratch** earns the point.
+
+## Built (2026-12-01)
+
+| | Where |
+| --- | --- |
+| A team's card, its score (first scratch), the team sheets' LaTeX | yarats/trat.py, latex/yarats-trat.sty |
+| Team sheets, scratches, scores set by hand, `has_trat`, `trat_state`, `in_scores`, downloads | db.py, migration 0008, store.py (the tRAT section) |
+| The team sheets, in the same PDF as the students' sheets | builds.py (_team_cards) |
+| A RAT's steps (questions, build, print, in class, scan, close) | workflow.py, templates/_steps.html, course.html |
+| Cards, the phone's view of one, each student's tRAT score | web/trat.py |
+| The phone: `/t`, the card, scratching | scratch.py, templates/scratch*.html, static/scratch.js, scratch.css |
+| The staff: build, open and close, live view, fixes | tratpages.py, templates/_trat.html, trat.html, _tratcards.html |
+| The tRAT column ("iRAT 3", "tRAT 3"; greyed out until ready) | results.py, scores.py (CSV), scores.html |
+| Tests | tests/test_trat.py, tests/js/scratch.test.mjs; a user test in examples/trattest |
+
+Other than planned:
+
+- **One PDF**: the team sheets come after the students' sheets, in the same build.
+  Whether a RAT has a tRAT is decided while it is a draft (`has_trat`). Building for
+  late joiners adds a team sheet only for a team that had none.
+- **The questions keep their order** on every team's sheet; only the options are
+  shuffled per team. A team's card numbers match the sheet.
+- **Two taps to scratch**: the first chooses a letter ("Tap again"), the second sends it,
+  so a stray touch costs nothing. A choice is dropped when another phone's scratch on
+  that question arrives.
+- **What a refused scratch says**: "stale" (another phone came first), "found" (the
+  question is answered already: checked before "stale", so a phone that lost the race
+  to a right answer hears that), "repeat" (that letter is scratched: a retry after a
+  lost answer, so no error), "closed". Each comes with the card as it is.
+- **Scores show once the tRAT is closed** (a score set by hand at once). A team card with
+  no scratches gives 0 when it closes.
+- **Closing the RAT closes its tRAT.** A TA may open a closed tRAT again.
+- **Cancelling** (a button on the RAT's page and the live view): the tRAT doesn't count,
+  and each student's iRAT score counts for it (scaled to the tRAT's maximum if that
+  differs), as the architecture plan has it for a cancelled tRAT. Opening it again
+  undoes this.
+- **No scratching for a team by a TA**; voiding a mis-tap stays.
+- **When the card is done** (every question answered, or the tRAT closed), the phone
+  says so, with the score, and that it is saved and the tab can be closed.
+- **The RAT's steps**: its page shows six steps (questions, build, print, in class,
+  scan, close) and the course page's card the current one. A RAT counts as printed once
+  its PDF is downloaded; the page says who downloaded it, and when (removed with the
+  course's data when it is archived).
+- **Undoing a build**: until a sheet is scanned, marked or scratched, a RAT can go back
+  to draft or be deleted from its page, closed or not.
+- **Scores**: a column is in the CSV once it is ready (every iRAT sheet finished; the
+  tRAT closed or cancelled) and not left out by hand; the table greys out the others
+  with why.
+- **The QR links** go to `YARATS_PUBLIC_URL`, or else the address the admin builds from.
+  `yarats-web --host 0.0.0.0` prints the computer's network address for that.
+- **Rate limiting** is only on wrong links and codes (30 per address in 10 minutes);
+  the rest of phase 8 is still to do.
+
+Measured on 2026-12-01 (a laptop, `yarats-web` on localhost): 20 teams with three phones
+each for a minute, every phone fetching its card every 3 s and one per team scratching
+every 1–4 s: a scratch took 7 ms (median), 22 ms at most; a card fetch 8 ms, 26 ms at
+most. Not yet measured: the same while an upload is being read.

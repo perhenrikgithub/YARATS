@@ -1,12 +1,13 @@
 # YARATS — Yet Another RAT System
 
 Printable, scannable iRAT sheets; a website where TAs upload the stack scanned on
-a printer and review what the reader wasn't sure of; and grading (later: tRAT,
-Canvas).
+a printer and review what the reader wasn't sure of; the tRAT, scratched by each team
+on a phone; and grading (later: Canvas).
 
 ```
 yarats/
   latex/yarats-irat.sty       sheet design (LaTeX); scan block geometry lives here
+  latex/yarats-trat.sty       the tRAT's team sheet (LaTeX): questions, the team's QR code
   yarats/ratfile.py           load + validate RAT files and rosters
   yarats/ratmd.py             RATs as Markdown: the syntax, read and written (help: /help/markdown)
   yarats/key.py               the answer key: what was printed on each sheet
@@ -17,26 +18,33 @@ yarats/
   yarats/scan/                reader for a scanned sheet (fit, measure, rules, read, pdf: a
                               scanned stack, images for the TA, calibrate: report on tests/scans)
   yarats/grading.py           printed letters -> canonical options -> points
+  yarats/trat.py              the tRAT: a team's card (options shuffled per team), its
+                              score (first scratch), the team sheets' LaTeX
   yarats/canvas.py            Canvas CSV files: gradebook and group exports in, grade upload out
   yarats/web/                 website (FastAPI). Routes: auth (accounts, roles per course),
                               pages (home, course, sheet list, review, help), admin (staff,
                               roster, building sheets, creating and ending courses), editor
                               (writing, copying and scoring RATs), mdfiles (Markdown import
-                              and export), scores, api; views (what they share). Services
+                              and export), scores, api, tratpages (the tRAT for the staff),
+                              scratch (/t: the scratchcard on a team's phone, no account);
+                              views (what they share). Services
                               (routes import these, never each other): ratdoc (a RAT's
                               document: the editor's shape, problems, copies, scoring),
-                              results (scores across RATs), courses (icons, ending after a
+                              results (scores across RATs), trat (team cards, scratches,
+                              each student's tRAT score), courses (icons, ending after a
                               day, the home page's cards), builds (pdflatex in the
                               background), rats (the RATs and their keys), uploads (PDFs read
                               in the background), sheets, status, db (SQLAlchemy models) +
                               migrations (Alembic), store (reads, writes, the audit log),
                               media; static/desk.js is the review screen, static/editor.js
-                              the RAT editor; static/fa (Font Awesome Free, solid) and
+                              the RAT editor, static/scratch.js the scratchcard; static/fa (Font Awesome Free, solid) and
                               static/katex (KaTeX with mhchem) are served from the site
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)
   examples/test_example.md    the same RAT in the Markdown syntax
   examples/uxtest/            a UX test of the whole site: a class of three, three quizzes in
                               Markdown, and the walk-through (README.md)
+  examples/trattest/          a user test of the tRAT with two phones and a computer
+                              (README.md; tests/trat_setup.py makes the site for it)
   examples/test_roster.json   four fictional students (teams are numbers)
   tests/                      pytest suite, incl. simulated scanned PDFs (scan_sim.py);
                               tests/demo.py builds a fictional class and its scanned stack;
