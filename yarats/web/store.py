@@ -3,10 +3,11 @@
 Rows come back as read-only mappings: row["field"]. Writes run in a transaction
 under one lock (SQLite has one writer; several TAs and the upload worker share it).
 Every change to an answer or a sheet's state goes into `changes`, with the user; a
-RAT's text and scoring into `rat_changes` (log_rat_change); everything else that
-staff change (courses, accounts, roles, the roster, RATs deleted or closed) into
-`audit`. The write methods take the user who made the change (None: the command
-line, or the site itself).
+RAT's text and scoring into `rat_changes` (log_rat_change); a tRAT scratch is its
+own record (who or which phone, when, voided by whom and why); everything else that
+staff change (courses, accounts, roles, the roster, RATs deleted or closed, the tRAT
+opened or closed, tRAT scores set by hand) into `audit`. The write methods take the
+user who made the change (None: the command line, or the site itself).
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from pathlib import Path
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.dialects.sqlite import insert as upsert
 from sqlalchemy.engine import RowMapping
+from sqlalchemy.exc import IntegrityError
 
 from ..key import AnswerKey, KeyQuestion, KeySheet
 from ..ratfile import Student as RosterStudent
@@ -29,7 +31,7 @@ A, S, SH, CH = T["answers"], T["scans"], T["sheets"], T["changes"]
 UP, PG, NS, RA, ST, US, BU, HO = (T["uploads"], T["pages"], T["no_sheet"], T["rats"], T["students"],
                                   T["users"], T["builds"], T["review_holds"])
 CO, CS, IN, EN, RC = T["courses"], T["course_staff"], T["invites"], T["enrollments"], T["rat_changes"]
-AU = T["audit"]
+AU, TS, SC, TR, DL = T["audit"], T["team_sheets"], T["scratches"], T["trat_scores"], T["downloads"]
 Row = RowMapping
 
 
@@ -132,10 +134,14 @@ class Store:
         students = [r[0] for r in c.execute(select(EN.c.student_id).where(EN.c.course_id == course_id))]
         for table in (HO, NS, A, CH):
             c.execute(delete(table).where(table.c.sheet_id.in_(sheets)))
+        c.execute(delete(SC).where(SC.c.team_sheet_id.in_(select(TS.c.id).where(TS.c.rat_id.in_(rats)))))
+        c.execute(delete(TS).where(TS.c.rat_id.in_(rats)))
+        c.execute(delete(TR).where(TR.c.rat_id.in_(rats)))
         c.execute(delete(S).where(S.c.sheet_id.in_(sheets) | S.c.page_id.in_(pages)))
         c.execute(delete(PG).where(PG.c.id.in_(pages)))
         c.execute(delete(UP).where(UP.c.id.in_(uploads)))
         c.execute(delete(SH).where(SH.c.rat_id.in_(rats)))
+        c.execute(delete(DL).where(DL.c.build_id.in_(select(BU.c.id).where(BU.c.rat_id.in_(rats)))))
         c.execute(delete(BU).where(BU.c.rat_id.in_(rats)))
         c.execute(delete(EN).where(EN.c.course_id == course_id))
         c.execute(delete(ST).where(ST.c.id.in_(students), ST.c.id.not_in(select(EN.c.student_id)),
@@ -343,12 +349,17 @@ class Store:
             if c.execute(select(A.c.sheet_id).where(A.c.sheet_id.in_(sheets)).limit(1)).first() or \
                     c.execute(select(NS.c.sheet_id).where(NS.c.sheet_id.in_(sheets)).limit(1)).first():
                 raise ValueError(f"RAT {rat_id} has answers")
+            if self._has_scratches(c, rat_id):
+                raise ValueError(f"RAT {rat_id} has tRAT scratches")
             builds = [r[0] for r in c.execute(select(BU.c.id).where(BU.c.rat_id == rat_id))]
             for table in (HO, CH):
                 c.execute(delete(table).where(table.c.sheet_id.in_(sheets)))
             c.execute(delete(SH).where(SH.c.rat_id == rat_id))
+            c.execute(delete(TS).where(TS.c.rat_id == rat_id))
+            c.execute(delete(TR).where(TR.c.rat_id == rat_id))
+            c.execute(delete(DL).where(DL.c.build_id.in_(builds)))
             c.execute(delete(BU).where(BU.c.rat_id == rat_id))
-            c.execute(update(RA).where(RA.c.id == rat_id).values(state="draft"))
+            c.execute(update(RA).where(RA.c.id == rat_id).values(state="draft", trat_state=None))
             return builds
 
     def delete_rat(self, rat_id: str, user: int | None = None) -> list[int]:
@@ -359,6 +370,7 @@ class Store:
             title = c.execute(select(RA.c.title).where(RA.c.id == rat_id)).scalar()
             self._audit(c, "rat", rat_id, None, title, "deleted (a draft)", user)
             builds = [r[0] for r in c.execute(select(BU.c.id).where(BU.c.rat_id == rat_id))]
+            c.execute(delete(DL).where(DL.c.build_id.in_(builds)))
             c.execute(delete(BU).where(BU.c.rat_id == rat_id))
             c.execute(delete(RC).where(RC.c.rat_id == rat_id))
             c.execute(delete(RA).where(RA.c.id == rat_id))
@@ -387,6 +399,16 @@ class Store:
     def builds(self, rat_id: str) -> list[Row]:
         """A RAT's builds, newest first."""
         return self._all(select(BU).where(BU.c.rat_id == rat_id).order_by(BU.c.id.desc()))
+
+    def add_download(self, build_id: int, user: int | None) -> None:
+        with self._write() as c:
+            c.execute(insert(DL).values(build_id=build_id, user_id=user, at=now()))
+
+    def downloads(self, rat_id: str) -> list[Row]:
+        """Who downloaded a RAT's sheets, and when (with the build), newest first."""
+        return self._all(select(DL, US.c.name).join(BU, BU.c.id == DL.c.build_id)
+                         .outerjoin(US, US.c.id == DL.c.user_id)
+                         .where(BU.c.rat_id == rat_id).order_by(DL.c.id.desc()))
 
     def build(self, build_id: int) -> Row | None:
         return self._one(select(BU).where(BU.c.id == build_id))
@@ -636,6 +658,132 @@ class Store:
         q = (select(PG.c.id).outerjoin(RA, RA.c.id == PG.c.rat_id)
              .where(PG.c.upload_id == upload_id, (RA.c.state.is_(None)) | (RA.c.state != "closed")).limit(1))
         return self._one(q) is not None
+
+    # ---- the tRAT ------------------------------------------------------------------------
+    def team_sheets(self, rat_id: str) -> list[Row]:
+        return self._all(select(TS).where(TS.c.rat_id == rat_id).order_by(TS.c.id))
+
+    def team_sheet(self, team_sheet_id: int) -> Row | None:
+        return self._one(select(TS).where(TS.c.id == team_sheet_id))
+
+    def team_sheet_by_hash(self, digest: str) -> Row | None:
+        """The team sheet whose link token or short code has this hash."""
+        return self._one(select(TS).where((TS.c.token_hash == digest) | (TS.c.code_hash == digest)))
+
+    def save_team_sheets(self, rat_id: str, build_id: int | None, cards: list[dict],
+                         add: bool = False) -> None:
+        """A RAT's team sheets ({team, token_hash, code_hash, seed, questions}), replacing
+        earlier ones (only while none of them has a scratch), or with `add`, more of them
+        (teams that had none: students who joined late)."""
+        with self._write() as c:
+            if not add:
+                if self._has_scratches(c, rat_id):
+                    raise ValueError("the team sheets have scratches already")
+                c.execute(delete(TS).where(TS.c.rat_id == rat_id))
+            for card in cards:
+                c.execute(insert(TS).values(rat_id=rat_id, build_id=build_id, **card))
+
+    @staticmethod
+    def _has_scratches(c, rat_id: str) -> bool:
+        q = select(SC.c.id).join(TS, TS.c.id == SC.c.team_sheet_id).where(TS.c.rat_id == rat_id).limit(1)
+        return c.execute(q).first() is not None
+
+    def has_scratches(self, rat_id: str) -> bool:
+        with self.engine.connect() as c:
+            return self._has_scratches(c, rat_id)
+
+    def scratches(self, rat_id: str | None = None, team_sheet_id: int | None = None) -> list[Row]:
+        """Scratches of a RAT's cards or of one card, in order (card, question, attempt),
+        with the name of the TA who voided one (`void_name`)."""
+        VB = US.alias("void_user")
+        q = (select(SC, VB.c.name.label("void_name")).outerjoin(VB, VB.c.id == SC.c.void_by)
+             .order_by(SC.c.team_sheet_id, SC.c.position, SC.c.attempt))
+        if team_sheet_id is not None:
+            q = q.where(SC.c.team_sheet_id == team_sheet_id)
+        if rat_id is not None:
+            q = q.where(SC.c.team_sheet_id.in_(select(TS.c.id).where(TS.c.rat_id == rat_id)))
+        return self._all(q)
+
+    def scratch(self, team_sheet_id: int, position: int, letter: str, winning: set[str], seen: int,
+                device: str | None = None) -> str:
+        """Make a scratch if it may be made, in one transaction. Returns "right" or
+        "wrong", or why it wasn't made: "closed" (the tRAT isn't open),
+        "repeat" (that letter is scratched already), "found" (the question's answer is
+        found already) or "stale" (`seen`, the number of scratches on the question the
+        phone knew of, voided ones included, is out of date: another phone came first)."""
+        with self._write() as c:
+            state = c.execute(select(RA.c.trat_state).join(TS, TS.c.rat_id == RA.c.id)
+                              .where(TS.c.id == team_sheet_id)).scalar()
+            if state != "open":
+                return "closed"
+            rows = c.execute(select(SC.c.letter, SC.c.void_at).where(
+                SC.c.team_sheet_id == team_sheet_id, SC.c.position == position)).all()
+            live = [r.letter for r in rows if r.void_at is None]
+            if letter in live:
+                return "repeat"
+            if any(x in winning for x in live):
+                return "found"
+            if seen != len(rows):
+                return "stale"
+            try:
+                with c.begin_nested():
+                    c.execute(insert(SC).values(team_sheet_id=team_sheet_id, position=position,
+                                                attempt=len(rows) + 1, letter=letter, at=now(),
+                                                device=device))
+            except IntegrityError:                   # another writer (process) made that attempt
+                return "stale"
+            return "right" if letter in winning else "wrong"
+
+    def scratches_by_id(self, ids: Iterable[int]) -> list[Row]:
+        """Scratches with their card's RAT and team."""
+        return self._all(select(SC, TS.c.rat_id, TS.c.team).join(TS, TS.c.id == SC.c.team_sheet_id)
+                         .where(SC.c.id.in_(list(ids))))
+
+    def void_scratch(self, scratch_id: int, reason: str, user: int | None) -> Row | None:
+        """Void a scratch (a mis-tap): it no longer counts, and the letter may be scratched
+        again. Logged with who and why. Returns the scratch (None: no such scratch)."""
+        with self._write() as c:
+            row = c.execute(select(SC, TS.c.rat_id, TS.c.team).join(TS, TS.c.id == SC.c.team_sheet_id)
+                            .where(SC.c.id == scratch_id)).mappings().first()
+            if row is None or row["void_at"]:
+                return row
+            c.execute(update(SC).where(SC.c.id == scratch_id).values(void_at=now(), void_by=user,
+                                                                      void_reason=reason))
+            self._audit(c, "scratch", f"{row['rat_id']}/{row['team']}", f"question {row['position']}",
+                        row["letter"], f"voided: {reason}", user)
+            return row
+
+    def set_trat_state(self, rat_id: str, state: str | None, user: int | None = None) -> None:
+        with self._write() as c:
+            self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id, {"trat_state": state}, user)
+
+    def set_in_scores(self, rat_id: str, in_scores: bool, user: int | None = None) -> None:
+        with self._write() as c:
+            self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id, {"in_scores": in_scores}, user)
+
+    def set_has_trat(self, rat_id: str, has_trat: bool, user: int | None = None) -> None:
+        with self._write() as c:
+            self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id, {"has_trat": has_trat}, user)
+
+    def trat_scores(self, rat_id: str) -> dict[str, Row]:
+        """Student id -> their tRAT score set by hand (with who set it, `name`)."""
+        rows = self._all(select(TR, US.c.name).outerjoin(US, US.c.id == TR.c.user_id)
+                         .where(TR.c.rat_id == rat_id))
+        return {r["student_id"]: r for r in rows}
+
+    def set_trat_score(self, rat_id: str, student_id: str, points: int | None, reason: str = "",
+                       user: int | None = None) -> None:
+        """Set a student's tRAT score by hand, or (None) go back to the team's score."""
+        with self._write() as c:
+            mine = (TR.c.rat_id == rat_id) & (TR.c.student_id == student_id)
+            old = c.execute(select(TR.c.points).where(mine)).scalar()
+            c.execute(delete(TR).where(mine))
+            if points is not None:
+                c.execute(insert(TR).values(rat_id=rat_id, student_id=student_id, points=points,
+                                            reason=reason, at=now(), user_id=user))
+            if old != points or points is not None:
+                self._audit(c, "trat_score", f"{rat_id}/{student_id}", "points", old,
+                            "the team's score" if points is None else f"{points}: {reason}", user)
 
     # ---- review holds ----------------------------------------------------------------
     def hold(self, sheet_id: str, user: int, minutes: int = 10) -> None:

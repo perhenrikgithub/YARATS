@@ -21,8 +21,14 @@ Tables
                   student who left
     rats          one per RAT, in a course: the RAT file (JSON, yarats/rat-v1) and its state
                   (draft: no sheets yet; printed: sheets built; closed: scores final,
-                  scan images deleted)
-    builds        each time a RAT's sheets were built: layout, PDF file, state
+                  scan images deleted); `has_trat`: the RAT has a tRAT (decided while a
+                  draft); `trat_state`: the tRAT not started (NULL), "open" (teams can
+                  scratch), "closed" or "cancelled" (the iRAT counts for it); `in_scores`
+                  false: left out of the scores' download by hand
+    builds        each time a RAT's sheets were built: layout, PDF file (the students'
+                  sheets, then the team sheets), state
+    downloads     who downloaded a build's PDF, and when (a RAT counts as printed once
+                  its PDF is downloaded)
     sheets        the answer key: per printed sheet, its RAT, student, seed and the
                   question and option order (JSON, as in key.KeySheet), and the team
                   printed on it: the student's team for that RAT, whatever later
@@ -47,8 +53,17 @@ Tables
                   read, state
     pages         one per page of an upload: its outcome (yarats.scan.pdf), sheet id,
                   RAT, page image, and for an unreadable page the sheet a TA assigned
-    no_sheet      a student without a scanned sheet whom a TA marked 0 ("zero") or
-                  gave a score by hand ("score"). A scan arriving later replaces it.
+    no_sheet      a student without a scanned sheet whom a TA marked absent ("absent"),
+                  0 ("zero") or gave a score by hand ("score"). A scan arriving later
+                  replaces it.
+    team_sheets   the tRAT: one per team and RAT, with the team's option order (as
+                  `sheets.questions`), and the hashes of its link token and short code
+    scratches     every scratch on a team's card: question (its number on the team
+                  sheet), attempt (1, 2, ...: unique per question, so two phones can't
+                  both make the first), letter, when, which phone (`device`); a TA
+                  may void one (`void_at`, why)
+    trat_scores   a student's tRAT score set by hand, with why: it replaces the
+                  team's score for that student
     review_holds  a flagged sheet a TA has open in the review screen, until when
 """
 from __future__ import annotations
@@ -152,6 +167,9 @@ class Rat(Base):
     date = Column(String)
     data = Column(Text, nullable=False)                   # the RAT file (JSON)
     state = Column(String, nullable=False, default="draft")   # draft, printed, closed
+    has_trat = Column(Boolean, nullable=False, default=True, server_default="1")
+    in_scores = Column(Boolean, nullable=False, default=True, server_default="1")   # False: left out by hand
+    trat_state = Column(String)                           # NULL (not started), open, closed, cancelled
     created = Column(String, nullable=False, default=now)
     closed_at = Column(String)
     number = Column(Integer)                              # RAT 4: the 4 (older RATs: read from the title)
@@ -198,6 +216,14 @@ class Build(Base):
     error = Column(Text)
     pdf = Column(String)                                  # file name under data/builds
     user_id = Column(Integer, ForeignKey("users.id"))
+
+
+class Download(Base):
+    __tablename__ = "downloads"
+    id = Column(Integer, primary_key=True)
+    build_id = Column(Integer, ForeignKey("builds.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    at = Column(String, nullable=False)
 
 
 class Sheet(Base):
@@ -284,6 +310,44 @@ class NoSheet(Base):
     sheet_id = Column(String, ForeignKey("sheets.sheet_id"), primary_key=True)
     kind = Column(String, nullable=False)                 # zero, score
     points = Column(Integer, nullable=False)
+    at = Column(String, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"))
+
+
+class TeamSheet(Base):
+    __tablename__ = "team_sheets"
+    __table_args__ = (UniqueConstraint("rat_id", "team"),)
+    id = Column(Integer, primary_key=True)
+    rat_id = Column(String, ForeignKey("rats.id"), nullable=False, index=True)
+    team = Column(String, nullable=False)
+    build_id = Column(Integer, ForeignKey("builds.id"))
+    token_hash = Column(String, nullable=False, unique=True)     # sha256 of the token in the QR link
+    code_hash = Column(String, nullable=False, unique=True)      # sha256 of the short code
+    seed = Column(String, nullable=False)
+    questions = Column(Text, nullable=False)              # JSON: [{position, question_id, options}]
+
+
+class Scratch(Base):
+    __tablename__ = "scratches"
+    __table_args__ = (UniqueConstraint("team_sheet_id", "position", "attempt"),)
+    id = Column(Integer, primary_key=True)
+    team_sheet_id = Column(Integer, ForeignKey("team_sheets.id"), nullable=False, index=True)
+    position = Column(Integer, nullable=False)
+    attempt = Column(Integer, nullable=False)             # 1, 2, ... per question, voided ones included
+    letter = Column(String, nullable=False)
+    at = Column(String, nullable=False)
+    device = Column(String)                               # the phone (a random id in a cookie)
+    void_at = Column(String)
+    void_by = Column(Integer, ForeignKey("users.id"))
+    void_reason = Column(Text)
+
+
+class TratScore(Base):
+    __tablename__ = "trat_scores"
+    rat_id = Column(String, ForeignKey("rats.id"), primary_key=True)
+    student_id = Column(String, ForeignKey("students.id"), primary_key=True)
+    points = Column(Integer, nullable=False)
+    reason = Column(Text, nullable=False)
     at = Column(String, nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"))
 
