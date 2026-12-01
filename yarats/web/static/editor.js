@@ -220,7 +220,7 @@ class RatEditor {
   imageField(q, ro) {
     if (!q.image) {
       if (ro) return null;
-      const input = h("input", { type: "file", accept: "image/png,image/jpeg", hidden: true,
+      const input = h("input", { type: "file", accept: "image/png,image/jpeg,application/pdf,.pdf", hidden: true,
         onchange: (e) => { if (e.target.files[0]) this.uploadImage(q, e.target.files[0]); } });
       return h("div", { class: "edimage add" }, input, h("button", { class: "btn small", type: "button", onclick: () => input.click() },
         h("i", { class: "fa-solid fa-image", "aria-hidden": "true" }), "Image"), h("span", { class: "fine" }, " PNG or JPG, between the text and the options"));

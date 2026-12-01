@@ -26,7 +26,7 @@
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <label class="btn" title="One .md file with its images, or a .zip: it replaces this draft">
             <i class="fa-solid fa-file-import" aria-hidden="true"></i>Import .md / .zip
-            <input type="file" name="files" accept=".md,.markdown,.txt,.zip,image/png,image/jpeg" multiple hidden
+            <input type="file" name="files" accept=".md,.markdown,.txt,.zip,image/png,image/jpeg,.pdf" multiple hidden
               onclick="return confirm('Import a file into this draft? Its questions, topic and date replace what is here now: your current work in this draft is lost. Download .md first to keep it.')"
               onchange="this.form.submit()"></label>
         </form>

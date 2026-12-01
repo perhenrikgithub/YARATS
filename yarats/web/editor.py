@@ -17,7 +17,7 @@
                                   with a reason; dry_run says what it would change
     POST /rats/<id>/unlock        back to draft: throw the built sheets away (nothing
                                   scanned, marked or scratched yet), also of a closed RAT
-    POST /api/rats/<id>/images    upload an image (PNG or JPG) for a question
+    POST /api/rats/<id>/images    upload an image (PNG or JPG; a PDF becomes a PNG) for a question
     GET  /rats/<id>/images/<name> an image, for the course's staff
     POST /rats/<id>/delete        delete a RAT: a draft, or one whose sheets nobody has
                                   answered (its sheets are thrown away first)
@@ -58,6 +58,7 @@ from .ratdoc import (
     impact,
     log_fixes,
     other_numbers,
+    pdf_to_png,
     problems,
     rescore,
     shape,
@@ -247,9 +248,13 @@ def upload_image(request: Request, rat_id: str, image: UploadFile = File(...)):
     data = image.file.read(MAX_IMAGE + 1)
     if len(data) > MAX_IMAGE:
         raise HTTPException(413, f"The image is larger than {MAX_IMAGE // 2**20} MB")
+    if data.startswith(b"%PDF"):                    # a figure from a LaTeX document: its first page
+        data = pdf_to_png(data)
+        if data is None or len(data) > MAX_IMAGE:
+            raise HTTPException(422, "The PDF couldn't be turned into an image. Save it as PNG first")
     ext = image_ext(data)
     if ext is None:
-        raise HTTPException(422, "Only PNG and JPG images can be added (save other formats as PNG first)")
+        raise HTTPException(422, "Only PNG, JPG and PDF images can be added (save others as PNG first)")
     name = f"{secrets.token_hex(8)}.{ext}"
     folder = images_dir(c, rat_id)
     folder.mkdir(parents=True, exist_ok=True)
