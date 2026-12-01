@@ -1,14 +1,19 @@
 # Architecture and plan
 
-> **Status 2026-11-27.** What exists is described in [scanning.md](scanning.md); this
+> **Status 2026-12-01.** What exists is described in [scanning.md](scanning.md); this
 > plan keeps the decisions. Phases: 0 (Docker) not started; 1 done, without the
 > generic change-log hook and sqladmin (each sheet's answers and each RAT's text and
-> scoring have their own change log instead); 2 done for the roster, the gradebook
+> scoring have their own change log, and the store writes everything else to an
+> `audit` table); 2 done for the roster, the gradebook
 > upload not; 3, 4 and 6 done (the RAT editor, without a question bank); 5 partly
 > (the scores CSV; the Canvas file is made with `python -m yarats.canvas`); 7 and 8
-> not started. Built differently from the sketch below: `yarats/web/` is flat
-> modules (auth.py, editor.py, …) rather than subpackages, there is no htmx, and a
-> RAT is one JSON document in `rats` rather than question and option tables.
+> not started; what phase 7 builds on is done and its design refined in
+> [trat-plan.md](trat-plan.md) (team sheets with a QR code per team). Built
+> differently from the sketch below: `yarats/web/` is flat modules (auth.py,
+> editor.py, …) rather than subpackages, routers importing services but never each
+> other; there is no htmx; and a RAT is one JSON document in `rats` rather than
+> question and option tables. Reviewed 2026-11-30: no other stack would have been
+> better, the tRAT included (SQLite with one writer suits the scratch check).
 
 Revised 2026-11-17. Decided: a website in **Python with FastAPI**, data in
 **SQLite**, Canvas by **CSV upload and download** (no API), staff accounts in
@@ -127,7 +132,8 @@ Uses `yarats/canvas.py` (see `docs/canvas.md`).
 in two assignment groups, and the course weights them ("Weight final grade based
 on assignment groups", e.g. 70% and 30%). YARATS never exports a weighted total,
 which Canvas would count as one more assignment. YARATS still applies the rules
-Canvas can't know: a student who missed the iRAT gets no tRAT score, and when a
+Canvas can't know: a student who was absent gets 0 on both (decided 2026-12-01,
+replacing "no tRAT score"), and when a
 tRAT is cancelled but the iRAT was held, the student's iRAT percentage is also
 exported in that week's Team Quiz column, so the iRAT counts for that week
 (70% × iRAT + 30% × iRAT). That holds because every quiz column has the same
@@ -199,3 +205,15 @@ writing JSON files.
   counts for that week.
 - **Scores**: as a percentage of the Canvas column's points.
 - **Sheet header**: name and team only; no student number or username on the sheet.
+
+## Decided on 2026-12-01
+
+- **Absent is 0**, on the iRAT and the tRAT; students may miss a RAT, and every RAT
+  counts. (Counting the best n of m RATs may come later; scores are computed, never
+  stored, so it is a change in results.py and the export only.) A student who was
+  there without an iRAT sheet gets 0 on the iRAT and the team's tRAT score.
+- **tRAT scoring**: only the first scratch earns the point, as on the paper cards today.
+- **tRAT phones**: any phone with the team's link can scratch; the server decides
+  every scratch, refuses a stale one, and shows each phone the others' scratches.
+- **A student who sat with another team**: no team change per RAT; staff set that
+  student's tRAT score by hand, logged.

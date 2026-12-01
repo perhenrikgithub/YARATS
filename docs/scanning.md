@@ -74,7 +74,9 @@ Groups › the group set › Import › *Download Course Roster CSV*, or a roste
 longer in the file, students without a team) before anything is saved. Students
 are matched on their Canvas id; "Team 3" becomes team 3. A student missing from a
 new file is marked as having left: their sheets and scores stay, they get no new
-sheets.
+sheets. A sheet keeps the team printed on it: a new roster changes the teams of
+sheets built afterwards, not of RATs already printed (the course's scores table shows
+each student's team now).
 
 **Writing a RAT** (course page, admins): *New RAT* makes a draft with the next
 number and opens the editor (`/rats/<id>/edit`): number, topic and date, then up to
@@ -149,8 +151,8 @@ sections, with a progress bar and a **Review** button.
 | Clean | every row read automatically | none: finished as it is read |
 | Blank | no mark anywhere | none: scores 0 |
 | Couldn't read | a page with a sheet, but no readable QR code | pick the student; the page is read again |
-| Not scanned | no sheet in any upload | upload it, **Sheet missing (mark 0)**, or **Mark manually** (a score, or the answers) |
-| No sheet | marked 0, a score by hand, or answers entered by hand | undo if the sheet turns up (a scan replaces it anyway) |
+| Not scanned | no sheet in any upload | upload it, **Absent** (wasn't there: 0 on the iRAT and the tRAT), **Sheet missing (mark 0)** (was there, no sheet came in: 0 on the iRAT, the team's score on the tRAT), or **Mark manually** (a score, or the answers) |
+| No sheet | absent, marked 0, a score by hand, or answers entered by hand | undo if the sheet turns up (a scan replaces it anyway) |
 
 The review screen (`/review/<sheet id>`) shows what the scanner saw (or the
 whole page) beside the rows; flagged rows are open with their reason and a
@@ -209,3 +211,13 @@ site runs its Alembic migrations when it starts. After changing a model, write
 the migration with `python -m yarats.web.migrations "what changed"` and check it.
 A database from before the migrations (made before 2026-11-22, test data only)
 is refused: delete it.
+
+Changes are logged in three places: a sheet's answers and marks in `changes` (shown
+under the sheet in the review screen), a RAT's text and scoring after its sheets
+were built in `rat_changes` (under the questions in the editor), and everything else
+staff change (courses, accounts, staff roles, the roster, RATs deleted or closed) in
+`audit`, with who and when; `Store.audit()` reads it. A password is logged as
+changed, never its hash.
+
+A refused request is a page for the browser (`templates/error.html`, saying why) and
+JSON (`{"detail": ...}`) for desk.js, editor.js and the API.

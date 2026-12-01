@@ -252,7 +252,6 @@ class is scanned, and phase 5 before real student data leaves a development mach
 
 ## Still open
 
-- **Absent students and the tRAT**: the architecture plan gives no tRAT score to
-  a student who missed the iRAT. With *Mark as 0* covering both "absent" and
-  "handed in blank", the site can't tell them apart. To settle before the tRAT.
+- ~~**Absent students and the tRAT**~~: settled 2026-12-01. *Absent* is its own mark
+  (0 on the iRAT and the tRAT), apart from *Sheet missing (mark 0)* ([trat-plan.md](trat-plan.md)).
 - **How the PDF gets off the printer**, and the steps on the printer (for the info page).

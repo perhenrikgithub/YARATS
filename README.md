@@ -18,14 +18,18 @@ yarats/
                               scanned stack, images for the TA, calibrate: report on tests/scans)
   yarats/grading.py           printed letters -> canonical options -> points
   yarats/canvas.py            Canvas CSV files: gradebook and group exports in, grade upload out
-  yarats/web/                 website (FastAPI): app, auth (accounts, roles per course), pages
-                              (home, course, sheet list, review, help), admin (staff, roster,
-                              building sheets, creating and ending courses), courses (icons,
-                              ending after a day, the home page's cards), editor (writing,
-                              copying and scoring RATs), mdfiles (Markdown import and export),
-                              builds (pdflatex in the background), api, rats (the RATs and
-                              their keys), uploads (PDFs read in the background), sheets,
-                              status, db (SQLAlchemy models) + migrations (Alembic), store,
+  yarats/web/                 website (FastAPI). Routes: auth (accounts, roles per course),
+                              pages (home, course, sheet list, review, help), admin (staff,
+                              roster, building sheets, creating and ending courses), editor
+                              (writing, copying and scoring RATs), mdfiles (Markdown import
+                              and export), scores, api; views (what they share). Services
+                              (routes import these, never each other): ratdoc (a RAT's
+                              document: the editor's shape, problems, copies, scoring),
+                              results (scores across RATs), courses (icons, ending after a
+                              day, the home page's cards), builds (pdflatex in the
+                              background), rats (the RATs and their keys), uploads (PDFs read
+                              in the background), sheets, status, db (SQLAlchemy models) +
+                              migrations (Alembic), store (reads, writes, the audit log),
                               media; static/desk.js is the review screen, static/editor.js
                               the RAT editor; static/fa (Font Awesome Free, solid) and
                               static/katex (KaTeX with mhchem) are served from the site
@@ -95,6 +99,8 @@ Unfilled questions give a warning and print empty; `--strict` refuses them.
   printers, the RAT editor, the front end, phases
 - [docs/rat-editor-plan.md](docs/rat-editor-plan.md): making RATs in the site (editor,
   preview, Markdown import and export)
+- [docs/trat-plan.md](docs/trat-plan.md): the tRAT (team sheets with a QR code per team,
+  scratching on a phone) and what had to be in place before it
 
 The plans keep the decisions and their reasons; each starts with a status saying
 what was built and where the build went another way.

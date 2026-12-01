@@ -79,8 +79,9 @@ on "Weight final grade based on assignment groups" (e.g. 70% and 30%). YARATS
 exports the two columns per RAT and never a weighted total, which Canvas would
 count as one more assignment.
 
-- A student who missed the iRAT gets no tRAT score from YARATS (decided
-  2026-11-17, see architecture-plan.md).
+- A student marked *Absent* gets 0 in both columns; one who was there without an
+  iRAT sheet gets 0 for the iRAT and the team's tRAT score (decided 2026-12-01,
+  replacing "no tRAT score" from 2026-11-17; see architecture-plan.md).
 - If a tRAT is cancelled but the iRAT was held (rare: normally both are
   cancelled together), YARATS exports each student's iRAT percentage in that
   week's *Team Quiz* column too. The week then counts 70% × iRAT + 30% × iRAT,
