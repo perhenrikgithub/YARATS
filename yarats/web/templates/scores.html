@@ -30,8 +30,8 @@
 
 {% if rats %}
 <div class="card scroll">
-<table class="scoretable">
-  <thead><tr><th>Student</th><th>Team</th><th class="total">Total</th>
+<table class="scoretable" id="scoretable">
+  <thead><tr>{% for key, label, cls in [("name", "Student", ""), ("team", "Team", ""), ("total", "Total", "total")] %}<th class="{{ cls }}" data-sort="{{ key }}"{% if key == "name" %} aria-sort="ascending"{% endif %}><button class="sortbtn" type="button">{{ label }}<i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>{% endfor %}
     {% for r in rats %}<th class="rat{{ ' out' if not r.included }}"
         title="{{ r.title }}{% if not r.included %}: not in the totals or the download. {{ r.why }}.{% endif %}">
       <a href="/rats/{{ r.id }}">{{ r.label }}</a>
@@ -44,7 +44,7 @@
         <button class="linkbtn" type="submit">{{ 'Leave out' if r.in_scores else 'Take back in' }}</button></form>{% endif %}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for s in students %}
-    <tr><td>{{ s.name }}</td><td>{{ s.team or "" }}</td>
+    <tr data-name="{{ (s.name.split()[-1] if s.name else '')|lower }} {{ s.name|lower }}" data-team="{{ s.team or '' }}" data-total="{{ '' if s.total is none else s.total }}"><td>{{ s.name }}</td><td>{{ s.team or "" }}</td>
       <td class="num total">{% if s.total is not none %}{{ s.total }} %{% endif %}</td>
       {% for cell in s.cells %}{% set r = rats[loop.index0] %}<td class="rat{{ ' out' if not r.included }}"><span class="trio">
         <span title="iRAT, of {{ r.max }}">{{ num(cell.irat) }}</span><span title="{{ 'tRAT, of ' ~ r.trat.max if r.trat_counts else 'No tRAT: the iRAT counts 100 %' }}">{{ num(cell.trat) }}</span><b>{% if cell.total is not none %}{{ cell.total }} %{% endif %}</b></span></td>{% endfor %}</tr>
@@ -57,3 +57,4 @@
   <p class="meta">A RAT shows here once its sheets are built.</p></div>
 {% endif %}
 {% endblock %}
+{% block script %}<script>{ const t = document.getElementById("scoretable"); if (t) initSort(t); }</script>{% endblock %}

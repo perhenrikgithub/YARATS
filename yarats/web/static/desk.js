@@ -87,6 +87,39 @@ function initUploads(el) {
   tick();
 }
 
+/* A page the browser shows again from its back-forward cache is reloaded, so it is
+   never out of date (the server also sends pages with Cache-Control: no-store). */
+window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
+/* ---------- the scores table: sort by student, team or total ----------
+   th[data-sort=key] holds a button; each row has data-<key>. A click sorts by that
+   column ascending, a second click descending. Empty values (no total yet) go last. */
+function initSort(table) {
+  const body = table.tBodies[0];
+  const heads = [...table.querySelectorAll("th[data-sort]")];
+  const value = (row, key) => row.dataset[key] || "";
+  const compare = (key) => (a, b) => {
+    const x = value(a, key), y = value(b, key);
+    if (!x || !y) return (!x) - (!y);                          // empty last
+    if (key === "total") return parseFloat(x) - parseFloat(y);
+    return x.localeCompare(y, "nb", { numeric: true });
+  };
+  for (const th of heads) {
+    th.querySelector("button").addEventListener("click", () => {
+      const key = th.dataset.sort;
+      const dir = th.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
+      const rows = [...body.rows].sort(compare(key));
+      if (dir === "descending") {                              // reverse, but keep the empty ones last
+        const full = rows.filter((r) => value(r, key)), empty = rows.filter((r) => !value(r, key));
+        rows.splice(0, rows.length, ...full.reverse(), ...empty);
+      }
+      body.append(...rows);
+      for (const h of heads) h.removeAttribute("aria-sort");
+      th.setAttribute("aria-sort", dir);
+    });
+  }
+}
+
 /* ---------- small things: show/hide panels, confirm dialogs ----------
    [data-toggle=id]     shows or hides the element with that id (aria-expanded follows)
    [data-dialog=id]     opens that <dialog>; a [data-close] button in it closes it

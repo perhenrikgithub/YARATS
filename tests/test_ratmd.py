@@ -196,4 +196,36 @@ def test_only_admins_import(site):  # noqa: F811
     rat_id = new.headers["location"].split("/")[2]
     assert ta.get(f"/rats/{rat_id}/markdown").status_code == 200           # TAs see the questions anyway
     assert "Import .md / .zip" in site["admin"].get(f"/courses/{COURSE}").text
-    assert "<pre" in ta.get("/help/markdown").text
+    assert ta.get("/help/markdown").status_code == 404                   # for those who write RATs
+    assert "RATs in Markdown" not in ta.get("/help").text
+    admin_help = site["admin"].get("/help/markdown")
+    assert "<pre" in admin_help.text and "RATs in Markdown" in admin_help.text
+
+
+def test_importing_into_a_draft_from_the_editor(site):  # noqa: F811
+    admin = site["admin"]
+    new = admin.post(f"/courses/{COURSE}/rats/new", follow_redirects=False)
+    rat_id = new.headers["location"].split("/")[2]
+    assert "Import .md / .zip" in admin.get(f"/rats/{rat_id}/edit").text
+    md = ("# RAT 7 · Imported\ndate: 2027-02-01\n\n## 1\nWhat?\n- [x] a\n- [ ] b\n\n"
+          "## 2\nWhy?\n- [ ] c\n- [x] d\n").encode()
+    one = [("files", ("rat.md", md, "text/markdown"))]
+    r = admin.post(f"/rats/{rat_id}/import", files=one, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/rats/{rat_id}/edit"
+    doc = admin.get(f"/api/rats/{rat_id}").json()
+    assert (doc["number"], doc["topic"], doc["date"]) == (7, "Imported", "2027-02-01")
+    assert len(doc["questions"]) == 2
+    two = [("files", ("a.md", md, "text/markdown")), ("files", ("b.md", md, "text/markdown"))]
+    assert admin.post(f"/rats/{rat_id}/import", files=two).status_code == 422   # one at a time
+    from fastapi.testclient import TestClient
+
+    from .conftest import sign_in
+    ta = TestClient(site["app"])
+    sign_in(ta, "ta@example.com", course=COURSE)
+    assert ta.post(f"/rats/{rat_id}/import", files=one).status_code == 403
+
+
+def test_pages_are_never_kept_by_the_browser(site):  # noqa: F811
+    admin = site["admin"]
+    assert admin.get(f"/courses/{COURSE}").headers["cache-control"] == "no-store"   # back shows new drafts
+    assert "no-store" not in (admin.get("/static/app.css").headers.get("cache-control") or "")

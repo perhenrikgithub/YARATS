@@ -54,7 +54,7 @@
       <h3 class="scopehead"><i class="fa-solid fa-file-lines" aria-hidden="true"></i>For each RAT</h3>
       <ol class="steps">
         {% call step("1. Write", ["admin"]) %}<b>New RAT</b>, <b>Copy from another course</b> or <b>Import .md / .zip</b> on the course
-          page (<a href="/help/markdown">RATs in Markdown</a>). The editor saves as you type. On the RAT's page, decide
+          page{% if user.site_admin or "admin" in user_roles.values() %} (<a href="/help/markdown">RATs in Markdown</a>){% endif %}. The editor saves as you type. On the RAT's page, decide
           whether it has a Team RAT (tRAT) as well as the Individual RAT (iRAT): it does unless you click <i>No tRAT
           for this RAT</i>.{% endcall %}
         {% call step("2. Finalize", ["admin"]) %}Fix the problems the editor lists, look at <b>Preview sheet</b>, then

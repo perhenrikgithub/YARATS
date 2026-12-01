@@ -5,9 +5,10 @@
   <nav class="helpnav card" aria-label="Help articles">
     <h2>Help</h2>
     <ul>
+      {% set writer = user.site_admin or "admin" in user_roles.values() %}
       {% for href, icon, label in [("/help", "circle-question", "Using YARATS"),
-                                   ("/help/scanning", "print", "How to scan"),
-                                   ("/help/markdown", "file-lines", "RATs in Markdown")] %}
+                                   ("/help/scanning", "print", "How to scan")]
+                                  + ([("/help/markdown", "file-lines", "RATs in Markdown")] if writer else []) %}
       {% set here = request.url.path == href %}
       <li><a href="{{ href }}" class="{{ 'on' if here }}" {{ 'aria-current=page' if here }}>
         <i class="fa-solid fa-{{ icon }}" aria-hidden="true"></i>{{ label }}</a></li>

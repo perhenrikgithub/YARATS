@@ -99,7 +99,13 @@
 
 {% if sections.not_scanned and scanning %}
 <section id="not_scanned">
-  <h2>Not scanned <span class="count">{{ sections.not_scanned|length }}</span></h2>
+  <div class="sectionhead"><h2>Not scanned <span class="count">{{ sections.not_scanned|length }}</span></h2>
+    {% if sections.not_scanned|length > 1 %}
+    <form method="post" action="/rats/{{ rat.id }}/no-sheet/all"
+          onsubmit="return confirm('Give 0 to all {{ sections.not_scanned|length }} students without a sheet? Each gets 0 on the iRAT and the tRAT. It can be undone one by one, under No sheet.')">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn small" type="submit">Give 0 to all {{ sections.not_scanned|length }}</button></form>
+    {% endif %}</div>
   <p class="meta">No sheet for these students in any upload. Upload the missing pages, or decide here: <b>Give 0</b> if
     the student wasn't there or the sheet is lost (0 on the iRAT and the tRAT; a tRAT score can still be set by hand in
     the tRAT's live view), or <b>Mark manually</b> to enter a score or the answers.</p>

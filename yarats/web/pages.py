@@ -7,9 +7,9 @@
     /review/<sheet id>        one sheet; the flagged ones one after another
     /help                     how to use the site (who can do what)
     /help/scanning            how to scan on the printers
-    /help/markdown            the Markdown syntax for RATs
+    /help/markdown            the Markdown syntax for RATs (admins: those who write RATs)
 
-Forms post here for uploads, Give 0 / Mark manually (a sheet that never came in),
+Forms post here for uploads, Give 0 (one, or all) / Mark manually (a sheet that never came in),
 assigning a page nobody could identify, and closing a RAT (admins and TAs, once its
 sheets are all finished). Plus scan images, only for the
 course's staff. Staff and RATs are managed in admin.py.
@@ -126,8 +126,12 @@ def scanning_help(request: Request):
 
 @router.get("/help/markdown", response_class=HTMLResponse)
 def help_markdown(request: Request):
-    require_user(request)
-    return page(request, ctx(request), "help_markdown.html")
+    """For those who write RATs: admins of a course, and site admins."""
+    user = require_user(request)
+    c = ctx(request)
+    if not user["site_admin"] and "admin" not in c.store.roles(user["id"]).values():
+        raise HTTPException(404, "Not found")
+    return page(request, c, "help_markdown.html")
 
 
 # ---- a RAT ---------------------------------------------------------------------
@@ -279,6 +283,20 @@ def mark_no_sheet(request: Request, sid: str, kind: str = Form(...), points: str
     else:
         raise HTTPException(422, f"The score must be a whole number from 0 to {top}")
     return back(f"/rats/{view.id}#not_scanned")
+
+
+@router.post("/rats/{rat_id}/no-sheet/all")
+def give_all_zero(request: Request, rat_id: str):
+    """Give 0 to every student still without a sheet (Not scanned): Give 0 for all."""
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    if view.state != "printed":
+        raise HTTPException(409, "Only a RAT with printed sheets, not closed, has sheets to give 0")
+    user = require_user(request)["id"]
+    for st in view.sheets.states():
+        if st["status"] == Status.NOT_SCANNED.value:
+            c.store.set_no_sheet(st["sheet_id"], "absent", 0, user)
+    return back(f"/rats/{view.id}#no_sheet")
 
 
 @router.post("/sheet/{sid}/no-sheet/undo")
