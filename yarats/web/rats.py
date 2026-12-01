@@ -53,12 +53,14 @@ class Rats:
         self.store, self.media, self.uploads_dir = store, media, uploads_dir
 
     # ---- reading -----------------------------------------------------------
-    def get(self, rat_id: str) -> RatView | None:
+    def get(self, rat_id: str, with_key: bool = True) -> RatView | None:
+        """A RAT; without its answer key (no sheets) when `with_key` is False: the tRAT's
+        phones need only the questions, and ask every few seconds."""
         row = self.store.rat(rat_id)
         if row is None:
             return None
         rat = parse_rat(json.loads(row["data"]))
-        key = self.store.answer_key(rat_id)
+        key = self.store.answer_key(rat_id) if with_key else AnswerKey(rat_id)
         return RatView(row, rat, key, Sheets(rat, key, self.store, self.media))
 
     def all(self, course_id: str | None = None) -> list[RatView]:
@@ -147,6 +149,8 @@ class Rats:
                 self.media.delete(p["image"])
         self.store.forget_page_images(p["id"] for p in pages)
         self.store.set_rat_state(rat_id, "closed", user)
+        if self.store.rat(rat_id)["trat_state"] == "open":
+            self.store.set_trat_state(rat_id, "closed", user)
         for upload_id in {p["upload_id"] for p in pages}:
             if not self.store.open_upload_rats(upload_id):
                 (self.uploads_dir / f"{upload_id}.pdf").unlink(missing_ok=True)

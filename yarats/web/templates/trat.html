@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}tRAT{% endblock %}
+{% block content %}
+<div class="pagehead"><div>
+  <h1>tRAT</h1>
+  <p class="meta">{% if state == "open" %}Teams are scratching. The cards update by themselves.
+    {% elif state == "closed" %}Closed: the scratches are final and the scores count.
+    {% elif state == "cancelled" %}Cancelled: it doesn't count, and each student's iRAT score counts for the tRAT too.
+    {% else %}Not opened yet. Hand out the team sheets, then open it: until then the teams' links show no card.{% endif %}</p></div>
+  <div class="actions">
+    {% if state == "open" %}
+      <form method="post" action="/rats/{{ view.id }}/trat/close"
+            onsubmit="return confirm('Close the tRAT? The teams can\'t scratch any more, and their scores count.')">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn primary" type="submit"><i class="fa-solid fa-stop" aria-hidden="true"></i>Close the tRAT</button></form>
+    {% elif view.state == "printed" and cards %}
+      <form method="post" action="/rats/{{ view.id }}/trat/open"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn primary" type="submit"><i class="fa-solid fa-play" aria-hidden="true"></i>{{ 'Open it again' if state in ('closed', 'cancelled') else 'Open the tRAT' }}</button></form>
+    {% endif %}
+    {% if cards and state != "cancelled" %}
+      <form method="post" action="/rats/{{ view.id }}/trat/cancel"
+            onsubmit="return confirm('Cancel the tRAT? It won\'t count: each student\'s iRAT score counts for the tRAT too. The teams\' cards close. Opening it again undoes this.')">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn" type="submit"><i class="fa-solid fa-ban" aria-hidden="true"></i>Cancel the tRAT</button></form>
+    {% endif %}
+  </div>
+</div>
+
+{% if not cards %}<div class="card"><b>No team sheets yet.</b>
+  <p class="meta">They are built with the students' sheets, for the teams on them.</p></div>{% endif %}
+
+<section id="cards" data-src="/rats/{{ view.id }}/trat/cards">
+  {% include "_tratcards.html" %}
+</section>
+
+<section id="students">
+  <h2>Students</h2>
+  <p class="meta">Each student gets their team's score (the team printed on their iRAT sheet) once the tRAT is closed,
+    0 if marked <i>Absent</i>, or a score set here by hand: for someone who sat with another team, say.</p>
+  <ul class="list actionlist tstudents">
+  {% for st in students %}{% set sc = scores[st.student.id] %}{% set h = hand.get(st.student.id) %}
+    <li><span class="who"><b>{{ st.student.name }}</b><small>Team {{ st.student.team or "–" }}</small></span>
+      <span class="rowactions">
+        <span class="tscore">{% if sc.points is not none %}<b>{{ sc.points }}</b>/{{ max }}{% else %}<span class="meta">after closing</span>{% endif %}
+          <small class="meta">{{ sc.how }}</small></span>
+        {% if h %}
+          <form method="post" action="/rats/{{ view.id }}/trat/score"><input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="student_id" value="{{ st.student.id }}">
+            <button class="btn small" type="submit" title="Set by {{ h.name }} {{ h.at|localtime }}">Back to the team's score</button></form>
+        {% else %}
+          <button class="btn small" type="button" data-toggle="hand-{{ loop.index }}" aria-expanded="false"
+                  aria-controls="hand-{{ loop.index }}">Set by hand</button>
+        {% endif %}
+      </span>
+      {% if not h %}
+      <form method="post" action="/rats/{{ view.id }}/trat/score" class="manual" id="hand-{{ loop.index }}" hidden>
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="student_id" value="{{ st.student.id }}">
+        <label>Score <input name="points" type="number" min="0" max="{{ max }}" required> of {{ max }}</label>
+        <label>Why <input name="reason" required placeholder="e.g. sat with team 4"></label>
+        <button class="btn small primary" type="submit">Save</button>
+      </form>
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endblock %}
+{% block script %}<script>
+initToggles(document);
+(() => {
+  const box = document.getElementById("cards");
+  const busy = () => box.contains(document.activeElement) || box.querySelector("details[open]");
+  setInterval(async () => {
+    if (document.hidden || busy()) return;
+    try {
+      const r = await fetch(box.dataset.src, { headers: { Accept: "text/html" }, cache: "no-store" });
+      if (r.ok && !busy()) box.innerHTML = await r.text();
+    } catch (e) { /* offline for a moment: try again */ }
+  }, 3000);
+})();
+</script>{% endblock %}

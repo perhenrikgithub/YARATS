@@ -3,6 +3,8 @@ after a form, the home page (also shown again with an error by the course form).
 Routers import these and the services, never each other."""
 from __future__ import annotations
 
+import os
+
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
@@ -13,6 +15,12 @@ from .courses import DEFAULT_ICON, ICONS
 
 def page(request: Request, c: Context, name: str, status: int = 200, **values) -> HTMLResponse:
     return c.templates.TemplateResponse(request, name, values, status_code=status)
+
+
+def public_url(request: Request) -> str:
+    """Where the students' phones reach the site (the team sheets' QR codes):
+    YARATS_PUBLIC_URL, or else the address of this request."""
+    return os.environ.get("YARATS_PUBLIC_URL") or str(request.base_url).rstrip("/")
 
 
 def back(url: str) -> RedirectResponse:

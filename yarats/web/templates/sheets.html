@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Sheets{% endblock %}
+{% block title %}RAT{% endblock %}
 {% macro who(s) %}<span class="who"><b>{{ s.student.name }}</b><small>Team {{ s.student.team }}</small></span>{% endmacro %}
 {% block content %}
 {% if view.state == "draft" %}
 <div class="pagehead"><h1>{{ rat.title }}</h1>
   <a class="btn" href="/rats/{{ view.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>{{ 'Edit the questions' if role == 'admin' else 'See the questions' }}</a></div>
+{% include "_steps.html" %}
 {% if problems %}<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
   {{ problems|length }} problem{{ 's' if problems|length != 1 }} to fix before the sheets can be built</b>
   <ul>{% for p in problems[:5] %}<li>{% if p.q %}Question {{ p.q }}: {% endif %}{{ p.text }}</li>{% endfor %}
@@ -14,6 +15,7 @@
 {% else %}
 <div class="pagehead"><h1>{{ rat.title }}</h1>
   <a class="btn" href="/rats/{{ view.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>{{ 'Questions and scoring' if role == 'admin' else 'The questions' }}</a></div>
+{% include "_steps.html" %}
 {% if scoring.stale_csv %}<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
   The scores changed {{ scoring.changed|localtime }}, after they were downloaded for Canvas.</b>
   <p class="meta">Download them again: <a href="/courses/{{ course.id }}/scores">the course's scores</a>.</p></div>{% endif %}
@@ -31,14 +33,21 @@
 {% if reviewed %}<div class="card ok"><b>All flagged sheets are done.</b>
   {% if progress.not_scanned %} {{ progress.not_scanned }} student{{ 's' if progress.not_scanned != 1 }} still without a sheet, below.{% endif %}</div>{% endif %}
 
-<section class="summary">
+{% include "_build.html" %}
+
+{% include "_trat.html" %}
+
+<section id="scan" class="scansection">
+  <h2>Scan and review</h2>
+  <section class="summary">
   {% include "_progress.html" %}
   {% if progress.flagged_left %}
     <a class="btn primary cta" href="/rats/{{ rat.id }}/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>
   {% elif progress.flagged %}<p class="meta">All {{ progress.flagged }} flagged sheets reviewed.</p>{% endif %}
 </section>
 
-{% if view.state == "printed" %}{% set compact = true %}{% include "_upload.html" %}{% endif %}
+  {% if view.state == "printed" %}{% set compact = true %}{% include "_upload.html" %}{% endif %}
+</section>
 
 {% if unreadable %}
 <section id="unreadable">
@@ -121,9 +130,7 @@
 </section>
 {% endif %}
 
-{% include "_build.html" %}
-
-<section class="pagenotes">
+<section class="pagenotes" id="close">
   {% if backs %}<details><summary>{{ backs|length }} page{{ 's' if backs|length != 1 }} without a sheet (back sides)</summary>
     <p class="meta">Pages with no corner squares: usually the back of a sheet. A front too damaged to find would also land here.</p>
     <div class="thumbs">{% for p in backs %}<a href="/media/{{ p.image }}.jpg" target="_blank" title="Page {{ p.page }}"><img src="/media/{{ p.image }}.jpg" alt="Page {{ p.page }}"></a>{% endfor %}</div></details>{% endif %}
@@ -132,15 +139,28 @@
   {% if unknown %}<details><summary>{{ unknown|length }} page{{ 's' if unknown|length != 1 }} from another RAT</summary>
     <div class="thumbs">{% for p in unknown %}<a href="/media/{{ p.image }}.jpg" target="_blank" title="Page {{ p.page }}: {{ p.message }}"><img src="/media/{{ p.image }}.jpg" alt="Page {{ p.page }}"></a>{% endfor %}</div></details>{% endif %}
   <p class="foot fine">The scores for Canvas, all RATs together, are on <a href="/courses/{{ course.id }}/scores">the course's scores page</a>.</p>
-  {% if view.state == "printed" and role == "admin" %}
+  {% if view.state == "printed" and role == "admin" and progress.finished %}
   <form class="foot" method="post" action="/rats/{{ rat.id }}/close"
         onsubmit="return confirm('Close {{ rat.title }}? Its scan images and uploaded PDFs are deleted. Scores and answers stay.')"><input type="hidden" name="csrf" value="{{ csrf }}">
     <button class="btn small" type="submit">Close this RAT</button>
     <small class="meta">when its scores are final: deletes its scan images</small>
   </form>
   {% endif %}
+  {% if role == "admin" and discardable %}
+  <div class="foot undo">
+    <p class="meta">Nothing of this RAT is scanned, marked or scratched yet, so it can still go back:</p>
+    <form method="post" action="/rats/{{ rat.id }}/unlock"
+          onsubmit="return confirm('Back to draft? The built sheets are thrown away: printed ones stop working. You can change the questions and build again.')">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn small" type="submit"><i class="fa-solid fa-unlock" aria-hidden="true"></i>Back to draft</button></form>
+    <form method="post" action="/rats/{{ rat.id }}/delete"
+          onsubmit="return confirm('Delete {{ rat.title }}? Its questions and sheets are deleted for good.')">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn small danger" type="submit"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete this RAT</button></form>
+  </div>
+  {% endif %}
 </section>
 {% endif %}
 {% endblock %}
 {% block script %}<script>{% if view.state == "printed" %}initUploadForm(document.getElementById("upload")); {% endif %}initToggles(document);</script>
-{% if building %}<script>setTimeout(() => location.reload(), 3000);</script>{% endif %}{% endblock %}
+{% if building or (trat and trat.building) %}<script>setTimeout(() => location.reload(), 3000);</script>{% endif %}{% endblock %}

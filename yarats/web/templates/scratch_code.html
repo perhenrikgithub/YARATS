@@ -1,0 +1,15 @@
+{% extends "scratch_base.html" %}
+{% block title %}tRAT · type the code{% endblock %}
+{% block content %}
+<main class="codepage">
+  <h1><i class="fa-solid fa-people-group" aria-hidden="true"></i> tRAT</h1>
+  <p>Type the code printed under the QR code on your team sheet.</p>
+  {% if error %}<p class="note bad" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/t">
+    <label for="code">Code</label>
+    <input id="code" name="code" value="{{ code }}" placeholder="ABCD-EFGH-J" autocomplete="off"
+           autocapitalize="characters" spellcheck="false" inputmode="text" required autofocus>
+    <button type="submit">Open the team's card</button>
+  </form>
+</main>
+{% endblock %}

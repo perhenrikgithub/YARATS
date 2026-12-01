@@ -87,24 +87,15 @@
   {% endif %}
 
   <div class="ratgrid">
-  {% for view, progress in printed %}
+  {% for view, st, progress in cards %}
     <div class="card ratcard">
       <h3><a class="plain" href="/rats/{{ view.id }}">{{ view.rat.title }}</a></h3>
-      <p class="meta"><span class="badge info">Sheets built</span>{% if view.rat.date %} · {{ view.rat.date }}{% endif %}</p>
-      {% include "_progress.html" %}
+      <p class="meta"><span class="badge {{ st.headline[1] }}"><i class="fa-solid fa-{{ st.headline[2] }}" aria-hidden="true"></i>{{ st.headline[0] }}</span>{% if view.rat.date %} · {{ view.rat.date }}{% endif %}</p>
+      <ol class="ministeps" aria-label="Steps">{% for s in st.steps %}<li class="{{ s.state }}" title="{{ s.title }}: {{ s.detail }}">{{ s.title }}</li>{% endfor %}</ol>
+      {% if progress and st.current in ("scan", "close") %}{% include "_progress.html" %}{% endif %}
       <div class="actions">
-        {% if progress.flagged_left %}<a class="btn primary" href="/rats/{{ view.id }}/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>{% endif %}
-        <a class="btn" href="/rats/{{ view.id }}">See all sheets</a>
-      </div>
-    </div>
-  {% endfor %}
-  {% for v in drafts %}
-    <div class="card ratcard">
-      <h3><a class="plain" href="/rats/{{ v.id }}">{{ v.rat.title }}</a></h3>
-      <p class="meta"><span class="badge muted">Draft</span> · {{ v.rat.irat_questions|length }} question{{ 's' if v.rat.irat_questions|length != 1 }} · no sheets yet</p>
-      <div class="actions">
-        <a class="btn{{ ' primary' if role == 'admin' }}" href="/rats/{{ v.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>{{ 'Edit' if role == 'admin' else 'See the questions' }}</a>
-        {% if role == 'admin' %}<a class="btn" href="/rats/{{ v.id }}">Build sheets</a>{% endif %}
+        {% if progress and progress.flagged_left %}<a class="btn primary" href="/rats/{{ view.id }}/review">Review {{ progress.flagged_left }} flagged sheet{{ 's' if progress.flagged_left != 1 }}</a>{% endif %}
+        <a class="btn{{ ' primary' if not (progress and progress.flagged_left) }}" href="{{ st.next[1] }}">{{ st.next[0] }}</a>
       </div>
     </div>
   {% endfor %}

@@ -1,0 +1,13 @@
+{% extends "scratch_base.html" %}
+{% block title %}Team {{ card.team }} · tRAT{% endblock %}
+{% block content %}
+<header class="cardhead">
+  <div><b class="team">Team {{ card.team }}</b><small>{{ card.title }}</small></div>
+  <div class="score" id="score" aria-live="polite"></div>
+</header>
+<p id="net" class="net" hidden role="status"></p>
+<main id="card" data-poll="{{ poll }}"></main>
+<div id="toast" class="toast" role="status" aria-live="assertive" hidden></div>
+<script type="application/json" id="data">{{ card|tojson }}</script>
+{% endblock %}
+{% block script %}<script src="{{ static('scratch.js') }}"></script>{% endblock %}

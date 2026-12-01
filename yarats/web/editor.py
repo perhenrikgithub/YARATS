@@ -15,11 +15,12 @@
     POST /api/rats/<id>/scoring   adjust a question's scoring once the sheets are built
                                   (more options give the point, or it doesn't count),
                                   with a reason; dry_run says what it would change
-    POST /rats/<id>/unlock        throw the built sheets away (nothing answered yet) to
-                                  add, remove or move questions again
+    POST /rats/<id>/unlock        back to draft: throw the built sheets away (nothing
+                                  scanned, marked or scratched yet), also of a closed RAT
     POST /api/rats/<id>/images    upload an image (PNG or JPG) for a question
     GET  /rats/<id>/images/<name> an image, for the course's staff
-    POST /rats/<id>/delete        delete a draft
+    POST /rats/<id>/delete        delete a RAT: a draft, or one whose sheets nobody has
+                                  answered (its sheets are thrown away first)
 
 A RAT stays one `yarats/rat-v1` document in rats.data; the editor works on a
 simpler shape that is turned into that document on every save (ratdoc.py: the shape,
@@ -224,8 +225,8 @@ def unlock(request: Request, rat_id: str):
     """Throw away built sheets nobody has answered, to change the questions again."""
     c = ctx(request)
     view = c.rat_for(request, rat_id, need="admin")
-    if view.state != "printed":
-        raise HTTPException(409, "Only a RAT with built sheets can be unlocked")
+    if view.state not in ("printed", "closed"):
+        raise HTTPException(409, "Only a RAT with built sheets can go back to draft")
     try:
         build_ids = c.store.discard_sheets(rat_id)
     except ValueError:
@@ -292,12 +293,20 @@ def preview_pdf(request: Request, rat_id: str):
 
 @router.post("/rats/{rat_id}/delete")
 def delete_rat(request: Request, rat_id: str):
-    """Delete a draft (a RAT whose sheets aren't built)."""
+    """Delete a draft, or a RAT whose built sheets nobody has answered, marked or
+    scratched (they are thrown away first)."""
     c = ctx(request)
     view = c.rat_for(request, rat_id, need="admin")
+    if view.state not in ("draft", "printed", "closed"):
+        raise HTTPException(409, "This RAT can't be deleted")
+    builds = []
     if view.state != "draft":
-        raise HTTPException(409, "Only a RAT without sheets can be deleted")
-    for build_id in c.store.delete_rat(rat_id, require_user(request)["id"]):
+        try:
+            builds = c.store.discard_sheets(rat_id)
+        except ValueError:
+            raise HTTPException(409, "Sheets of this RAT are scanned, marked or scratched, "
+                                     "so it stays") from None
+    for build_id in builds + c.store.delete_rat(rat_id, require_user(request)["id"]):
         shutil.rmtree(c.builds.folder / str(build_id), ignore_errors=True)
     shutil.rmtree(images_dir(c, rat_id), ignore_errors=True)
     return RedirectResponse(f"/courses/{view.course_id}", status_code=303)

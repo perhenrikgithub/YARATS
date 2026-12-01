@@ -1,0 +1,141 @@
+// The tRAT scratchcard (yarats/web/static/scratch.js) in jsdom against a fake server:
+// two taps to scratch, the server's answer (right, wrong, another phone first), a
+// dropped connection, and another phone's scratch arriving while a letter is chosen.
+// Run by tests/test_js.py; by hand: node tests/js/scratch.test.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
+
+const src = readFileSync(new URL("../../yarats/web/static/scratch.js", import.meta.url), "utf8");
+
+const q = (n, over = {}) => ({ n, letters: "ABCD", seen: 0, scratched: [], found: false, point: false, counts: true,
+  ...over });
+const open = (over = {}) => ({ team: "4", title: "RAT 3", state: "open", points: 0, max: 3,
+  questions: [q(1), q(2), q(3)], ...over });
+
+function setup(card, server) {
+  const dom = new JSDOM(`<!doctype html><body>
+    <header><div id="score"></div></header><p id="net" hidden></p>
+    <main id="card" data-poll="3600"></main><div id="toast" hidden></div>
+    <script type="application/json" id="data">${JSON.stringify(card)}</script></body>`,
+  { runScripts: "outside-only", url: "http://x/t/TOKEN", pretendToBeVisual: true });
+  const w = dom.window, calls = [];
+  w.fetch = async (url, opts = {}) => {
+    calls.push(`${opts.method || "GET"} ${url}${opts.body ? " " + opts.body : ""}`);
+    const out = await server(url, opts);
+    return { status: 200, ok: true, json: async () => JSON.parse(JSON.stringify(out)) };
+  };
+  w.eval(src);
+  return { w, calls };
+}
+
+const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)); };
+const button = (w, n, letter) => [...w.document.querySelectorAll(`#q${n} .letter`)]
+  .find((b) => b.querySelector(".l").textContent === letter);
+const toast = (w) => w.document.getElementById("toast").textContent;
+
+// before the TA opens it: no card, it waits
+{
+  const { w } = setup({ team: "4", title: "RAT 3", state: "waiting", points: 0, max: 3 }, async () => ({}));
+  assert.match(w.document.getElementById("card").textContent, /hasn't started yet/);
+  assert.equal(w.document.querySelectorAll(".letter").length, 0);
+  w.close();
+}
+
+// one tap chooses, the second scratches; the server says whether it was right
+{
+  const { w, calls } = setup(open(), async (url, opts) => {
+    const { question, letter, seen } = JSON.parse(opts.body);
+    assert.deepEqual([question, letter, seen], [2, "C", 0]);
+    return { result: "right", card: open({ points: 1, questions: [q(1), q(2, { seen: 1, found: true, point: true,
+      scratched: [{ letter: "C", right: true }] }), q(3)] }) };
+  });
+  assert.equal(w.document.querySelectorAll(".letter").length, 12);
+  button(w, 2, "C").click();
+  assert.equal(calls.length, 0);                                     // chosen, not sent
+  assert.ok(button(w, 2, "C").classList.contains("armed"));
+  assert.match(button(w, 2, "C").textContent, /Tap again/);
+  button(w, 2, "C").click();
+  assert.ok(button(w, 2, "C").classList.contains("pending"));        // checking: not shown as right yet
+  assert.ok(button(w, 1, "A").disabled);                             // one scratch at a time
+  await settle();
+  assert.equal(calls.length, 1);
+  assert.ok(button(w, 2, "C").classList.contains("right"));
+  assert.ok(button(w, 2, "A").disabled);                             // the question is done
+  assert.match(toast(w), /C is right: 1 point/);
+  assert.match(w.document.getElementById("score").textContent, /1 of 3/);
+  w.close();
+}
+
+// another phone scratched first: the card is shown as it is now
+{
+  const { w } = setup(open(), async () => ({ result: "stale", card: open({ questions: [q(1, { seen: 1,
+    scratched: [{ letter: "D", right: false }] }), q(2), q(3)] }) }));
+  button(w, 1, "B").click(); button(w, 1, "B").click();
+  await settle();
+  assert.match(toast(w), /Another phone scratched question 1 first/);
+  assert.ok(button(w, 1, "D").classList.contains("wrong"));
+  assert.ok(!button(w, 1, "B").disabled && !button(w, 1, "B").classList.contains("wrong"));   // B wasn't scratched
+  w.close();
+}
+
+// no connection: the same scratch is sent again until an answer comes
+{
+  let tries = 0;
+  const { w, calls } = setup(open(), async () => {
+    if (++tries === 1) throw new Error("offline");
+    return { result: "wrong", card: open({ questions: [q(1), q(2), q(3, { seen: 1,
+      scratched: [{ letter: "A", right: false }] })] }) };
+  });
+  button(w, 3, "A").click(); button(w, 3, "A").click();
+  await settle();
+  assert.match(w.document.getElementById("net").textContent, /No connection/);
+  await new Promise((r) => setTimeout(r, 2200));
+  await settle();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0], calls[1]);                                  // the same scratch, the same `seen`
+  assert.ok(w.document.getElementById("net").hidden);
+  assert.match(toast(w), /Not A/);
+  w.close();
+}
+
+// a chosen letter is dropped when another phone's scratch on that question arrives
+{
+  const { w } = setup(open(), async () => open({ questions: [q(1, { seen: 1,
+    scratched: [{ letter: "C", right: false }] }), q(2), q(3)] }));
+  button(w, 1, "B").click();
+  assert.ok(button(w, 1, "B").classList.contains("armed"));
+  w.document.dispatchEvent(new w.Event("visibilitychange"));        // poll now
+  await settle();
+  assert.ok(!button(w, 1, "B").classList.contains("armed"));
+  assert.ok(button(w, 1, "C").classList.contains("wrong"));
+  w.close();
+}
+
+// the last question found: the score is saved, the tab may be closed
+{
+  const { w } = setup(open({ points: 2, questions: [q(1, { found: true, point: true, seen: 1 }),
+    q(2, { found: true, point: true, seen: 1 }), q(3)] }), async () => ({ result: "right",
+    card: open({ points: 3, questions: [1, 2, 3].map((n) => q(n, { found: true, point: true, seen: 1,
+      scratched: [{ letter: "A", right: true }] })) }) }));
+  button(w, 3, "A").click(); button(w, 3, "A").click();
+  await settle();
+  const done = w.document.querySelector(".finished").textContent;
+  assert.match(done, /Nice job, Team 4!/);
+  assert.match(done, /You got 3 of 3 points/);
+  assert.match(done, /saved\. You may close this tab now/);
+  assert.equal(w.document.querySelectorAll(".letter").length, 0);
+  w.close();
+}
+
+// closed by the TA, or cancelled
+{
+  const { w } = setup({ team: "4", title: "RAT 3", state: "closed", points: 2, max: 3 }, async () => ({}));
+  assert.match(w.document.querySelector(".finished").textContent, /closed\.You got 2 of 3 points/);
+  w.close();
+  const c = setup({ team: "4", title: "RAT 3", state: "cancelled", points: 0, max: 3 }, async () => ({}));
+  assert.match(c.w.document.getElementById("card").textContent, /cancelled.*iRAT score counts/);
+  c.w.close();
+}
+
+console.log("scratch.js: ok");

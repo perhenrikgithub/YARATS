@@ -42,7 +42,7 @@ from .courses import DEFAULT_ICON, ICONS
 from .ratdoc import rat_problems
 from .rats import course_slug
 from .sheets import surname_key
-from .views import home_page
+from .views import home_page, public_url
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 MAX_FILE = 5 * 1024 * 1024
@@ -296,7 +296,8 @@ def build_sheets(request: Request, rat_id: str, missing: int = Form(0)):
     if view.state == "draft" and rat_problems(c, view.id):
         raise HTTPException(409, "The RAT has problems to fix first: see its editor")
     try:
-        c.builds.start(view.id, require_user(request)["id"], missing=bool(missing))
+        c.builds.start(view.id, require_user(request)["id"], missing=bool(missing),
+                       base_url=public_url(request))
     except RatFileError as e:
         raise HTTPException(409, str(e)) from e
     return RedirectResponse(f"/rats/{view.id}#sheets", status_code=303)
@@ -304,7 +305,8 @@ def build_sheets(request: Request, rat_id: str, missing: int = Form(0)):
 
 @router.get("/builds/{build_id}/sheets.pdf")
 def build_pdf(request: Request, build_id: int):
-    """A build's PDF, for the course's staff (TAs print too)."""
+    """A build's PDF, for the course's staff (TAs print too). Each download is noted:
+    the RAT counts as printed, and the page says who downloaded it, and when."""
     c = ctx(request)
     b = c.store.build(build_id)
     if b is None:
@@ -313,4 +315,5 @@ def build_pdf(request: Request, build_id: int):
     path = c.builds.pdf(build_id)
     if path is None:
         raise HTTPException(404, "Not found")
+    c.store.add_download(build_id, require_user(request)["id"])
     return FileResponse(path, media_type="application/pdf", filename=f"{view.id}_sheets_{build_id}.pdf")

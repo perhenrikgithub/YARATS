@@ -1,0 +1,12 @@
+{# A RAT's steps (workflow.stage), at the top of its page. Needs view, stage. #}
+{% set links = {"questions": "/rats/" ~ view.id ~ "/edit", "build": "#sheets", "print": "#sheets", "class": "#trat",
+                "scan": "#scan", "close": "#close"} %}
+<ol class="steps-bar" aria-label="Where this RAT is">
+{% for s in stage.steps %}
+  <li class="{{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>
+    <a href="{{ links[s.key] if s.key != 'class' or view.row.has_trat else '#scan' }}">
+      <span class="dot" aria-hidden="true">{% if s.state == "done" %}<i class="fa-solid fa-check"></i>{% else %}{{ loop.index }}{% endif %}</span>
+      <span class="st"><b>{{ s.title }}</b><small>{{ s.detail }}</small></span></a>
+  </li>
+{% endfor %}
+</ol>

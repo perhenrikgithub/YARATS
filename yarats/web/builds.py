@@ -18,9 +18,15 @@ Files: data/builds/<build id>/sheets.tex and .pdf (the log too, when LaTeX fails
 A sheet longer than two pages is fine: each student's sheet starts on a new A4 sheet
 (LaTeX adds a blank page after an odd one), so 3 pages print as 4, two A4 sheets.
 Only the first page is scanned.
+
+A RAT with a tRAT gets its team sheets in the same PDF, after the students' sheets:
+one per team on those sheets, each with its QR link (to `base_url`/t/...) and short
+code (trat.py). Building all again replaces them (only while none has a scratch);
+building for students without a sheet adds team sheets only for teams that had none.
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 import shutil
@@ -34,7 +40,9 @@ from ..layout import load_layout
 from ..ratfile import RatFileError, Student
 from ..scan.pdf import page_count
 from ..sheet_ids import new_sheet_id, qr_payload
+from ..trat import plan_card, render_cards
 from .store import Store
+from .trat import digest, new_credentials, team_order
 
 
 def length_text(pages: int) -> str:
@@ -69,8 +77,10 @@ class Builds:
                if r["active"] and not (missing and r["id"] in have)]
         return sorted(out, key=lambda s: (s.team_sort_key, s.name))
 
-    def start(self, rat_id: str, user: int | None = None, missing: bool = False) -> int:
-        """Check, then build in the background; returns the build id."""
+    def start(self, rat_id: str, user: int | None = None, missing: bool = False,
+              base_url: str = "http://localhost:8000") -> int:
+        """Check, then build in the background; returns the build id. The team sheets'
+        QR codes link to `base_url` (where the students' phones reach the site)."""
         view = self.rats.get(rat_id)
         if not shutil.which("pdflatex"):
             raise RatFileError("pdflatex is not installed on the server")
@@ -85,6 +95,8 @@ class Builds:
                                    f"{layout}), so its sheets can only be built again all together")
         elif self.store.rat_has_answers(rat_id):
             raise RatFileError("this RAT has scanned or entered answers, so its sheets can't be built again")
+        elif self.store.has_scratches(rat_id):
+            raise RatFileError("teams have scratched on their tRAT cards, so the sheets can't be built again")
         if view.state == "closed":
             raise RatFileError("this RAT is closed")
         students = self.students(rat_id, missing)
@@ -92,11 +104,32 @@ class Builds:
             raise RatFileError("no students to build sheets for: add the course's roster first"
                                if not missing else "every student has a sheet")
         build_id = self.store.new_build(rat_id, layout, user)
-        t = threading.Thread(target=self._run, args=(build_id, rat_id, students, missing),
+        args = (build_id, rat_id, students, missing, base_url.rstrip("/"))
+        t = threading.Thread(target=self._run, args=args,
                              name=f"yarats-build-{build_id}", daemon=True)
         self._threads[build_id] = t
         t.start()
         return build_id
+
+    def teams(self, rat_id: str) -> list[str]:
+        """The teams that get a team sheet: those printed on the RAT's sheets."""
+        view = self.rats.get(rat_id)
+        return sorted({s.student.team for s in view.key.sheets if s.student.team}, key=team_order)
+
+    def _team_cards(self, view, sheets: list[KeySheet], missing: bool, base_url: str) -> tuple[list, list]:
+        """The team sheets to print with `sheets`: (card, link, code) for the PDF and the
+        rows to store. With `missing`, only for teams that have none yet."""
+        have = {r["team"] for r in self.store.team_sheets(view.id)} if missing else set()
+        cards, rows = [], []
+        for team in sorted({s.student.team for s in sheets if s.student.team} - have, key=team_order):
+            card = plan_card(view.rat, team)
+            token, code = new_credentials()
+            cards.append((card, f"{base_url}/t/{token}", code))
+            rows.append({"team": team, "token_hash": digest(token), "code_hash": digest(code),
+                         "seed": str(card.seed), "questions": json.dumps(
+                             [{"position": q.position, "question_id": q.question_id, "options": q.options}
+                              for q in card.questions])})
+        return cards, rows
 
     def preview(self, rat_id: str) -> dict:
         """Build one sample sheet now: {"ok": True, "pages", "length"} or {"ok": False,
@@ -157,17 +190,23 @@ class Builds:
         path = self.folder / b["pdf"]
         return path if path.is_file() else None
 
-    def _run(self, build_id: int, rat_id: str, students: list[Student], missing: bool) -> None:
+    def _run(self, build_id: int, rat_id: str, students: list[Student], missing: bool, base_url: str) -> None:
         try:
             view = self.rats.get(rat_id)
             sheets = [plan_sheet(view.rat, s) for s in students]
+            cards, rows = ([], []) if not view.row["has_trat"] else self._team_cards(view, sheets, missing,
+                                                                                      base_url)
             out = self.folder / str(build_id)
             out.mkdir(parents=True, exist_ok=True)
             tex = out / "sheets.tex"
-            tex.write_text(render_document(view.rat, sheets), encoding="utf-8")
+            where = base_url.split("://", 1)[-1] + "/t"
+            tex.write_text(render_cards(view.rat, cards, where, sheets) if cards
+                           else render_document(view.rat, sheets), encoding="utf-8")
             copy_images(view.rat, self.images / rat_id, out)
             pdf = compile_pdf(tex)
             self.rats.import_key(AnswerKey(rat_id, load_layout().version, sheets), build_id, add=missing)
+            if rows or not missing:
+                self.store.save_team_sheets(rat_id, build_id, rows, add=missing)
             self.store.finish_build(build_id, "done", pdf=str(pdf.relative_to(self.folder)))
         except Exception as e:                       # LaTeX errors, a key that can't be stored, ...
             log.exception("build %s of %s failed", build_id, rat_id)

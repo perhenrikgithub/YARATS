@@ -1,7 +1,7 @@
 {# The course's settings dialog (opened by the cogwheel, data-dialog="course-settings"): ending the course,
    and its confirm dialogs. Needs course, rat_count, students and (for the archive warning) printed:
    the RATs whose sheets were built and that aren't closed. #}
-{% set open_rats = printed|map('first')|list if printed is defined else [] %}
+{% set open_rats = printed if printed is defined else [] %}
 <dialog id="course-settings" class="confirm settings" aria-labelledby="course-settings-title">
   <header><h2 id="course-settings-title"><i class="fa-solid fa-gear" aria-hidden="true"></i>{{ course.code }}
       {{ course.semester }}: settings</h2>

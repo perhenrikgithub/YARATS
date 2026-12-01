@@ -9,10 +9,13 @@ Routes (each imports services and views.py, never another router):
     mdfiles.py  RATs as Markdown files: import and export
     scores.py   a course's scores, all RATs in one table and one CSV
     api.py      JSON API for desk.js
+    tratpages.py  the tRAT for the staff: team sheets, open and close, live view, fixes
+    scratch.py  the scratchcard on a team's phone (/t: no account, the team's link)
     views.py    rendering a page, redirecting after a form, the home page
 Services:
     ratdoc.py   a RAT's document: the editor's shape, problems, copies, scoring changes
     results.py  a course's scores across its RATs
+    trat.py     the tRAT: team cards, scratches, each student's tRAT score
     rats.py     the RATs with their answer keys and sheet states
     uploads.py  uploaded PDFs, read page by page in the background
     builds.py   a RAT's sheets built with pdflatex in the background
@@ -39,13 +42,14 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import admin, api, auth, editor, mdfiles, pages, scores
+from . import admin, api, auth, editor, mdfiles, pages, scores, scratch, tratpages
 from .builds import Builds
 from .context import Context
 from .courses import Courses, local_time
 from .media import Media
 from .rats import Rats
 from .store import Store
+from .trat import Trat
 from .uploads import Uploads
 
 HERE = Path(__file__).resolve().parent
@@ -132,7 +136,7 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
         https = os.environ.get("YARATS_HTTPS") == "1"
 
     app = FastAPI(title="YARATS", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.yarats = Context(store, media, rats, uploads, builds, courses, templates, data)
+    app.state.yarats = Context(store, media, rats, uploads, builds, courses, Trat(store), templates, data)
     app.add_middleware(SessionMiddleware, secret_key=secret_key(data), session_cookie="yarats_session",
                        max_age=auth.SESSION_HOURS * 3600, same_site="lax", https_only=https)
     app.add_exception_handler(auth.NotSignedIn, auth.not_signed_in)
@@ -140,6 +144,6 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
     app.add_exception_handler(RequestValidationError, validation_error)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     for r in (auth.router, pages.router, admin.router, editor.router, mdfiles.router, scores.router,
-              api.router):
+              api.router, tratpages.router, scratch.router):
         app.include_router(r)
     return app

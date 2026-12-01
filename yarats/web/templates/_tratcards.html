@@ -1,0 +1,33 @@
+{# Every team's card, for the live view (fetched again every few seconds). Needs view, state, cards, max, scratching. #}
+<p class="meta tsummary">{{ cards|length }} team{{ 's' if cards|length != 1 }} · {{ scratching }} with scratches
+  {% if state == "open" %}· <span class="badge ok">Open</span>{% elif state == "closed" %}· <span class="badge muted">Closed</span>{% elif state == "cancelled" %}· <span class="badge warn">Cancelled</span>{% else %}· <span class="badge info">Not opened yet</span>{% endif %}</p>
+<div class="tcards">
+{% for k in cards %}
+  <article class="card tcard" id="team-{{ k.team }}">
+    <header><b>Team {{ k.team }}</b>
+      <span class="tpoints">{{ k.grade.points }}<small>/{{ k.grade.max_points }}</small></span></header>
+    <p class="meta">{% if k.scratches %}{{ k.devices }} phone{{ 's' if k.devices != 1 }}{% else %}no scratches yet{% endif %}</p>
+    <ol class="trows">
+    {% for r in k.rows %}
+      <li class="{{ 'found' if r.found }}"><span class="n">{{ r.n }}</span>
+        <span class="chips">{% for s in r.scratches %}<span class="tchip {{ 'void' if s.void_at else ('right' if s.right else 'wrong') }}"
+            title="{{ s.at|localtime }}{% if s.void_at %} · voided by {{ s.void_name }}: {{ s.void_reason }}{% endif %}">{{ s.letter }}{% if not s.void_at %}<i class="fa-solid {{ 'fa-star' if s.right else 'fa-xmark' }}" aria-hidden="true"></i>{% endif %}</span>{% endfor %}</span>
+        <span class="pt">{% if not r.counts %}<small>doesn't count</small>{% elif r.found %}{{ 1 if r.point else 0 }}{% endif %}</span></li>
+    {% endfor %}
+    </ol>
+    {% if k.scratches|rejectattr("void_at")|list %}
+    <details class="fix">
+      <summary>Void a scratch</summary>
+      <form method="post" action="/rats/{{ view.id }}/trat/void"
+            onsubmit="return confirm('Void this scratch? It no longer counts, and the team may scratch that letter again.')">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <small class="meta">A mis-tap you saw: it no longer counts, and the team may scratch that letter again.</small>
+        <select name="scratch" required>{% for r in k.rows %}{% for s in r.scratches if not s.void_at %}<option value="{{ s.id }}">Question {{ r.n }}: {{ s.letter }} ({{ 'right' if s.right else 'wrong' }})</option>{% endfor %}{% endfor %}</select>
+        <input name="reason" placeholder="Why?" required>
+        <button class="btn small" type="submit">Void</button>
+      </form>
+    </details>
+    {% endif %}
+  </article>
+{% endfor %}
+</div>

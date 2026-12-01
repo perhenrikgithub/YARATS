@@ -1,0 +1,128 @@
+"""The tRAT for the course's staff (docs/trat-plan.md). The team sheets are built with
+the students' sheets, in the same PDF (builds.py).
+
+    POST /rats/<id>/trat/setting    whether the RAT has a tRAT (admins, while a draft)
+    POST /rats/<id>/trat/open       teams may scratch (TAs)
+    POST /rats/<id>/trat/close      no more scratches; the scores count
+    POST /rats/<id>/trat/cancel     the tRAT won't count: each student's iRAT score counts
+                                    for it too (opening it again undoes this)
+    GET  /rats/<id>/trat            the live view: every team's card, and each student's
+                                    tRAT score
+    GET  /rats/<id>/trat/cards      the cards alone, for the live view to fetch every few seconds
+    POST /rats/<id>/trat/void       a mis-tap: the scratch no longer counts (with why)
+    POST /rats/<id>/trat/score      one student's tRAT score by hand (with why), or back
+                                    to the team's score
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse
+
+from .auth import csrf_protect, require_user, role_in
+from .context import Context, ctx
+from .rats import RatView
+from .views import back, page
+
+router = APIRouter(dependencies=[Depends(csrf_protect)])
+
+
+def _live(c: Context, view: RatView) -> dict:
+    states = view.sheets.states()
+    cards = c.trat.cards(view)
+    scores = c.trat.student_scores(view, states, cards)
+    students = sorted(states, key=lambda st: (st["student"]["team"] or "", st["student"]["name"]))
+    return {"cards": cards, "scores": scores, "students": students, "hand": c.store.trat_scores(view.id),
+            "max": c.trat.max_points(view), "scratching": sum(bool(k.scratches) for k in cards)}
+
+
+@router.post("/rats/{rat_id}/trat/setting")
+def trat_setting(request: Request, rat_id: str, has_trat: int = Form(...)):
+    c = ctx(request)
+    view = c.rat_for(request, rat_id, need="admin")
+    if view.state != "draft":
+        raise HTTPException(409, "Whether a RAT has a tRAT is decided before its sheets are built")
+    c.store.set_has_trat(view.id, bool(has_trat), require_user(request)["id"])
+    return back(f"/rats/{view.id}#sheets")
+
+
+@router.post("/rats/{rat_id}/trat/open")
+def open_trat(request: Request, rat_id: str):
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    if view.state != "printed":
+        raise HTTPException(409, "Only a RAT with printed sheets, not closed, can have its tRAT opened")
+    if not c.store.team_sheets(view.id):
+        raise HTTPException(409, "This RAT has no team sheets")
+    c.store.set_trat_state(view.id, "open", require_user(request)["id"])
+    return back(f"/rats/{view.id}/trat")
+
+
+@router.post("/rats/{rat_id}/trat/close")
+def close_trat(request: Request, rat_id: str):
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    if view.row["trat_state"] != "open":
+        raise HTTPException(409, "The tRAT isn't open")
+    c.store.set_trat_state(view.id, "closed", require_user(request)["id"])
+    return back(f"/rats/{view.id}/trat")
+
+
+@router.post("/rats/{rat_id}/trat/cancel")
+def cancel_trat(request: Request, rat_id: str):
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    if not c.store.team_sheets(view.id) or view.row["trat_state"] == "cancelled":
+        raise HTTPException(409, "There is no tRAT to cancel")
+    c.store.set_trat_state(view.id, "cancelled", require_user(request)["id"])
+    return back(f"/rats/{view.id}#trat")
+
+
+@router.get("/rats/{rat_id}/trat", response_class=HTMLResponse)
+def live_view(request: Request, rat_id: str):
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    if view.state == "draft":
+        return back(f"/rats/{view.id}")
+    return page(request, c, "trat.html", view=view, rat=view.rat, course=c.store.course(view.course_id),
+                state=view.row["trat_state"], role=role_in(c.store, require_user(request), view.course_id),
+                **_live(c, view))
+
+
+@router.get("/rats/{rat_id}/trat/cards", response_class=HTMLResponse)
+def live_cards(request: Request, rat_id: str):
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    return page(request, c, "_tratcards.html", view=view, state=view.row["trat_state"], **_live(c, view))
+
+
+@router.post("/rats/{rat_id}/trat/void")
+def void_scratch(request: Request, rat_id: str, scratch: int = Form(...), reason: str = Form("")):
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    s = next(iter(c.store.scratches_by_id([scratch])), None)
+    if s is None or s["rat_id"] != view.id:
+        raise HTTPException(404, "Not found")
+    if not reason.strip():
+        raise HTTPException(422, "Say why the scratch is voided")
+    c.store.void_scratch(scratch, reason.strip(), require_user(request)["id"])
+    return back(f"/rats/{view.id}/trat#team-{s['team']}")
+
+
+@router.post("/rats/{rat_id}/trat/score")
+def set_score(request: Request, rat_id: str, student_id: str = Form(...), points: str = Form(""),
+              reason: str = Form("")):
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    if student_id not in {s.student.id for s in view.key.sheets}:
+        raise HTTPException(404, "Not found")
+    top = c.trat.max_points(view)
+    user = require_user(request)["id"]
+    if not points.strip():
+        c.store.set_trat_score(view.id, student_id, None, user=user)
+    elif points.strip().isdigit() and 0 <= int(points) <= top:
+        if not reason.strip():
+            raise HTTPException(422, "Say why the score is set by hand")
+        c.store.set_trat_score(view.id, student_id, int(points), reason.strip(), user)
+    else:
+        raise HTTPException(422, f"The score must be a whole number from 0 to {top}")
+    return back(f"/rats/{view.id}/trat#students")

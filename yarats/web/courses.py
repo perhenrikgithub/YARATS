@@ -26,6 +26,7 @@ from datetime import date, datetime, timedelta, timezone
 from .media import Media
 from .status import Status
 from .store import Row, Store
+from .workflow import stage
 
 log = logging.getLogger("yarats.courses")
 
@@ -135,24 +136,21 @@ def _rat_status(store: Store, view) -> dict:
     out = {"id": view.id, "title": view.rat.title, "chips": [], "progress": None,
            "when": f"{when.day} {when:%b %Y}" if when else ""}
     if view.state == "draft":
-        building = any(b["state"] == "building" for b in store.builds(view.id))
-        out.update(headline=("Building sheets…", "info", "hourglass-half") if building
-                   else ("No sheets yet", "muted", "file-pdf"), order=(3, when or date.max))
+        out.update(headline=stage(store, view, [])["headline"], order=(3, when or date.max))
         return out
     states = view.sheets.states()
+    out["headline"] = stage(store, view, states)["headline"]
     total = len(states)
     count = {s: sum(st["status"] == s.value for st in states) for s in Status}
     unreadable = sum(1 for p in store.pages(outcome="unreadable", rat_id=view.id, course_id=view.course_id)
                      if not p["assigned"])
     out["progress"] = (count[Status.DONE], total)
     if total and count[Status.DONE] == total:
-        out.update(headline=("All sheets finished", "ok", "circle-check"), order=(2, when or date.max))
+        out["order"] = (2, when or date.max)
     elif count[Status.NOT_SCANNED] == total:
-        upcoming = when is not None and when >= date.today()
-        out.update(headline=("Coming up", "info", "clock") if upcoming
-                   else ("Not scanned yet", "muted", "print"), order=(1, when or date.max))
+        out["order"] = (1, when or date.max)
     else:
-        out.update(headline=("Scanning", "info", "upload"), order=(0, when or date.max))
+        out["order"] = (0, when or date.max)
     chips = [(count[Status.NEEDS_TA], "flagged", "warn", "triangle-exclamation"),
              (count[Status.TO_ACCEPT], "waiting to be accepted", "info", "circle-check"),
              (unreadable, "couldn't be read", "warn", "circle-question")]

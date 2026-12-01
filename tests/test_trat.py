@@ -1,8 +1,25 @@
-"""The tRAT's library side (yarats/trat.py): a team's card and its score."""
-from yarats.ratfile import load_rat
-from yarats.trat import grade_card, plan_card
+"""The tRAT (docs/trat-plan.md): team cards, scratching from several phones with the
+server deciding, the staff's fixes, and each student's tRAT score."""
+import json
+import shutil
+import threading
 
-from .conftest import EXAMPLES
+import pytest
+
+pytest.importorskip("fastapi")
+
+from fastapi.testclient import TestClient
+
+from yarats.build_sheets import plan_sheet
+from yarats.key import AnswerKey
+from yarats.layout import load_layout
+from yarats.ratfile import RatFileError, Student, load_rat
+from yarats.trat import grade_card, plan_card
+from yarats.web.app import create_app
+from yarats.web.trat import card_of, digest, new_credentials
+from yarats.web.workflow import stage
+
+from .conftest import EXAMPLES, sign_in
 
 RAT = EXAMPLES / "test_example.json"
 
@@ -30,3 +47,277 @@ def test_only_the_first_scratch_gives_the_point():
     rat.questions["q01"].counts = False
     g = grade_card(rat, card, {1: [right[1]], 2: [wrong[2], right[2]]})
     assert (g.points, g.max_points) == (1, 9)
+
+
+# ---- the site ------------------------------------------------------------------------
+@pytest.fixture
+def site(tmp_path):
+    """The example RAT with sheets for four students (teams 1, 1, 2 and 3), team sheets for
+    the three teams (made here, without LaTeX), an admin signed in, and two phones."""
+    app = create_app(tmp_path / "data")
+    c = app.state.yarats
+    rat = load_rat(RAT)
+    course = c.rats.course_of_file(rat)
+    c.rats.import_rat(rat, json.loads(RAT.read_text()), course)
+    students = [Student("s1", "Kari Nordmann", "kari", "1"), Student("s2", "Ola Ås", "ola", "1"),
+                Student("s3", "Per Berg", "per", "2"), Student("s4", "Siv Dal", "siv", "3")]
+    c.store.save_students(course, students)
+    c.rats.import_key(AnswerKey(rat.id, load_layout().version, [plan_sheet(rat, s) for s in students]))
+    links, rows = {}, []
+    for team in ("1", "2", "3"):
+        card = plan_card(rat, team)
+        token, code = new_credentials()
+        links[team] = {"token": token, "code": code}
+        rows.append({"team": team, "token_hash": digest(token), "code_hash": digest(code),
+                     "seed": str(card.seed),
+                     "questions": json.dumps([{"position": q.position, "question_id": q.question_id,
+                                               "options": q.options} for q in card.questions])})
+    c.store.save_team_sheets(rat.id, None, rows)
+    staff = TestClient(app)
+    uid = sign_in(staff, "boss@example.com", course=course, role="admin")
+    cards = {r["team"]: card_of(r) for r in c.store.team_sheets(rat.id)}
+    return {"app": app, "c": c, "rat": rat, "course": course, "staff": staff, "uid": uid, "links": links,
+            "cards": cards, "phone1": TestClient(app), "phone2": TestClient(app)}
+
+
+def letters(site, team, position):
+    """(right letter, wrong letters) for a question on a team's card."""
+    card = site["cards"][team]
+    win = card.winning(site["rat"], position)
+    return next(iter(win)), [x for x in card.letters(position) if x not in win]
+
+
+def scratch(client, token, question, letter, seen):
+    r = client.post(f"/t/{token}/scratch", json={"question": question, "letter": letter, "seen": seen})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_the_card_waits_for_the_tra_to_open_and_closes(site):
+    phone, staff, rid, token = site["phone1"], site["staff"], site["rat"].id, site["links"]["1"]["token"]
+    page = phone.get(f"/t/{token}")
+    assert page.status_code == 200 and "Team 1" in page.text and "yarats_device" in page.headers["set-cookie"]
+    card = phone.get(f"/t/{token}/card").json()
+    assert card["state"] == "waiting" and "questions" not in card                 # nothing before it opens
+    assert scratch(phone, token, 1, "A", 0)["result"] == "closed"
+
+    assert staff.post(f"/rats/{rid}/trat/open").status_code == 200
+    card = phone.get(f"/t/{token}/card").json()
+    assert card["state"] == "open" and len(card["questions"]) == 10 and card["points"] == 0
+    q1 = card["questions"][0]
+    assert q1 == {"n": 1, "letters": "ABCD", "seen": 0, "scratched": [], "found": False, "point": False,
+                  "counts": True}                                                  # no answer given away
+
+    right, _ = letters(site, "1", 1)
+    out = scratch(phone, token, 1, right, 0)
+    assert out["result"] == "right" and out["card"]["points"] == 1
+    assert staff.post(f"/rats/{rid}/trat/close").status_code == 200
+    out = phone.get(f"/t/{token}/card").json()
+    assert out == {"team": "1", "title": site["rat"].title, "state": "closed", "points": 1, "max": 10}
+    assert scratch(phone, token, 2, "A", 0)["result"] == "closed"
+    assert [(a["field"], a["new"]) for a in site["c"].store.audit("rat", rid)][:2] == [
+        ("trat_state", "closed"), ("trat_state", "open")]
+
+
+def test_two_phones_scratching_the_same_question(site):
+    p1, p2, token = site["phone1"], site["phone2"], site["links"]["2"]["token"]
+    site["staff"].post(f"/rats/{site['rat'].id}/trat/open")
+    p1.get(f"/t/{token}"), p2.get(f"/t/{token}")             # each phone gets its id (a cookie)
+    right, wrong = letters(site, "2", 3)
+    first = scratch(p1, token, 3, wrong[0], 0)
+    assert first["result"] == "wrong"
+    late = scratch(p2, token, 3, wrong[1], 0)                 # p2 didn't know of p1's scratch
+    assert late["result"] == "stale"
+    q3 = late["card"]["questions"][2]
+    assert q3["scratched"] == [{"letter": wrong[0], "right": False}] and q3["seen"] == 1
+    assert scratch(p1, token, 3, wrong[0], 0)["result"] == "repeat"   # a retry after a lost answer
+    assert scratch(p2, token, 3, right, 1)["result"] == "right"
+    out = scratch(p1, token, 3, wrong[1], 1)
+    assert out["result"] == "found" and out["card"]["questions"][2]["point"] is False
+    assert p1.post(f"/t/{token}/scratch", json={"question": 11, "letter": "A", "seen": 0}).status_code == 422
+    assert p1.post(f"/t/{token}/scratch", json={"question": 3, "letter": "F", "seen": 2}).status_code == 422
+    rows = site["c"].store.scratches(rat_id=site["rat"].id)
+    assert [(r["attempt"], r["letter"]) for r in rows] == [(1, wrong[0]), (2, right)]
+    assert len({r["device"] for r in rows}) == 2 and all(r["device"] for r in rows)
+
+
+def test_many_phones_at_once_make_one_first_attempt(site):
+    c, rid = site["c"], site["rat"].id
+    site["staff"].post(f"/rats/{rid}/trat/open")
+    view = c.rats.get(rid)
+    row = next(r for r in c.store.team_sheets(rid) if r["team"] == "3")
+    results = []
+    gate = threading.Barrier(8)
+
+    def go(letter):
+        gate.wait()
+        results.append(c.trat.scratch(view, row, 5, letter, 0, device=f"phone-{letter}"))
+    threads = [threading.Thread(target=go, args=(x,)) for x in "ABCDABCD"]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sum(r in ("right", "wrong") for r in results) == 1
+    assert all(r in ("stale", "repeat", "found") for r in results if r not in ("right", "wrong"))
+    assert [s["attempt"] for s in c.store.scratches(team_sheet_id=row["id"])] == [1]
+
+
+def test_the_short_code_and_wrong_links(site):
+    phone, code = site["phone1"], site["links"]["1"]["code"]
+    typed = f"{code[:4].lower()}-{code[4:8]}-{code[8]}"
+    r = phone.post("/t", data={"code": typed}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/t/{code}"
+    assert phone.get(f"/t/{code}/card").json()["team"] == "1"
+    r = phone.post("/t", data={"code": "AAAA-AAAA-A"})
+    assert r.status_code == 404 and "No team sheet has this code" in r.text
+    assert phone.get("/t/notatokenatall").status_code == 404
+    assert "Type the code" in phone.get("/t").text
+    r = phone.post(f"/t/{site['links']['1']['token']}/scratch",
+                   content='{"question": 1, "letter": "A", "seen": 0}',
+                   headers={"Content-Type": "text/plain"})
+    assert r.status_code in (415, 422) and not site["c"].store.scratches(rat_id=site["rat"].id)
+
+
+def test_the_staff_fix_cards_and_set_scores(site):
+    c, staff, rid, token = site["c"], site["staff"], site["rat"].id, site["links"]["1"]["token"]
+    staff.post(f"/rats/{rid}/trat/open")
+    right, wrong = letters(site, "1", 1)
+    scratch(site["phone1"], token, 1, wrong[0], 0)                       # a mis-tap
+    mistap = c.store.scratches(rat_id=rid)[0]
+    void = f"/rats/{rid}/trat/void"
+    assert staff.post(void, data={"scratch": mistap["id"], "reason": ""}).status_code == 422
+    assert staff.post(void,
+                      data={"scratch": mistap["id"], "reason": "tapped by the TA's elbow"}).status_code == 200
+    assert scratch(site["phone1"], token, 1, right, 1)["card"]["points"] == 1   # first one that counts
+    log = c.store.audit("scratch", f"{rid}/1")[0]
+    assert (log["field"], log["old"], log["new"], log["user_id"]) == (
+        "question 1", wrong[0], "voided: tapped by the TA's elbow", site["uid"])
+
+    r2, _ = letters(site, "2", 1)
+    scratch(site["phone2"], site["links"]["2"]["token"], 1, r2, 0)
+    gone = staff.post(f"/rats/{rid}/trat/scratch", data={"card": 1, "question": 1, "letter": "A"})
+    assert gone.status_code in (404, 405)                                 # TAs don't scratch for a team
+    staff.post(f"/rats/{rid}/trat/close")
+
+    page = staff.get(f"/rats/{rid}/trat")
+    assert page.status_code == 200 and "Team 3" in page.text and "Kari Nordmann" in page.text
+    assert "Team 1" in staff.get(f"/rats/{rid}/trat/cards").text
+
+    # each student's score: Kari absent, Ola sat with team 2 (by hand), Per team 2, Siv team 3 (nothing)
+    kari = next(s.sheet_id for s in c.store.answer_key(rid).sheets if s.student.id == "s1")
+    staff.post(f"/sheet/{kari}/no-sheet", data={"kind": "absent"})
+    assert staff.post(f"/rats/{rid}/trat/score", data={"student_id": "s2", "points": "4"}).status_code == 422
+    assert staff.post(f"/rats/{rid}/trat/score", data={"student_id": "s2", "points": "11",
+                                                     "reason": "x"}).status_code == 422
+    staff.post(f"/rats/{rid}/trat/score",
+               data={"student_id": "s2", "points": "1", "reason": "sat with team 2"})
+    view = c.rats.get(rid)
+    scores = c.trat.student_scores(view, view.sheets.states())
+    assert {s: v["points"] for s, v in scores.items()} == {"s1": 0, "s2": 1, "s3": 1, "s4": 0}
+    assert scores["s2"]["how"] == "set by hand: sat with team 2"
+    assert c.store.audit("trat_score", f"{rid}/s2")[0]["new"] == "1: sat with team 2"
+    staff.post(f"/rats/{rid}/trat/score", data={"student_id": "s2", "points": ""})   # back to the team's
+    assert c.trat.student_scores(view, view.sheets.states())["s2"]["points"] == 1
+
+
+def test_cancelling_the_trat_counts_the_irat(site):
+    c, staff, rid, token = site["c"], site["staff"], site["rat"].id, site["links"]["1"]["token"]
+    staff.post(f"/rats/{rid}/trat/open")
+    right, _ = letters(site, "1", 1)
+    scratch(site["phone1"], token, 1, right, 0)
+    assert staff.post(f"/rats/{rid}/trat/cancel").status_code == 200
+    assert staff.post(f"/rats/{rid}/trat/cancel").status_code == 409
+    assert site["phone1"].get(f"/t/{token}/card").json()["state"] == "cancelled"
+    assert scratch(site["phone1"], token, 2, "A", 0)["result"] == "closed"
+    sheets = {s.student.id: s.sheet_id for s in c.store.answer_key(rid).sheets}
+    staff.post(f"/sheet/{sheets['s2']}/no-sheet", data={"kind": "score", "points": "7"})
+    staff.post(f"/sheet/{sheets['s3']}/no-sheet", data={"kind": "absent"})
+    view = c.rats.get(rid)
+    scores = c.trat.student_scores(view, view.sheets.states())
+    assert {s: v["points"] for s, v in scores.items()} == {"s1": None, "s2": 7, "s3": 0, "s4": None}
+    assert scores["s2"]["how"] == "tRAT cancelled: the iRAT score"
+    assert "Cancelled" in staff.get(f"/rats/{rid}").text
+    staff.post(f"/rats/{rid}/trat/open")                                 # undone
+    assert site["phone1"].get(f"/t/{token}/card").json()["points"] == 1
+
+
+def test_scores_wait_for_the_close_and_team_sheets_stay_once_scratched(site):
+    c, rid = site["c"], site["rat"].id
+    site["staff"].post(f"/rats/{rid}/trat/open")
+    right, _ = letters(site, "3", 1)
+    scratch(site["phone1"], site["links"]["3"]["token"], 1, right, 0)
+    view = c.rats.get(rid)
+    assert c.trat.student_scores(view, view.sheets.states())["s4"]["points"] is None   # still open
+    with pytest.raises(ValueError):
+        c.store.save_team_sheets(rid, None, [])
+    with pytest.raises(ValueError):
+        c.store.discard_sheets(rid)
+    with pytest.raises(RatFileError, match="scratched"):
+        c.builds.start(rid)
+    c.rats.close(rid, site["uid"])                                     # closing the RAT closes its tRAT
+    view = c.rats.get(rid)
+    assert view.row["trat_state"] == "closed"
+    assert c.trat.student_scores(view, view.sheets.states())["s4"]["points"] == 1
+    assert site["staff"].post(f"/rats/{rid}/trat/open").status_code == 409
+
+
+def test_the_rat_page_shows_its_steps_and_the_trat(site):
+    c, staff, rid = site["c"], site["staff"], site["rat"].id
+    page = staff.get(f"/rats/{rid}").text
+    assert 'class="steps-bar"' in page and 'id="trat"' in page and "Open the tRAT" in page
+    assert "Cancel the tRAT" in page and "Delete this RAT" in page
+    st = stage(c.store, c.rats.get(rid))
+    assert st["current"] == "print" and st["headline"][0] == "Built: download and print"
+    build = c.store.new_build(rid, "v2", site["uid"])
+    c.store.add_download(build, site["uid"])
+    st = stage(c.store, c.rats.get(rid))
+    assert st["current"] == "class" and st["steps"][2]["detail"] == "Downloaded by Boss"
+    staff.post(f"/rats/{rid}/trat/open")
+    assert "Teams are scratching" in staff.get(f"/rats/{rid}").text
+    assert stage(c.store, c.rats.get(rid))["headline"][0] == "tRAT open"
+    course = staff.get(f"/courses/{site['course']}").text
+    assert "tRAT open" in course and "tRAT live view" in course and "See all sheets" not in course
+    assert staff.post(f"/rats/{rid}/trat/setting", data={"has_trat": "0"}).status_code == 409   # built
+
+
+@pytest.mark.skipif(not shutil.which("pdflatex"), reason="pdflatex not installed")
+def test_the_team_sheets_come_with_the_students_sheets(site):
+    c, staff = site["c"], site["staff"]
+    data = json.loads(RAT.read_text())
+    data["rat"]["id"], data["rat"]["title"] = "rat-four", "RAT 4 · Again"
+    rat = load_rat(RAT)
+    rat.id, rat.title = "rat-four", "RAT 4 · Again"
+    c.rats.import_rat(rat, data, site["course"])
+    assert "With a tRAT" in staff.get("/rats/rat-four").text
+    assert staff.post("/rats/rat-four/build", follow_redirects=False).status_code == 303
+    build = c.store.builds("rat-four")[0]["id"]
+    assert c.builds.wait(build) == "done"
+    tex = (c.builds.folder / str(build) / "sheets.tex").read_text()
+    assert tex.count(r"\begin{iratsheet}") == 4 and tex.count(r"\begin{tratsheet}") == 3
+    assert tex.index(r"\begin{tratsheet}") > tex.rindex(r"\end{iratsheet}")      # the team sheets last
+    assert "url={http://testserver/t/" in tex and "where={testserver/t}" in tex
+    assert [r["build_id"] for r in c.store.team_sheets("rat-four")] == [build] * 3
+    token = tex.split("url={http://testserver/t/")[1].split("}")[0]
+    assert site["phone1"].get(f"/t/{token}/card").json()["team"] == "1"
+
+    assert c.store.downloads("rat-four") == []
+    assert staff.get(f"/builds/{build}/sheets.pdf").status_code == 200
+    assert [d["name"] for d in c.store.downloads("rat-four")] == ["Boss"]
+    assert "Downloaded by <b>Boss</b>" in staff.get("/rats/rat-four").text
+
+    c.store.save_students(site["course"], [Student("s5", "Nora Ny", "nora", "4")])   # a new team joins
+    staff.post("/rats/rat-four/build", data={"missing": "1"})
+    late = c.store.builds("rat-four")[0]["id"]
+    assert late != build and c.builds.wait(late) == "done"
+    tex = (c.builds.folder / str(late) / "sheets.tex").read_text()
+    assert tex.count(r"\begin{iratsheet}") == 1 and tex.count(r"\begin{tratsheet}") == 1
+    assert sorted(r["team"] for r in c.store.team_sheets("rat-four")) == ["1", "2", "3", "4"]
+
+    data["rat"]["id"], rat.id = "rat-five", "rat-five"
+    data["rat"]["title"] = rat.title = "RAT 5 · Alone"
+    c.rats.import_rat(rat, data, site["course"])
+    staff.post("/rats/rat-five/trat/setting", data={"has_trat": "0"})
+    assert "No tRAT" in staff.get("/rats/rat-five").text
+    staff.post("/rats/rat-five/build")
+    assert c.builds.wait(c.store.builds("rat-five")[0]["id"]) == "done"
+    assert c.store.team_sheets("rat-five") == [] and 'id="trat"' not in staff.get("/rats/rat-five").text

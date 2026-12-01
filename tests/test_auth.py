@@ -114,7 +114,11 @@ def test_ta_and_admin_rights(site):
 
     sign_in(c, "boss@example.com", course="test", role="admin")
     assert c.get("/courses/test/staff").status_code == 200
-    assert "Close this RAT" in c.get("/rats/test-rat").text
+    page = c.get("/rats/test-rat").text
+    assert "Close this RAT" not in page and "Delete this RAT" in page      # nothing scanned: nothing to close
+    c.post(f"/sheet/{site['sids'][0]}/no-sheet", data={"kind": "absent"})
+    page = c.get("/rats/test-rat").text
+    assert "Close this RAT" in page and "Delete this RAT" not in page
 
 
 def test_adding_a_ta_and_the_password_link(site):

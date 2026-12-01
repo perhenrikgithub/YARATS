@@ -30,6 +30,7 @@ from .results import course_scores
 from .status import Section, Status
 from .uploads import MAX_PDF, UploadError
 from .views import back, home_page, page
+from .workflow import stage
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 
@@ -50,9 +51,14 @@ def course_page(request: Request, course_id: str, error: str = ""):
     c = ctx(request)
     course, user = c.course(request, course_id)
     rats = c.rats.all(course_id)
-    printed = [(v, v.sheets.progress(v.sheets.states())) for v in rats if v.state == "printed"]
+    cards = []                                      # every RAT not closed: printed ones first, then drafts
+    for v in [v for v in rats if v.state == "printed"] + [v for v in rats if v.state == "draft"]:
+        states = v.sheets.states() if v.state == "printed" else []
+        cards.append((v, stage(c.store, v, states), v.sheets.progress(states) if states else None))
+    printed = [v for v in rats if v.state == "printed"]
     scores = course_scores(c, course_id) if not course["archived_at"] else None
-    return page(request, c, "course.html", course=course, printed=printed, error=error, scores=scores,
+    return page(request, c, "course.html", course=course, cards=cards, printed=printed, error=error,
+                scores=scores,
                 role=role_in(c.store, user, course_id),
                 drafts=[v for v in rats if v.state == "draft"],
                 closed=[v for v in rats if v.state == "closed"],
@@ -135,8 +141,13 @@ def rat_page(request: Request, rat_id: str, reviewed: int = 0):
     sections = view.sheets.sections(states)
     pages = c.store.pages(rat_id=view.id, course_id=view.course_id)
     builds = c.store.builds(view.id)
+    steps = stage(c.store, view, states)
     return page(request, c, "sheets.html", view=view, rat=view.rat, progress=view.sheets.progress(states),
                 builds=builds, building=any(b["state"] == "building" for b in builds),
+                trat=c.trat.summary(view), teams=c.builds.teams(view.id) if view.state != "draft" else [],
+                stage=steps, downloads=steps["downloads"],
+                discardable=view.state != "draft" and not c.store.rat_has_answers(view.id)
+                and not c.store.no_sheet(view.id) and not c.store.has_scratches(view.id),
                 active=len(c.builds.students(view.id)),
                 missing=len(c.builds.students(view.id, missing=True)) if view.state == "printed" else 0,
                 answered=c.store.rat_has_answers(view.id),

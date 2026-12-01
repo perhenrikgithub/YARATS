@@ -1,6 +1,7 @@
 """Run the front end in jsdom: tests/js/desk.test.mjs asserts the review screen and
 its keyboard (static/desk.js), tests/js/editor.test.mjs the RAT editor
-(static/editor.js). Needs Node.js and, once:
+(static/editor.js), tests/js/scratch.test.mjs the tRAT scratchcard (static/scratch.js).
+Needs Node.js and, once:
 cd tests/js && npm install
 """
 import shutil
@@ -12,7 +13,7 @@ import pytest
 JS = Path(__file__).parent / "js"
 
 
-@pytest.mark.parametrize("script", ["desk.test.mjs", "editor.test.mjs"])
+@pytest.mark.parametrize("script", ["desk.test.mjs", "editor.test.mjs", "scratch.test.mjs"])
 def test_front_end(script):
     node = shutil.which("node")
     if not node:

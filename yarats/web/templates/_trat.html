@@ -1,0 +1,31 @@
+{# The tRAT card on a RAT's page (in class: after the iRAT). Needs view, trat (Trat.summary), teams, role. #}
+{% if trat.has %}
+<section id="trat" class="card">
+  <h2>tRAT</h2>
+  {% set st = trat.state %}
+  <p class="meta">
+    {% if st == "open" %}<span class="badge ok"><i class="fa-solid fa-circle-play" aria-hidden="true"></i> Open</span> Teams are scratching.
+    {% elif st == "closed" %}<span class="badge muted">Closed</span> The scratches are final; the scores count.
+    {% elif st == "cancelled" %}<span class="badge warn">Cancelled</span> It doesn't count: each student's iRAT score counts for
+      the tRAT too.
+    {% elif trat.cards %}<span class="badge info">Ready</span> After the iRAT, hand out the team sheets, then open the tRAT.
+      Until then the teams' QR codes show no card.
+    {% else %}No team sheets: none of the RAT's students has a team.{% endif %}
+  </p>
+  {% if trat.cards %}<p class="fine">{{ trat.cards }} team{{ 's' if trat.cards != 1 }}: {{ teams|join(", ") }}. Their sheets
+    are at the end of the sheets' PDF.</p>{% endif %}
+  <div class="actions">
+    {% if trat.cards and view.state == "printed" and st != "open" %}
+      <form method="post" action="/rats/{{ view.id }}/trat/open"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn primary" type="submit"><i class="fa-solid fa-play" aria-hidden="true"></i>{{ 'Open the tRAT again' if st in ('closed', 'cancelled') else 'Open the tRAT' }}</button></form>
+    {% endif %}
+    {% if trat.cards %}<a class="btn{{ ' primary' if st == 'open' }}" href="/rats/{{ view.id }}/trat"><i class="fa-solid fa-table-cells" aria-hidden="true"></i>Live view{{ ' and scores' if st in ('closed', 'cancelled') }}</a>{% endif %}
+    {% if trat.cards and st != "cancelled" %}
+      <form method="post" action="/rats/{{ view.id }}/trat/cancel"
+            onsubmit="return confirm('Cancel the tRAT? It won\'t count: each student\'s iRAT score counts for the tRAT too. The teams\' cards close. Opening it again undoes this.')">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn" type="submit"><i class="fa-solid fa-ban" aria-hidden="true"></i>Cancel the tRAT</button></form>
+    {% endif %}
+  </div>
+</section>
+{% endif %}

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#1f3a5f">
+  <title>{% block title %}tRAT{% endblock %}</title>
+  <link rel="stylesheet" href="{{ static('fa/css/fontawesome.min.css') }}">
+  <link rel="stylesheet" href="{{ static('fa/css/solid.min.css') }}">
+  <link rel="stylesheet" href="{{ static('scratch.css') }}">
+</head>
+<body class="scratch">
+  {% block content %}{% endblock %}
+  {% block script %}{% endblock %}
+</body>
+</html>

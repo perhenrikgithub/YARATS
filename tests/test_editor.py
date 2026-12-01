@@ -130,7 +130,8 @@ def test_written_in_the_editor_then_built(site):
     assert built["mode"] == "fix" and built["answered"] is False
     more = filled(built, 4)                                           # a question more: not on the sheets
     assert c.put(f"/api/rats/{rat_id}", json=more).status_code == 409
-    assert c.post(f"/rats/{rat_id}/delete").status_code == 409
+    assert c.post(f"/rats/{rat_id}/delete", follow_redirects=False).status_code == 303   # nothing scanned yet
+    assert store.rat(rat_id) is None and store.builds(rat_id) == []
 
 
 @pytest.mark.parametrize("text, latex", [

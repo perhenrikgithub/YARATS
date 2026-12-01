@@ -15,6 +15,7 @@ from .courses import Courses
 from .media import Media
 from .rats import Rats, RatView
 from .store import Row, Store
+from .trat import Trat
 from .uploads import Uploads
 
 
@@ -26,6 +27,7 @@ class Context:
     uploads: Uploads
     builds: Builds
     courses: Courses
+    trat: Trat
     templates: Jinja2Templates
     data: Path                    # the data folder
 
