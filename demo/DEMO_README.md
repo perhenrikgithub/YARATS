@@ -165,12 +165,13 @@ looks after accounts.*
 - **Show:**
   - Three cards: *Upload scans*, *Scores* and *RATs*. The RATs card lists each RAT
     with a status badge (*Scanning*, *Printed: coming up*, *Draft*) and **Details**,
-    or **Edit draft** for a draft. RAT 2 also has **Start review (3 flagged
+    or **Edit draft** for a draft. The whole row is clickable. RAT 2 also has **Start review (3 flagged
     sheets)**.
   - RAT 1 is under *Closed RATs*.
 - **Do:** Open **RAT 4 · Routing**, then **Edit the questions**.
 - **Show:** The editor lists the problems: a question with no correct option, an
-  unclosed `$`, an empty option. Fix one and watch the list shrink. Math previews as
+  unclosed `$`, an empty option. (*Import .md / .zip* in the editor replaces the draft
+  with a file, after a warning that the work in it is lost.) Fix one and watch the list shrink. Math previews as
   you type. *Preview sheet* builds one sheet and says how long it is.
 - **Do:** Back on RAT 4's page (*Build sheets* at the top of the editor).
 - **Show:**
@@ -244,7 +245,9 @@ You need the RAT 3 PDF from part 2, printed or on screen, and one or two phones 
 *The iRAT sheets were scanned on a department printer into one PDF. Pages can be in
 any order, upside down, with backs.*
 
-- **Do:** Sign in as `tina@example.org`. Open **RAT 2 · Throughput**.
+- **Do:** Sign in as `tina@example.org`. On the course page, **Staff** shows who works
+  on the course; a TA can look, but only the admin adds people. Open **RAT 2 ·
+  Throughput**.
 - **Show:** The timeline: *Scan* is current (22 of 24 sheets in). Under *Scan and
   review*: **19 of 24 sheets finished**, **Start review (3 flagged sheets)**, and
   *Upload more scans* for pages that turn up later.
@@ -256,8 +259,9 @@ any order, upside down, with backs.*
   - Answer with the keyboard: **A** to **E**, **0** for blank, **Enter** to accept and
     go on. Two TAs can review at once without taking the same sheet.
 - **Do:** Back on RAT 2's page, under *Not scanned*: two students without a sheet.
-- **Show:** **Give 0** (no sheet: 0 on the iRAT and the tRAT), or **Mark manually** (a
-  score, or the answers row by row). Every change is logged. If a student given 0 was
+- **Show:** **Give 0** (no sheet: 0 on the iRAT and the tRAT), **Give 0 to all** for
+  everyone still in the list, or **Mark manually** (a score, or the answers row by row).
+  Every change is logged. If a student given 0 was
   in class after all, their tRAT score can be set by hand in the live view.
 - **Do:** RAT 2 › *tRAT* › **Live view**.
 - **Show:** Team 1 has a voided scratch (hover it: who voided it and why). Under
@@ -265,7 +269,8 @@ any order, upside down, with backs.*
   the rest of team 3 was away".
 - **Do:** Course page › **Scores**.
 - **Show:**
-  - The first column is each student's **Total**. Then a column per RAT, and in each
+  - The first column is each student's **Total**. Click *Student*, *Team* or *Total* to
+    sort, and again to sort the other way. Then a column per RAT, and in each
     cell the student's **iRAT**, **tRAT** and the RAT's **total**: 70 % iRAT and 30 %
     tRAT. (Lars, as admin, can change the weighting at the top.)
   - A RAT that isn't ready is greyed out and says why: RAT 2 has sheets not finished,

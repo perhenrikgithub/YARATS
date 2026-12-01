@@ -274,6 +274,15 @@ def make(data: Path, url: str) -> None:
     say("Archiving TTM4100 2025H…")
     s.archive_course("ttm4100-2025h")    # the students' data goes, the TAs come off: Frida's account goes
 
+# The accounts (all with the password above; the full table is in demo/DEMO_README.md):
+#   sigrid@example.org   site admin: every course, Accounts, creates and deletes courses
+#   lars@example.org     course admin of TTM4100, this year and last year (archived, read-only)
+#   anna@example.org     course admin of TTM4200
+#   tor@example.org      TA on two courses: TTM4100 2026H and TTM4200 2026H
+#   tina@example.org     TA on TTM4100 2026H
+#   frida@example.org    was a TA on TTM4100 2025H only: her account was deleted when that
+#                        course was archived, so this login fails, on purpose
+
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Make the YARATS demo site")
@@ -288,6 +297,14 @@ def main(argv: list[str] | None = None) -> int:
     make(data, url)
     say(f"\nDone. Serve it:  yarats-web --data {data} --host 0.0.0.0 --port 8001")
     say(f"Sign in with any account in demo/DEMO_README.md; the password is {PASSWORD}")
+    say("Site admin:\tsigrid@example.org")
+    say("Course admin (TTM4100):\tlars@example.org")
+    say("Course admin (TTM4200):\tanna@example.org")
+    say("TA (TTM4100 and TTM4200):\ttor@example.org")
+    say("TA (TTM4100):\ttina@example.org")
+    say("Deleted (was TA on the archived course):\tfrida@example.org")
+    say(f"Password: {PASSWORD}")
+    say("More info: demo/DEMO_README.md")
     return 0
 
 
