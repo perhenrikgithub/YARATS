@@ -41,10 +41,9 @@ yarats/
                               static/katex (KaTeX with mhchem) are served from the site
   examples/test_example.json  example RAT file (TTM4100 RAT 3, transport layer)
   examples/test_example.md    the same RAT in the Markdown syntax
-  examples/uxtest/            a UX test of the whole site: a class of three, three quizzes in
-                              Markdown, and the walk-through (README.md)
-  examples/trattest/          a user test of the tRAT with two phones and a computer
-                              (README.md; tests/trat_setup.py makes the site for it)
+  demo/                       the demo: DEMO_README.md (accounts, how to run and reset it, a
+                              story to show the site with), make_demo.py (builds the demo
+                              site: three courses, six accounts), rats/ (its quizzes)
   examples/test_roster.json   four fictional students (teams are numbers)
   tests/                      pytest suite, incl. simulated scanned PDFs (scan_sim.py);
                               tests/demo.py builds a fictional class and its scanned stack;
@@ -67,6 +66,14 @@ yarats-web adduser you@example.com --name "Your Name" --site-admin    # the firs
 yarats-web                   # the site on http://localhost:8000/ (data in data/)
 python -m pytest             # (the front-end tests need once: cd tests/js && npm install)
 ruff check yarats tests      # lint (no auto-formatting: aligned comments are kept)
+```
+
+To see everything at once, make the demo (three courses, six accounts, RATs at every
+stage) and follow its story: [demo/DEMO_README.md](demo/DEMO_README.md).
+
+```
+python -m demo.make_demo                                  # into out/demo, a few minutes
+yarats-web --data out/demo --host 0.0.0.0 --port 8001
 ```
 
 In the site: create a course on the home page, upload its roster from Canvas

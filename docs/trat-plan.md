@@ -136,7 +136,7 @@ locally but not used in class before the server exists.
 | The phone: `/t`, the card, scratching | scratch.py, templates/scratch*.html, static/scratch.js, scratch.css |
 | The staff: build, open and close, live view, fixes | tratpages.py, templates/_trat.html, trat.html, _tratcards.html |
 | The tRAT column ("iRAT 3", "tRAT 3"; greyed out until ready) | results.py, scores.py (CSV), scores.html |
-| Tests | tests/test_trat.py, tests/js/scratch.test.mjs; a user test in examples/trattest |
+| Tests | tests/test_trat.py, tests/js/scratch.test.mjs (a user test with two phones was done, 2026-12-01; the demo in demo/ shows it) |
 
 Other than planned:
 

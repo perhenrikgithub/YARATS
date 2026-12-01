@@ -89,8 +89,9 @@ def scanner_pdf(pages, dpi=DPI, quality=80) -> bytes:
     return buf.getvalue()
 
 
-def answer_sheet(img, counts, rng, change_rows=(), skip_rows=()) -> dict:
-    """Fill one sheet front like a student: one bubble per row; in `change_rows` the
+def answer_sheet(img, counts, rng, change_rows=(), skip_rows=(), choose=None) -> dict:
+    """Fill one sheet front like a student: one bubble per row (`choose(position, n)` picks
+    which, 0-based; by default at random); in `change_rows` the
     student changed their mind (old bubble filled, X in the new one, its letter beside
     the row); `skip_rows` are left empty. Returns the expected reading per row
     ("A".."E", or "review" for rows the TA must see)."""
@@ -100,7 +101,7 @@ def answer_sheet(img, counts, rng, change_rows=(), skip_rows=()) -> dict:
         if pos in skip_rows:
             expected[pos] = "review"
             continue
-        k = int(rng.integers(n))
+        k = choose(pos, n) if choose else int(rng.integers(n))
         fill(img, pos, k)
         expected[pos] = "ABCDE"[k]
         if pos in change_rows:
