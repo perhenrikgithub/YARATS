@@ -9,7 +9,7 @@
     /help/scanning            how to scan on the printers
     /help/markdown            the Markdown syntax for RATs
 
-Forms post here for uploads, Sheet missing (mark 0) / Mark manually, assigning a page nobody
+Forms post here for uploads, Absent / Sheet missing (mark 0) / Mark manually, assigning a page nobody
 could identify, and closing a RAT (admins). Plus scan images, only for the
 course's staff. Staff and RATs are managed in admin.py.
 """
@@ -247,13 +247,15 @@ def _not_scanned(request: Request, c: Context, sid: str) -> tuple[RatView, str]:
 
 @router.post("/sheet/{sid}/no-sheet")
 def mark_no_sheet(request: Request, sid: str, kind: str = Form(...), points: str = Form("")):
-    """Not scanned: Sheet missing (mark 0), or Mark manually with the score entered by hand."""
+    """Not scanned: Absent (the student wasn't there: 0 on the iRAT and the tRAT), Sheet missing
+    (was there, no sheet came in: 0 on the iRAT, the team's tRAT score), or Mark manually with
+    the score entered by hand."""
     c = ctx(request)
     view, sid = _not_scanned(request, c, sid)
     user = require_user(request)["id"]
     top = sum(view.rat.questions[q.question_id].counts for q in view.sheets[sid].questions)
-    if kind == "zero":
-        c.store.set_no_sheet(sid, "zero", 0, user)
+    if kind in ("absent", "zero"):
+        c.store.set_no_sheet(sid, kind, 0, user)
     elif kind == "score" and points.strip().isdigit() and 0 <= int(points) <= top:
         c.store.set_no_sheet(sid, "score", int(points), user)
     else:

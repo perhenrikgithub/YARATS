@@ -1,5 +1,5 @@
-"""What the tRAT builds on (docs/trat-plan.md, part 1): a sheet keeps its printed team, every
-change is logged, a RAT is never read stale, and the review queue."""
+"""What the tRAT builds on (docs/trat-plan.md, part 1): a sheet keeps its printed team, Absent
+is its own mark, every change is logged, a RAT is never read stale, and the review queue."""
 import json
 import sqlite3
 
@@ -82,6 +82,22 @@ def test_old_sheets_get_their_team_from_the_roster_when_migrated(tmp_path):
     con.close()
     Store(db)                                                               # migrates up again
     assert sqlite3.connect(db).execute("SELECT team FROM sheets").fetchone() == ("7",)
+
+
+# ---- Absent --------------------------------------------------------------------------
+def test_absent_is_its_own_mark(site):
+    client, c, sid = site["client"], site["c"], site["sheets"]["s1"]
+    r = client.post(f"/sheet/{sid}/no-sheet", data={"kind": "absent"}, follow_redirects=False)
+    assert r.status_code == 303
+    st = c.rats.get(site["rat"]).sheets.state(sid)
+    assert (st["status"], st["points"], st["section"]) == ("done", 0, "no_sheet")
+    assert st["status_label"] == "Absent"
+    assert st["no_sheet"] == {"kind": "absent", "points": 0}
+    assert c.store.changes(sid)[0]["new"] == "marked absent (0)"
+    assert "Absent" in client.get(f"/rats/{site['rat']}").text
+    client.post(f"/sheet/{sid}/no-sheet", data={"kind": "zero"})            # there after all, no sheet
+    assert c.rats.get(site["rat"]).sheets.state(sid)["no_sheet"] == {"kind": "zero", "points": 0}
+    assert client.post(f"/sheet/{sid}/no-sheet", data={"kind": "late"}).status_code == 422
 
 
 # ---- the audit log ----------------------------------------------------------------------

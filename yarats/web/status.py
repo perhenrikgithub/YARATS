@@ -25,7 +25,8 @@ class Section(str, Enum):
     FLAGGED = "flagged"            # its scan sent rows to a TA (also once they are answered)
     CLEAN = "clean"                # every row read automatically
     BLANK = "blank"                # no mark anywhere: scores 0
-    NO_SHEET = "no_sheet"          # never scanned, but finished by a TA: marked 0, score or answers by hand
+    NO_SHEET = "no_sheet"          # never scanned, but finished by a TA: absent, marked 0, a score or
+                                   # answers by hand
     NOT_SCANNED = "not_scanned"
 
     @property

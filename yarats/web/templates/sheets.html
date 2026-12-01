@@ -81,12 +81,15 @@
 <section id="not_scanned">
   <h2>Not scanned <span class="count">{{ sections.not_scanned|length }}</span></h2>
   <p class="meta">No sheet for these students in any upload. Upload the missing pages, or decide here:
-    <b>Sheet missing (mark 0)</b>, or <b>Mark manually</b> to enter a score or the answers.</p>
+    <b>Absent</b> if the student wasn't there (0 on the iRAT and the tRAT), <b>Sheet missing (mark 0)</b> if they
+    were there but no sheet came in (0 on the iRAT, the team's score on the tRAT), or <b>Mark manually</b> to enter a score or the answers.</p>
   <ul class="list actionlist notscanned">
   {% for s in sections.not_scanned %}
     <li>
       {{ who(s) }}
       <span class="rowactions">
+        <form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="absent">
+          <button class="btn small" type="submit" title="Wasn't there: 0 on the iRAT and the tRAT">Absent</button></form>
         <form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="zero">
           <button class="btn small" type="submit">Sheet missing (mark 0)</button></form>
         <button class="btn small" type="button" data-toggle="manual-{{ s.sheet_id }}" aria-expanded="false"

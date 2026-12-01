@@ -139,7 +139,8 @@ def _place(status: Status, scan, no_sheet, flagged_rows: bool) -> tuple[Section,
             return section, "Ready to accept", "info"
         return section, "Accepted" if flagged_rows else "Clean", "ok"
     if no_sheet:
-        return Section.NO_SHEET, "Marked 0" if no_sheet["kind"] == "zero" else "Score entered by hand", "ok"
+        return Section.NO_SHEET, {"absent": "Absent", "zero": "Marked 0"}.get(
+            no_sheet["kind"], "Score entered by hand"), "ok"
     if status == Status.NOT_SCANNED:
         return Section.NOT_SCANNED, "Not scanned", "muted"
     if status == Status.DONE:

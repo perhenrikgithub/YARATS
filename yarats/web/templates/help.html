@@ -68,7 +68,8 @@
           {% call step("Flagged sheets", ["ta", "admin"]) %}Open <b>Review</b>, answer what is on the paper and
             <b>Accept</b>. Several TAs can review at once.{% endcall %}
           {% call step("Students without a sheet", ["ta", "admin"]) %}They are under <i>Not scanned</i>. Choose
-            <b>Sheet missing (mark 0)</b>, or <b>Mark manually</b> to enter a score or the answers.{% endcall %}
+            <b>Absent</b> if the student wasn't there (0 on the iRAT and the tRAT), <b>Sheet missing (mark 0)</b> if they
+            were there but no sheet came in, or <b>Mark manually</b> to enter a score or the answers.{% endcall %}
         </ol>
       </div>
 
