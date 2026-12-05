@@ -12,7 +12,8 @@
                                   with the questions)
     GET  /api/rats/<id>           the RAT as the editor edits it, with its problems
     PUT  /api/rats/<id>           save it (autosave), if nobody saved since its revision
-    POST /rats/<id>/preview       build one sample sheet now (LaTeX errors, length);
+    POST /rats/<id>/preview       build a sample sheet now, and a sample team sheet with a
+                                  tRAT (LaTeX errors, lengths);
                                   GET /rats/<id>/preview.pdf is the PDF
     POST /api/rats/<id>/scoring   adjust a question's scoring once the sheets are built
                                   (more options give the point, or it doesn't count),
@@ -66,6 +67,7 @@ from .ratdoc import (
     shape,
 )
 from .store import Row
+from .views import public_url
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 
@@ -289,7 +291,7 @@ def preview(request: Request, rat_id: str):
     view = c.rat_for(request, rat_id)
     if not shutil.which("pdflatex"):
         return {"ok": False, "error": "pdflatex is not installed on the server", "question": None, "log": ""}
-    out = c.builds.preview(view.id)
+    out = c.builds.preview(view.id, base_url=public_url(request))
     if out["ok"]:
         out["url"] = f"/rats/{view.id}/preview.pdf?v={c.builds.preview_pdf(view.id).stat().st_mtime_ns}"
     return out

@@ -45,10 +45,10 @@
   <div id="editor" class="edmain"></div>
 </div>
 <dialog id="ed-pdf" class="pdfview" aria-labelledby="ed-pdf-title">
-  <header><div><h2 id="ed-pdf-title">Sample sheet</h2><p class="meta" id="ed-pdf-length"></p></div>
+  <header><div><h2 id="ed-pdf-title">Sample sheets</h2><p class="meta" id="ed-pdf-length"></p></div>
     <button class="iconbtn" type="button" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>
   <iframe title="The sample sheet (PDF)"></iframe>
-  <p class="fine">As LaTeX prints it, for "Sample Student".</p>
+  <p class="fine" id="ed-pdf-who">As LaTeX prints it, for "Sample Student".</p>
 </dialog>
 <script type="application/json" id="ratdoc">{{ doc|tojson }}</script>
 {% endblock %}

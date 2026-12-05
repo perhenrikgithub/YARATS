@@ -129,7 +129,9 @@ Two kinds, because KaTeX and LaTeX don't agree on everything:
   order written, a sheet id that is never stored). It takes a few seconds and
   shows beside the editor in the browser's PDF viewer. It answers what only
   LaTeX knows: does every formula compile, and does the sheet fit on its two
-  sides? A LaTeX error is shown with the question it came from, when it can be
+  sides? With a tRAT, a sample team sheet follows in the same PDF (the tRAT's
+  questions in its order, a QR code that opens nothing), and its length is given
+  too (added 2026-12-05). A LaTeX error is shown with the question it came from, when it can be
   found. It also says how long a student's sheet is: "2 pages (one A4 sheet,
   both sides)" or "3 pages: printed as 4 (two A4 sheets)".
 
