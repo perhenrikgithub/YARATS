@@ -202,7 +202,7 @@ def test_preview_sheet(site):
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
 
     broken = filled(c.get(f"/api/rats/{rat_id}").json(), 3)
-    broken["questions"][1]["text"] = r"What is $\nosuchmacro{x}$?"
+    broken["questions"][1]["text"] = r"What is $\blueA{x}$?"           # KaTeX has it, LaTeX doesn't
     c.put(f"/api/rats/{rat_id}", json=broken)
     out = c.post(f"/rats/{rat_id}/preview").json()
     assert not out["ok"] and out["question"] == 2 and "Undefined control sequence" in out["error"]
@@ -487,6 +487,27 @@ def test_a_trat_question_is_only_on_the_team_sheets(site):
 
 
 @pytest.mark.skipif(not shutil.which("pdflatex"), reason="pdflatex not installed")
+def test_a_formula_cant_read_the_servers_files(site, tmp_path):
+    """Math goes to pdflatex, which would \\input any file it can read: a formula with a
+    command the sheets don't allow is a problem in the editor and is printed as text."""
+    import pypdfium2
+    c, app = site["admin"], site["app"]
+    secret = tmp_path / "secret.txt"
+    secret.write_text("TOPSECRET")
+    rat_id = new_rat(c)
+    doc = filled(c.get(f"/api/rats/{rat_id}").json(), 3)
+    doc["questions"][1]["text"] = f"What is $\\input{{{secret}}}$?"
+    doc["questions"][2]["options"][0]["text"] = r"$\begin{filecontents}{x.tex}$"
+    problems = c.put(f"/api/rats/{rat_id}", json=doc).json()["problems"]
+    assert [(p["q"], p["field"]) for p in problems] == [(2, "text"), (3, "text")]
+    assert "\\input" in problems[0]["text"] and "\\begin{filecontents}" in problems[1]["text"]
+    out = c.post(f"/rats/{rat_id}/preview").json()
+    assert out["ok"]
+    pdf = pypdfium2.PdfDocument(app.state.yarats.builds.preview_pdf(rat_id))
+    text = "".join(page.get_textpage().get_text_range() for page in pdf)
+    assert "TOPSECRET" not in text and "input" in text                  # the formula, as text
+
+
 def test_the_preview_has_the_team_sheet_too(site):
     c, app = site["admin"], site["app"]
     rat_id = new_rat(c)
@@ -501,7 +522,7 @@ def test_the_preview_has_the_team_sheet_too(site):
     assert page_count(pdf) == 3                                 # the iRAT sheet, its back, the team sheet
 
     broken = filled(c.get(f"/api/rats/{rat_id}").json(), 3)            # an error only the team sheet has
-    broken["questions"][1].update(where="trat", text=r"What is $\nosuchmacro{x}$?")
+    broken["questions"][1].update(where="trat", text=r"What is $\blueA{x}$?")
     c.put(f"/api/rats/{rat_id}", json=broken)
     out = c.post(f"/rats/{rat_id}/preview").json()
     assert not out["ok"] and out["question"] == 2                      # its number in the editor

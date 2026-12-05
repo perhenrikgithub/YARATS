@@ -14,7 +14,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .latex_text import unbalanced_dollars
+from .latex_text import bad_math, unbalanced_dollars
 from .layout import LETTERS, load_layout
 
 FORMAT = "yarats/rat-v1"
@@ -142,6 +142,9 @@ def parse_rat(data: dict, strict: bool = False) -> Rat:
         for text in [question.stem] + [o.text for o in opts]:
             if unbalanced_dollars(text):
                 warnings.append(f"{where}: odd number of $ in {text!r}")
+            if bad := bad_math(text):
+                warnings.append(f"{where}: {', '.join(bad)} not allowed in a formula, "
+                                f"printed as text: {text!r}")
         if question.is_draft:
             warnings.append(f"{where}: not filled in yet (draft)")
         questions[qid] = question

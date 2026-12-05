@@ -22,7 +22,7 @@ from pathlib import Path
 
 from . import LATEX_DIR
 from .key import AnswerKey, KeyQuestion, KeySheet
-from .latex_text import to_latex
+from .latex_text import plain, to_latex
 from .layout import load_layout
 from .ratfile import Rat, Student, load_rat, load_roster
 from .sheet_ids import display, new_sheet_id, qr_payload
@@ -67,7 +67,7 @@ def render_sheet(rat: Rat, sheet: KeySheet) -> str:
     for q in sheet.questions:
         question = rat.questions[q.question_id]
         by_id = {o.id: o for o in question.options}
-        image = f"[\\iratimage{{{question.image}}}]" if question.image else ""
+        image = f"[\\iratimage{{{plain(question.image)}}}]" if question.image else ""
         lines.append(f"  \\begin{{iratquestion}}{image}{{{to_latex(question.stem)}}}")
         for oid in q.options:
             lines.append(f"    \\opt{{{to_latex(by_id[oid].text)}}}")

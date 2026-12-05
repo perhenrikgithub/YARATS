@@ -55,7 +55,9 @@ date: 2027-02-10
 
 <h3>In the text</h3>
 <table>
-  <tr><th><code>$x^2$</code> <code>$$…$$</code></th><td>Math, inline and on its own line.</td></tr>
+  <tr><th><code>$x^2$</code> <code>$$…$$</code></th><td>Math, inline and on its own line, with the commands the preview shows.
+    Commands that program LaTeX or read files (such as <code>\def</code> or <code>\input</code>) aren't
+    allowed: such a formula is printed as plain text.</td></tr>
   <tr><th><code>**bold**</code> <code>*italic*</code> <code>`code`</code></th><td>Nothing else of Markdown is printed.</td></tr>
   <tr><th><code>\$</code> <code>\*</code> <code>\`</code></th><td>A plain dollar sign, star or backtick.</td></tr>
   <tr><th><code>\#</code> <code>\-</code> <code>\&gt;</code></th><td>At the start of a line: a text line that would

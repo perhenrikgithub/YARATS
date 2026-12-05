@@ -26,7 +26,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ..latex_text import unbalanced_dollars
+from ..latex_text import bad_math, unbalanced_dollars
 from ..ratfile import FORMAT, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, merged_order, parse_rat, where_of
 from ..ratmd import DEFAULT_OPTIONS, MAX_TEXT, split_title, title_of
 from .context import Context
@@ -236,8 +236,13 @@ def problems(doc: dict, numbers: dict[int, str]) -> list[dict]:
                         "text": f"{empty} empty option{'s' if empty != 1 else ''}"})
         if q["correct"] not in {o["id"] for o in q["options"]}:
             out.append({"q": i, "field": "correct", "text": "No correct option marked"})
-        if any(unbalanced_dollars(t) for t in [q["text"]] + [o["text"] for o in q["options"]]):
+        texts = [q["text"]] + [o["text"] for o in q["options"]]
+        if any(unbalanced_dollars(t) for t in texts):
             out.append({"q": i, "field": "text", "text": "An odd number of $: a formula isn't closed"})
+        bad = list(dict.fromkeys(b for t in texts for b in bad_math(t)))
+        if bad:
+            out.append({"q": i, "field": "text", "text": f"A formula uses {', '.join(bad)}, which the sheets "
+                        "don't allow: it would be printed as plain text"})
     return out
 
 

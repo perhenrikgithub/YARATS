@@ -22,7 +22,7 @@ from dataclasses import dataclass
 
 from .build_sheets import render_sheet
 from .key import KeyQuestion, KeySheet
-from .latex_text import to_latex
+from .latex_text import plain, to_latex
 from .layout import LETTERS
 from .ratfile import Rat
 from .sheet_ids import display
@@ -111,7 +111,7 @@ def render_card(rat: Rat, card: TeamCard, url: str, code: str, where: str, extra
     body = _questions(rat, card)
     shown = display(code) if code else "PREVIEW"
     sheet = [r"\begin{tratsheet}[", f"  {head},",
-             f"  url={{{url}}}, code={{{shown}}}, where={{{to_latex(where)}}}]",
+             f"  url={{{plain(url)}}}, code={{{shown}}}, where={{{to_latex(where)}}}]",
              *body, r"\end{tratsheet}"]
     copies = [[f"\\begin{{tratcopy}}[{head}]", *body, r"\end{tratcopy}"] for _ in range(extra)]
     return "\n\n".join("\n".join(part) for part in [sheet, *copies])
@@ -122,7 +122,7 @@ def _questions(rat: Rat, card: TeamCard) -> list[str]:
     for q in card.questions:
         question = rat.questions[q.question_id]
         by_id = {o.id: o for o in question.options}
-        image = f"[\\iratimage{{{question.image}}}]" if question.image else ""
+        image = f"[\\iratimage{{{plain(question.image)}}}]" if question.image else ""
         lines.append(f"  \\begin{{tratquestion}}{image}{{{to_latex(question.stem)}}}")
         for oid in q.options:
             lines.append(f"    \\opt{{{to_latex(by_id[oid].text)}}}")

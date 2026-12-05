@@ -36,6 +36,14 @@ can be written `\ce{H2O}`; that command needs the LaTeX package `mhchem`, which
 full MacTeX includes. Without it the sheets still build and `\ce{...}` prints as
 plain upright text.
 
+A formula may only use the commands the editor's preview (KaTeX) knows, without those
+that program TeX or reach files (`\def`, `\newcommand`, `\href`, ...; the list is
+`yarats/math_commands.py`), plus gensymb's `\celsius`, `\ohm`, `\micro`,
+`\perthousand`; `\begin`/`\end` only with `array`, the `matrix` family, `cases`,
+`aligned`, `alignedat`, `gathered`, `split` or `subarray`. A formula with anything else
+(`\input`, TeX's `^^` notation, ...) is printed as written, as plain text, and the editor
+lists it as a problem: question text can't make pdflatex read or write files.
+
 Font: Palatino with matching math, 11 pt; the scan block uses fixed sizes.
 In the editor, KaTeX (with mhchem) renders the same syntax for the live preview;
 *Preview sheet* builds the real thing with LaTeX.

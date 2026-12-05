@@ -1,9 +1,10 @@
 import json
+import re
 
 import pytest
 
 from yarats.build_sheets import plan_sheet, render_document
-from yarats.latex_text import to_latex, unbalanced_dollars
+from yarats.latex_text import bad_math, plain, to_latex, unbalanced_dollars
 from yarats.layout import load_layout, parse_sty
 from yarats.ratfile import RatFileError, load_rat, load_roster, parse_rat
 from yarats.sheet_ids import display, is_valid, new_sheet_id, normalise, qr_payload
@@ -22,6 +23,32 @@ from .conftest import EXAMPLES
 ])
 def test_to_latex(src, want):
     assert to_latex(src) == want
+
+
+@pytest.mark.parametrize("src,bad", [
+    (r"$\frac{1}{2} \cdot \ce{H2O} \celsius \text{a}$", []),
+    (r"$\begin{pmatrix}1\\2\end{pmatrix}$ and $\\input$", []),     # \\ then the letters "input"
+    (r"What is $\input{/etc/passwd}$?", [r"\input"]),
+    (r"\(\csname input\endcsname\)", [r"\csname", r"\endcsname"]),
+    (r"$x^^5cinput$", ["^^"]),                                           # ^^5c is a backslash to TeX
+    (r"$$\def\x{1}$$", [r"\def", r"\x"]),
+    (r"$\begin {filecontents}{a}$", [r"\begin{filecontents}"]),
+    ("$\\begin%\n{pmatrix}$", [r"\begin"]),                           # not {an environment} right after
+])
+def test_bad_math(src, bad):
+    assert bad_math(src) == bad
+    if bad:                                    # printed as written, as text: no math, no command runs
+        out = to_latex(src)
+        assert "\\textbackslash{}" in out or "\\textasciicircum{}" in out
+        assert re.fullmatch(r"(?:[^$\\]|\\[a-z]+\{\}|\\[$%{}#_&]|\n)*", out), out
+
+
+def test_plain():
+    assert plain("0123456789abcdef.png") == "0123456789abcdef.png"
+    assert plain("PREVIEW: not a team sheet") and plain("https://yarats.example.no:8443/t/AbC_d-1")
+    for bad in ["a}\\input{b", "x%y", "fig$.png", "a#b", "a~b"]:
+        with pytest.raises(ValueError):
+            plain(bad)
 
 
 def test_unbalanced_dollars():
