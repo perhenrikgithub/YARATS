@@ -1,8 +1,9 @@
 """The tRAT for the course's staff (docs/trat-plan.md). The team sheets are built with
 the students' sheets, in the same PDF (builds.py).
 
-    POST /rats/<id>/trat/setting    whether the RAT has a tRAT (admins, while a draft)
-    POST /rats/<id>/trat/open       teams may scratch (TAs)
+    POST /rats/<id>/trat/open       teams may scratch (TAs); its clock starts
+    POST /rats/<id>/trat/timer      a time limit in minutes (empty: none), and whether the
+                                    tRAT closes by itself when it is reached
     POST /rats/<id>/trat/close      no more scratches; the scores count
     POST /rats/<id>/trat/cancel     the tRAT won't count: each student's iRAT score counts
                                     for it too (opening it again undoes this); not once it
@@ -27,23 +28,23 @@ from .views import back, page
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 
 
+MAX_MINUTES = 180
+
+
 def _live(c: Context, view: RatView) -> dict:
     states = view.sheets.states()
     cards = c.trat.cards(view)
     scores = c.trat.student_scores(view, states, cards)
     students = sorted(states, key=lambda st: (st["student"]["team"] or "", st["student"]["name"]))
     return {"cards": cards, "scores": scores, "students": students, "hand": c.store.trat_scores(view.id),
-            "max": c.trat.max_points(view), "scratching": sum(bool(k.scratches) for k in cards)}
+            "max": c.trat.max_points(view), "scratching": sum(bool(k.scratches) for k in cards),
+            "timer": c.trat.timer(view)}
 
 
-@router.post("/rats/{rat_id}/trat/setting")
-def trat_setting(request: Request, rat_id: str, has_trat: int = Form(...)):
-    c = ctx(request)
-    view = c.rat_for(request, rat_id, need="admin")
-    if view.state != "draft":
-        raise HTTPException(409, "Whether a RAT has a tRAT is decided before its sheets are built")
-    c.store.set_has_trat(view.id, bool(has_trat), require_user(request)["id"])
-    return back(f"/rats/{view.id}#sheets")
+def _view(c: Context, request: Request, rat_id: str) -> RatView:
+    """The RAT, its tRAT closed first if its time is up and it closes by itself."""
+    view = c.rat_for(request, rat_id)
+    return c.rats.get(view.id) if c.trat.expire(view) else view
 
 
 @router.post("/rats/{rat_id}/trat/open")
@@ -55,6 +56,21 @@ def open_trat(request: Request, rat_id: str):
     if not c.store.team_sheets(view.id):
         raise HTTPException(409, "This RAT has no team sheets")
     c.store.set_trat_state(view.id, "open", require_user(request)["id"])
+    return back(f"/rats/{view.id}/trat")
+
+
+@router.post("/rats/{rat_id}/trat/timer")
+def trat_timer(request: Request, rat_id: str, minutes: str = Form(""), autoclose: str = Form("")):
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    if view.state != "printed" or not c.store.team_sheets(view.id):
+        raise HTTPException(409, "This RAT has no tRAT to time")
+    minutes = minutes.strip()
+    if minutes and not (minutes.isdigit() and 1 <= int(minutes) <= MAX_MINUTES):
+        raise HTTPException(422, f"The time limit must be a whole number of minutes from 1 to {MAX_MINUTES}, "
+                                 "or empty")
+    c.store.set_trat_timer(view.id, int(minutes) if minutes else None, bool(minutes and autoclose),
+                           require_user(request)["id"])
     return back(f"/rats/{view.id}/trat")
 
 
@@ -84,7 +100,7 @@ def cancel_trat(request: Request, rat_id: str):
 @router.get("/rats/{rat_id}/trat", response_class=HTMLResponse)
 def live_view(request: Request, rat_id: str):
     c = ctx(request)
-    view = c.rat_for(request, rat_id)
+    view = _view(c, request, rat_id)
     if view.state == "draft":
         return back(f"/rats/{view.id}")
     return page(request, c, "trat.html", view=view, rat=view.rat, course=c.store.course(view.course_id),
@@ -95,7 +111,7 @@ def live_view(request: Request, rat_id: str):
 @router.get("/rats/{rat_id}/trat/cards", response_class=HTMLResponse)
 def live_cards(request: Request, rat_id: str):
     c = ctx(request)
-    view = c.rat_for(request, rat_id)
+    view = _view(c, request, rat_id)
     return page(request, c, "_tratcards.html", view=view, state=view.row["trat_state"], **_live(c, view))
 
 

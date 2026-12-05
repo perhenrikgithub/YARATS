@@ -14,12 +14,16 @@
 
     > A note for the staff: never printed.
 
-- The top part, up to `---`: `name:` (the topic), `date: YYYY-MM-DD` and
-  `rat_number:`, each optional. Without a number (or with one the course has already)
-  the RAT gets the next free one. A `---` before them is fine too (YAML front matter).
+- The top part, up to `---`: `name:` (the topic), `date: YYYY-MM-DD`,
+  `rat_number:` and `team_rat: no`, each optional. Without a number (or with one the
+  course has already) the RAT gets the next free one. `team_rat: no`: the RAT has no
+  tRAT (the same as every question marked `{iRAT only}`). A `---` before them is fine
+  too (YAML front matter).
 - `## ` starts a question, and the rest of the line is its text. Lines below it, up to
   the options, continue the text (line breaks kept). Questions aren't numbered: the
   order counts. Math and **bold**, *italic*, `code` as in the editor.
+- A question is on the iRAT and the tRAT, unless its `##` line ends with
+  `{iRAT only}` or `{tRAT only}`.
 - Options are a task list, `- [x]` for the correct one and `- [ ]` for the others.
   A line indented by two or more spaces continues the option above it.
 - Lines starting with `>` are the question's note.
@@ -43,12 +47,14 @@ MAX_TEXT = 5000
 DEFAULT_OPTIONS = 4
 
 QUESTION = re.compile(r"^##(?!#)\s?(.*)$")
+ONLY = re.compile(r"\s*\{\s*([it])RAT\s+only\s*\}\s*$", re.I)     # at the end of the ## line
 RULE = re.compile(r"^---+\s*$")
 OPTION = re.compile(r"^ {0,3}-\s+\[([ xX])\](?:\s(.*))?$")
 NOTE = re.compile(r"^ {0,3}>\s?(.*)$")
 IMAGE = re.compile(r"^\s*!\[[^\]]*\]\(\s*<?([^)<>\s]+)>?\s*\)\s*(?:\{[^}]*\})?\s*$")
 FIELD = re.compile(r"^([A-Za-z_]+)\s*:\s*(.*?)\s*$")
-FIELDS = ("name", "date", "rat_number")
+FIELDS = ("name", "date", "rat_number", "team_rat")
+YES, NO = {"yes", "true", "on"}, {"no", "false", "off"}
 ESCAPED = re.compile(r"^\\(?=\\*\s*[#>!-])")          # one backslash off: \# -> #, \\# -> \#
 NEEDS_ESCAPE = re.compile(r"^\s*(#|>|-\s+\[[ xX]\]|!\[)")
 
@@ -64,6 +70,7 @@ class Imported:
     date: str
     questions: list[dict]                 # the editor's shape; `image` is the name in the file
     warnings: list[str] = field(default_factory=list)
+    has_trat: bool | None = None          # team_rat: (None: not said)
 
 
 def title_of(number: int | None, topic: str) -> str:
@@ -126,7 +133,7 @@ def wanted_number(text: str) -> int | None:
 def from_markdown(text: str) -> Imported:
     text = _uncomment(text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n"))
     warnings: list[str] = []
-    number, topic, date = None, "", ""
+    number, topic, date, has_trat = None, "", "", None
     blocks: list[tuple[int, list[tuple[int, str]]]] = []      # (line of ##, [(line no, line)])
     for no, line in enumerate(text.split("\n"), 1):
         if (m := QUESTION.match(line)):
@@ -143,6 +150,10 @@ def from_markdown(text: str) -> Imported:
                 date = value
             elif key == "date":
                 warnings.append(f"Line {no}: the date must be YYYY-MM-DD, so it is left out")
+            elif key == "team_rat" and value.lower() in YES | NO:
+                has_trat = value.lower() in YES
+            elif key == "team_rat":
+                warnings.append(f"Line {no}: team_rat must be yes or no, so it is left out")
             elif value.isdigit() and 0 < int(value) < 1000:
                 number = int(value)
             elif value:
@@ -152,12 +163,30 @@ def from_markdown(text: str) -> Imported:
                             "so it is ignored")
     if not blocks:
         raise MarkdownError("No questions found. Each question starts with a line beginning with ##.")
-    if len(blocks) > MAX_QUESTIONS:
-        warnings.append(f"{len(blocks)} questions: a RAT has at most {MAX_QUESTIONS}, "
-                        "so the rest are left out")
-        blocks = blocks[:MAX_QUESTIONS]
     questions = [_question(i, start, lines, warnings) for i, (start, lines) in enumerate(blocks, 1)]
-    return Imported(number, topic, date, questions, warnings)
+    kept, on = [], {"irat": 0, "trat": 0}
+    for n, q in enumerate(questions, 1):
+        rats = [r for r in ("irat", "trat") if q["where"] in ("both", r)]
+        full = [r for r in rats if on[r] >= MAX_QUESTIONS]
+        if full:
+            warnings.append(f"The {full[0][0]}RAT has at most {MAX_QUESTIONS} questions, "
+                            f"so question {n} and the rest are left out")
+            break
+        for r in rats:
+            on[r] += 1
+        kept.append(q)
+    if not on["irat"]:
+        warnings.append("Every question is marked {tRAT only}: the iRAT needs at least one, "
+                        "so they are all on both")
+        for q in kept:
+            q["where"] = "both"
+    if has_trat is None and all(q["where"] == "irat" for q in kept):
+        has_trat = False                          # every question {iRAT only}: no tRAT
+    if has_trat is False:
+        for q in kept:
+            if q["where"] == "irat":              # without a tRAT, the same as both
+                q["where"] = "both"
+    return Imported(number, topic, date, kept, warnings, has_trat)
 
 
 def _question(n: int, start: int, lines: list[tuple[int, str]], warnings: list[str]) -> dict:
@@ -169,6 +198,9 @@ def _question(n: int, start: int, lines: list[tuple[int, str]], warnings: list[s
     options: list[tuple[bool, list[str]]] = []
     image = None
     (_, heading), *lines = lines
+    where = "both"
+    if (m := ONLY.search(heading)):
+        where, heading = ("irat" if m.group(1).lower() == "i" else "trat"), heading[:m.start()]
     text.append(heading)
     for no, line in lines:
         if (m := NOTE.match(line)):
@@ -205,6 +237,7 @@ def _question(n: int, start: int, lines: list[tuple[int, str]], warnings: list[s
     ids = [chr(ord("a") + i) for i in range(len(options))]
     return {
         "id": f"q{n:02d}",
+        "where": where,
         "text": _cut(_trim(text), f"Question {n}: the text", warnings.append),
         "note": _cut(_trim(note), f"Question {n}: the note", warnings.append),
         "correct": ids[marked[0]] if marked else None,
@@ -220,17 +253,22 @@ def _escape(line: str) -> str:
 
 
 def to_markdown(number: int | None, topic: str, date: str | None, questions: list[dict],
-                image_path=lambda name: name) -> str:
-    """The editor's shape as Markdown; `image_path(name)` is how an image is referred to."""
+                image_path=lambda name: name, has_trat: bool = True) -> str:
+    """The editor's shape as Markdown; `image_path(name)` is how an image is referred to.
+    Without a tRAT, `team_rat: no`, and no question is marked {iRAT only}."""
     out = [f"name: {topic.strip()}".rstrip()]
     if date:
         out.append(f"date: {date}")
     if number:
         out.append(f"rat_number: {number}")
+    if not has_trat:
+        out.append("team_rat: no")
     out.append("---")
+    marks = {"irat": " {iRAT only}", "trat": " {tRAT only}"} if has_trat else {"trat": " {tRAT only}"}
     for n, q in enumerate(questions):
         first, *rest = (q.get("text") or "").strip("\n").split("\n")
-        out += [""] * (n > 0) + [f"## {first.strip()}".rstrip()]
+        only = marks.get(q.get("where", "both"), "")
+        out += [""] * (n > 0) + [f"## {first.strip()}".rstrip() + only]
         out += [_escape(line) for line in rest]
         if q.get("image"):
             out += ["", f"![]({image_path(q['image'])})"]
@@ -255,6 +293,8 @@ def template(course: str = "") -> str:
     rat_number: is optional too: leave it out and the RAT gets the next free number.
   - ## starts a question, and the rest of the line is the question. Lines below it,
     up to the options, continue it. No numbers: every sheet is shuffled anyway.
+    A question is on the iRAT and the tRAT; end its ## line with {{iRAT only}} or
+    {{tRAT only}} to have it on one of them. No tRAT at all: team_rat: no at the top.
   - Options: - [x] is the correct one, - [ ] the others; 2 to 5 of them.
   - > lines are a note for the staff, never printed.
   - Math: $x^2$. **bold**, *italic*, `code`. An image: ![](figures/file.png) on its own

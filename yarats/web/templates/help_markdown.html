@@ -37,8 +37,12 @@ date: 2027-02-10
   <tr><th><code>date: 2027-02-10</code></th><td>Optional.</td></tr>
   <tr><th><code>rat_number: 4</code></th><td>Optional, and best left out: the RAT then gets the next free number.
     The number is used if it's free in the course, otherwise the next one.</td></tr>
+  <tr><th><code>team_rat: no</code></th><td>Optional: the RAT has no Team RAT, only the Individual RAT.
+    Without it, the RAT has one.</td></tr>
   <tr><th><code>---</code></th><td>Separates the header and the questions.</td></tr>
   <tr><th><code>## …</code></th><td>Starts a question, and the rest of the line is the question.</td></tr>
+  <tr><th><code>{iRAT only}</code> <code>{tRAT only}</code></th><td>At the end of the <code>##</code> line: the
+    question is only on the iRAT, or only on the tRAT. Without it, it is on both.</td></tr>
   <tr><th>text</th><td>Lines below the <code>##</code> line, up to the options, continue the question. Line breaks are
     kept.</td></tr>
   <tr><th><code>- [x]</code> <code>- [ ]</code></th><td>The options, 2 to 5. <code>[x]</code> is the correct one. A line

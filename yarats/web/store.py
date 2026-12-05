@@ -335,14 +335,22 @@ class Store:
                           "revision": RA.c.revision + 1, "updated": now(), "updated_by": user}))
 
     def save_draft(self, rat_id: str, revision: int, title: str, date: str | None, number: int | None,
-                   data: dict, user: int | None) -> int | None:
+                   data: dict, user: int | None, settings: dict | None = None) -> int | None:
         """Save a RAT from the editor if nobody saved it since `revision`; returns the
-        new revision, or None (someone else's save came first)."""
+        new revision, or None (someone else's save came first). `settings`: the tRAT's
+        (has_trat), saved with it and logged when they change."""
+        settings = settings or {}
         with self._write() as c:
+            before = c.execute(select(RA).where(RA.c.id == rat_id)).mappings().first()
             done = c.execute(update(RA).where(RA.c.id == rat_id, RA.c.revision == revision).values(
                 title=title, date=date, number=number, data=json.dumps(data, ensure_ascii=False),
-                revision=revision + 1, updated=now(), updated_by=user))
-            return revision + 1 if done.rowcount else None
+                revision=revision + 1, updated=now(), updated_by=user, **settings))
+            if not done.rowcount:
+                return None
+            for f, new in settings.items():
+                if before is not None and before[f] != new:
+                    self._audit(c, "rat", rat_id, f, before[f], new, user)
+            return revision + 1
 
     def update_rat(self, rat_id: str, **fields) -> None:
         with self._write() as c:
@@ -796,16 +804,31 @@ class Store:
             return row
 
     def set_trat_state(self, rat_id: str, state: str | None, user: int | None = None) -> None:
+        """Opening the tRAT starts its clock (`trat_opened_at`) again."""
         with self._write() as c:
             self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id, {"trat_state": state}, user)
+            if state == "open":
+                c.execute(update(RA).where(RA.c.id == rat_id).values(trat_opened_at=now()))
+
+    def close_trat_at_limit(self, rat_id: str, opened_at: str) -> bool:
+        """Close a tRAT whose time is up, if it is still the same opening; True if this closed it."""
+        with self._write() as c:
+            done = c.execute(update(RA).where(RA.c.id == rat_id, RA.c.trat_state == "open",
+                                              RA.c.trat_opened_at == opened_at)
+                             .values(trat_state="closed")).rowcount
+            if done:
+                self._audit(c, "rat", rat_id, "trat_state", "open", "closed", None)
+            return bool(done)
+
+    def set_trat_timer(self, rat_id: str, minutes: int | None, autoclose: bool,
+                       user: int | None = None) -> None:
+        with self._write() as c:
+            self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id,
+                                {"trat_minutes": minutes, "trat_autoclose": autoclose}, user)
 
     def set_in_scores(self, rat_id: str, in_scores: bool, user: int | None = None) -> None:
         with self._write() as c:
             self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id, {"in_scores": in_scores}, user)
-
-    def set_has_trat(self, rat_id: str, has_trat: bool, user: int | None = None) -> None:
-        with self._write() as c:
-            self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id, {"has_trat": has_trat}, user)
 
     def trat_scores(self, rat_id: str) -> dict[str, Row]:
         """Student id -> their tRAT score set by hand (with who set it, `name`)."""

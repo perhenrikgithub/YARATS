@@ -15,7 +15,7 @@ const open = (over = {}) => ({ team: "4", title: "RAT 3", state: "open", points:
 
 function setup(card, server) {
   const dom = new JSDOM(`<!doctype html><body>
-    <header><div id="score"></div></header><p id="net" hidden></p>
+    <header><div id="timer" hidden></div><div id="score"></div></header><p id="net" hidden></p>
     <main id="card" data-poll="3600"></main><div id="toast" hidden></div>
     <script type="application/json" id="data">${JSON.stringify(card)}</script></body>`,
   { runScripts: "outside-only", url: "http://x/t/TOKEN", pretendToBeVisual: true });
@@ -136,6 +136,24 @@ const toast = (w) => w.document.getElementById("toast").textContent;
   const c = setup({ team: "4", title: "RAT 3", state: "cancelled", points: 0, max: 3 }, async () => ({}));
   assert.match(c.w.document.getElementById("card").textContent, /cancelled.*iRAT score counts/);
   c.w.close();
+}
+
+// a time limit: the phone counts down, stays at 00:00, and has none without a limit
+{
+  const { w } = setup(open({ left: 90 }), async () => open({ left: 0 }));
+  const timer = w.document.getElementById("timer");
+  assert.equal(timer.hidden, false);
+  assert.equal(timer.textContent, "01:30");
+  assert.ok(!timer.classList.contains("up"));
+  w.close();
+  const up = setup(open({ left: 0 }), async () => ({}));
+  const t2 = up.w.document.getElementById("timer");
+  assert.equal(t2.textContent, "00:00");
+  assert.ok(t2.classList.contains("up"));
+  up.w.close();
+  const none = setup(open(), async () => ({}));
+  assert.equal(none.w.document.getElementById("timer").hidden, true);
+  none.w.close();
 }
 
 console.log("scratch.js: ok");

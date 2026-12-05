@@ -12,7 +12,8 @@ the editor or as Markdown ([ratmd.py](../yarats/ratmd.py), help page
 | `course` | code, semester, name (older files also have institution, programme and a Canvas course id, which are ignored) |
 | `rat.id`, `rat.number`, `rat.topic`, `rat.date` | identification. `rat.title` ("RAT 4 · Transport layer", from number and topic) is printed on the sheet; a file without `number` has only `title` |
 | `rat.irat.questions` | question ids in canonical order (1–20) |
-| `rat.trat.questions`, `rat.trat.scoring`, `rat.weighting` | for the tRAT, which isn't built: checked when a file is read (the weights must add up to 1), otherwise unused |
+| `rat.trat.questions` | the tRAT's questions, in order (`null`: the iRAT's). A question may be on one of them only; the file's `questions` keep the order they were written in |
+| `rat.trat.scoring`, `rat.weighting` | checked when a file is read (the weights must add up to 1); the course's settings decide the weighting |
 | `questions[]` | `id`, `stem`, `options[]` (2–5, each `{id, text}`), `correct` (an option id), `note` (never printed), `image` (a file name: in the site under `data/images/<rat id>/`, on the command line next to the RAT file; printed as wide as the column), `tags` (unused) |
 | scoring, set after the RAT | `accepted` (the option ids that give the point, when more than `correct` or another one), `counts` (`false`: the question is left out of points and maximum), `scoring_reason` |
 

@@ -412,3 +412,75 @@ def test_a_copy_warns_about_scoring_changed_where_it_came_from(built):
     c.put(f"/api/rats/{copy}", json={**got, "questions": [q1, q2, q3]})
     again = c.get(f"/api/rats/{copy}").json()
     assert again["questions"][0]["history"] == [] and again["questions"][1]["history"]
+
+
+# ---- a tRAT that differs from the iRAT ------------------------------------------------
+WHERE = ["both", "irat", "trat", "both"]
+
+
+def test_questions_on_the_irat_or_the_trat_only(site):
+    c, app = site["admin"], site["app"]
+    rat_id = new_rat(c)
+    doc = filled(c.get(f"/api/rats/{rat_id}").json(), 4)
+    for q, where in zip(doc["questions"], WHERE):
+        q["where"] = where
+    saved = c.put(f"/api/rats/{rat_id}", json=doc).json()
+    assert saved["problems"] == [] and saved["has_trat"] is True
+    assert [q["where"] for q in saved["questions"]] == WHERE                    # in the order written
+    rat = app.state.yarats.rats.get(rat_id).rat
+    assert (rat.irat_questions, rat.trat_questions) == (["q01", "q02", "q04"], ["q01", "q03", "q04"])
+    assert [w for _, w in rat.all()] == ["both", "irat", "trat", "both"]
+
+    md = c.get(f"/rats/{rat_id}/markdown").text                       # kept in Markdown, both ways
+    assert "## Question **2**: $x^2$ is {iRAT only}" in md and "## Question **3**: $x^3$ is {tRAT only}" in md
+    other = new_rat(c)
+    r = c.post(f"/rats/{other}/import", files={"files": ("rat.md", md.encode(), "text/markdown")})
+    assert r.status_code in (200, 303)
+    assert [q["where"] for q in c.get(f"/api/rats/{other}").json()["questions"]] == WHERE
+
+    everyone = dict(doc, revision=saved["revision"])                  # the iRAT needs a question
+    everyone["questions"] = [dict(q, where="trat") for q in doc["questions"]]
+    assert c.put(f"/api/rats/{rat_id}", json=everyone).status_code == 422
+    none_on_trat = dict(doc, revision=saved["revision"],
+                        questions=[dict(q, where="irat") for q in doc["questions"]])
+    probs = c.put(f"/api/rats/{rat_id}", json=none_on_trat).json()["problems"]
+    assert [(p["q"], p["field"]) for p in probs] == [(None, "trat")] and "on the left" in probs[0]["text"]
+
+    again = c.put(f"/api/rats/{rat_id}", json=dict(doc, revision=saved["revision"] + 1)).json()
+    assert again["problems"] == []
+    off = c.put(f"/api/rats/{rat_id}", json=dict(doc, revision=again["revision"], team_rat={"has": False}))
+    probs = off.json()["problems"]                                    # no tRAT: a tRAT-only question is wrong
+    assert [(p["q"], p["field"]) for p in probs] == [(3, "where")] and off.json()["has_trat"] is False
+    md = c.get(f"/rats/{rat_id}/markdown").text                       # no tRAT: no {iRAT only}
+    assert "team_rat: no\n---" in md and "{iRAT only}" not in md and "{tRAT only}" in md
+
+    copied = c.post(f"/courses/{COURSE}/rats/copy", data={"source": rat_id}, follow_redirects=False)
+    copy_id = copied.headers["location"].split("/")[2]                # a copy keeps where each one is,
+    copy = c.get(f"/api/rats/{copy_id}").json()                       # and that it has no tRAT
+    assert [q["where"] for q in copy["questions"]] == WHERE and copy["has_trat"] is False
+
+    imported = new_rat(c)                                             # every question {iRAT only}: no tRAT
+    only = "".join(f"## Q{i} {{iRAT only}}\n- [x] a\n- [ ] b\n" for i in (1, 2))
+    c.post(f"/rats/{imported}/import", files={"files": ("rat.md", only.encode(), "text/markdown")})
+    back = c.get(f"/api/rats/{imported}").json()
+    assert back["has_trat"] is False and [q["where"] for q in back["questions"]] == ["both", "both"]
+
+
+@pytest.mark.skipif(not shutil.which("pdflatex"), reason="pdflatex not installed")
+def test_a_trat_question_is_only_on_the_team_sheets(site):
+    c, store, app = site["admin"], site["store"], site["app"]
+    store.save_students(COURSE, [Student("s1", "Kari Nordmann", "kari", "1")])
+    rat_id = new_rat(c)
+    doc = filled(c.get(f"/api/rats/{rat_id}").json(), 3)
+    doc["questions"][1]["where"], doc["questions"][2]["where"] = "irat", "trat"
+    c.put(f"/api/rats/{rat_id}", json=doc)
+    c.post(f"/rats/{rat_id}/build")
+    build = store.builds(rat_id)[0]["id"]
+    assert app.state.yarats.builds.wait(build) == "done"
+    tex = (app.state.yarats.builds.folder / str(build) / "sheets.tex").read_text()
+    team, student = tex.split(r"\begin{iratsheet}", 1)
+    assert "$x^1$" in team and "$x^3$" in team and "$x^2$" not in team
+    assert "$x^1$" in student and "$x^2$" in student and "$x^3$" not in student
+    fixed = c.get(f"/api/rats/{rat_id}").json()                       # built: where can't change
+    moved = dict(fixed, questions=[dict(q, where="both") for q in fixed["questions"]])
+    assert c.put(f"/api/rats/{rat_id}", json=moved).status_code == 409

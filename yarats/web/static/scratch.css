@@ -15,6 +15,10 @@ body.scratch { margin: 0; font: 17px/1.4 system-ui, -apple-system, "Segoe UI", R
   background: var(--brand); color: #fff; }
 .cardhead .team { display: block; font-size: 22px; }
 .cardhead small { display: block; opacity: .85; font-size: 14px; }
+.timer { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 10px;
+  border-radius: 10px; background: rgba(255, 255, 255, .14); }
+.timer.low { background: var(--warn-bg); color: var(--warn); }
+.timer.up { background: var(--bad-bg); color: var(--bad); }
 .score { text-align: right; white-space: nowrap; }
 .score b { font-size: 26px; }
 .score span { font-size: 16px; }

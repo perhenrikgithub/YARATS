@@ -6,7 +6,12 @@
   <p class="meta">{% if state == "open" %}Teams are scratching. The cards update by themselves.
     {% elif state == "closed" %}Closed: the scratches are final and the scores count.
     {% elif state == "cancelled" %}Cancelled: it doesn't count, and each student's iRAT score counts for the tRAT too.
-    {% else %}Not opened yet. Hand out the team sheets, then open it: until then the teams' links show no card.{% endif %}</p></div>
+    {% else %}Not opened yet. Hand out the team sheets, then open it: until then the teams' links show no card.{% endif %}</p>
+  {% if timer %}<p class="ttimer" id="ttimer" data-elapsed="{{ timer.elapsed }}" data-limit="{{ timer.limit or '' }}">
+    <i class="fa-solid fa-stopwatch" aria-hidden="true"></i><b class="clock">00:00</b>
+    <span class="meta">{% if timer.limit %}open, of {{ view.row.trat_minutes }} min{{ ': then it closes by itself' if timer.autoclose
+      }}{% else %}open{% endif %}</span></p>{% endif %}
+  </div>
   <div class="actions">
     {% if state == "open" %}
       <form method="post" action="/rats/{{ view.id }}/trat/close"
@@ -29,7 +34,24 @@
 {% if not cards %}<div class="card"><b>No team sheets yet.</b>
   <p class="meta">They are built with the students' sheets, for the teams on them.</p></div>{% endif %}
 
-<section id="cards" data-src="/rats/{{ view.id }}/trat/cards">
+{% if view.state == "printed" and cards and state != "cancelled" %}{% set mins = view.row.trat_minutes %}
+<details class="card timerform"{{ ' open' if not state and not mins }}>
+  <summary><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> Time limit:
+    {% if mins %}<b>{{ mins }} min</b>{{ ', then it closes by itself' if view.row.trat_autoclose }}{% else %}none{% endif %}</summary>
+  <form method="post" action="/rats/{{ view.id }}/trat/timer">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Minutes <input name="minutes" type="number" min="1" max="180" step="1" value="{{ mins or '' }}"
+      placeholder="None"></label>
+    <label class="check"><input type="checkbox" name="autoclose" value="1" {{ 'checked' if view.row.trat_autoclose }}>
+      Close the tRAT by itself when the time is up</label>
+    <button class="btn small primary" type="submit">Save</button>
+  </form>
+  <p class="fine">Counted from when the tRAT is opened (opening it again starts the count again). The teams' phones
+    count down to it; if the tRAT doesn't close by itself, they stay at 00:00 until you close it.</p>
+</details>
+{% endif %}
+
+<section id="cards" data-src="/rats/{{ view.id }}/trat/cards" data-state="{{ state or '' }}">
   {% include "_tratcards.html" %}
 </section>
 
@@ -75,8 +97,26 @@ initToggles(document);
     if (document.hidden || busy()) return;
     try {
       const r = await fetch(box.dataset.src, { headers: { Accept: "text/html" }, cache: "no-store" });
-      if (r.ok && !busy()) box.innerHTML = await r.text();
+      if (!r.ok || busy()) return;
+      const html = await r.text();
+      const now = new DOMParser().parseFromString(html, "text/html").querySelector("[data-state]");
+      if (now && now.dataset.state !== box.dataset.state) { location.reload(); return; }   // closed by itself
+      box.innerHTML = html;
     } catch (e) { /* offline for a moment: try again */ }
   }, 3000);
+})();
+(() => {                                                // the time since the tRAT was opened, counting up
+  const t = document.getElementById("ttimer");
+  if (!t) return;
+  const start = Date.now() - Number(t.dataset.elapsed) * 1000, limit = Number(t.dataset.limit) || 0;
+  const clock = t.querySelector(".clock");
+  const two = (n) => String(n).padStart(2, "0");
+  const tick = () => {
+    const s = Math.floor((Date.now() - start) / 1000), h = Math.floor(s / 3600);
+    clock.textContent = (h ? `${h}:${two(Math.floor(s / 60) % 60)}` : two(Math.floor(s / 60))) + `:${two(s % 60)}`;
+    t.classList.toggle("over", limit > 0 && s >= limit);
+  };
+  tick();
+  setInterval(tick, 1000);
 })();
 </script>{% endblock %}

@@ -254,4 +254,5 @@ class is scanned, and phase 5 before real student data leaves a development mach
 
 - ~~**Absent students and the tRAT**~~: settled 2026-12-01. *Absent* is its own mark
   (0 on the iRAT and the tRAT), apart from *Sheet missing (mark 0)* ([trat-plan.md](trat-plan.md)).
-- **How the PDF gets off the printer**, and the steps on the printer (for the info page).
+- ~~**How the PDF gets off the printer**~~: settled, the info page is /help/scanning
+  (Scan to Mail on the campus printers).

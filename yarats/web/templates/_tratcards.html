@@ -1,5 +1,5 @@
 {# Every team's card, for the live view (fetched again every few seconds). Needs view, state, cards, max, scratching. #}
-<p class="meta tsummary">{{ cards|length }} team{{ 's' if cards|length != 1 }} · {{ scratching }} with scratches
+<p class="meta tsummary" data-state="{{ state or '' }}">{{ cards|length }} team{{ 's' if cards|length != 1 }} · {{ scratching }} with scratches
   {% if state == "open" %}· <span class="badge ok">Open</span>{% elif state == "closed" %}· <span class="badge muted">Closed</span>{% elif state == "cancelled" %}· <span class="badge warn">Cancelled</span>{% else %}· <span class="badge info">Not opened yet</span>{% endif %}</p>
 <div class="tcards">
 {% for k in cards %}

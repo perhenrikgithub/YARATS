@@ -21,7 +21,9 @@ Only the first page is scanned.
 
 A RAT with a tRAT gets its team sheets in the same PDF, each team's sheet before its
 students' sheets (a stack per team): one per team on those sheets, each with its QR
-link (to `base_url`/t/...) and short code (trat.py). Building all again (after going
+link (to `base_url`/t/...) and short code (trat.py), then the team's sheets with the
+questions only, so the team shares two and two: half the team, rounded up, counting
+the QR sheet (6 students: the QR sheet and 2 more). Building all again (after going
 back to draft) replaces them, only while none has a scratch; building for students
 without a sheet adds team sheets only for teams that had none.
 """
@@ -33,6 +35,7 @@ import re
 import shutil
 import tempfile
 import threading
+from collections import Counter
 from pathlib import Path
 
 from ..build_sheets import compile_pdf, copy_images, plan_sheet, render_document
@@ -58,6 +61,11 @@ def length_text(pages: int) -> str:
             + f": {sheets} A4 sheets per student")
 
 log = logging.getLogger("yarats.builds")
+
+def extra_sheets(team_size: int) -> int:
+    """The question-only sheets a team gets besides its QR sheet: one sheet for every two
+    students, rounded up, the QR sheet counted (1-2 students: none; 6: 2)."""
+    return max(0, -(-team_size // 2) - 1)
 
 
 class Builds:
@@ -121,11 +129,13 @@ class Builds:
         """The team sheets to print with `sheets`: (card, link, code) for the PDF and the
         rows to store. With `missing`, only for teams that have none yet."""
         have = {r["team"] for r in self.store.team_sheets(view.id)} if missing else set()
+        size = Counter(s.student.team for s in sheets if s.student.team)
         cards, rows = [], []
-        for team in sorted({s.student.team for s in sheets if s.student.team} - have, key=team_order):
+        for team in sorted(set(size) - have, key=team_order):
             card = plan_card(view.rat, team)
             token, code = new_credentials()
-            cards.append((card, f"{base_url}/t/{token}", code))
+            extra = extra_sheets(size[team])
+            cards.append((card, f"{base_url}/t/{token}", code, extra))
             rows.append({"team": team, "token_hash": digest(token), "code_hash": digest(code),
                          "seed": str(card.seed), "questions": json.dumps(
                              [{"position": q.position, "question_id": q.question_id, "options": q.options}

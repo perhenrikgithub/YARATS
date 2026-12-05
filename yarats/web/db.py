@@ -24,7 +24,9 @@ Tables
                   scan images deleted); `has_trat`: the RAT has a tRAT (decided while a
                   draft); `trat_state`: the tRAT not started (NULL), "open" (teams can
                   scratch), "closed" or "cancelled" (the iRAT counts for it); `in_scores`
-                  false: left out of the scores' download by hand
+                  false: left out of the scores' download by hand; `trat_minutes`: the
+                  tRAT's time limit, counted from `trat_opened_at`, and
+                  `trat_autoclose`: it closes by itself then
     builds        each time a RAT's sheets were built: layout, PDF file (the students'
                   sheets, then the team sheets), state
     downloads     who downloaded a build's PDF, and when (a RAT counts as printed once
@@ -172,6 +174,9 @@ class Rat(Base):
     has_trat = Column(Boolean, nullable=False, default=True, server_default="1")
     in_scores = Column(Boolean, nullable=False, default=True, server_default="1")   # False: left out by hand
     trat_state = Column(String)                           # NULL (not started), open, closed, cancelled
+    trat_opened_at = Column(String)                       # the tRAT was last opened at
+    trat_minutes = Column(Integer)                        # its time limit (None: none)
+    trat_autoclose = Column(Boolean, nullable=False, default=False, server_default="0")   # closes at the time
     created = Column(String, nullable=False, default=now)
     closed_at = Column(String)
     number = Column(Integer)                              # RAT 4: the 4 (older RATs: read from the title)
