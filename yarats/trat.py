@@ -3,7 +3,8 @@
 A team sheet prints the tRAT's questions (rat.trat_questions, in that order) with
 the options shuffled for that team (its own seed), a QR code with the team's link
 and, under it, a short code to type when a camera can't read the QR code. The
-phone shows the same letters as the sheet.
+phone shows the same letters as the sheet. A team may get more sheets with the
+same questions and letters, without the QR code (`extra`), to share two and two.
 
 A team scratches on its phone; the server keeps the scratches (yarats/web). The
 score is computed from them, never stored: per question, the point if the team's
@@ -101,15 +102,22 @@ def grade_card(rat: Rat, card: TeamCard, scratched: dict[int, list[str]]) -> Car
 
 
 # ---- the printed team sheets -----------------------------------------------------------
-def render_card(rat: Rat, card: TeamCard, url: str, code: str, where: str) -> str:
-    """One team's sheet. `url` goes in the QR code; `where` is the address to type
-    the code at (shown under the QR code), e.g. "yarats.example.no/t"."""
-    lines = [
-        r"\begin{tratsheet}[",
-        f"  rat={{{to_latex(rat.title)}}}, date={{{to_latex(rat.date or '')}}},",
-        f"  team={{{to_latex(card.team)}}}, url={{{url}}}, code={{{display(code)}}},",
-        f"  where={{{to_latex(where)}}}]",
-    ]
+def render_card(rat: Rat, card: TeamCard, url: str, code: str, where: str, extra: int = 0) -> str:
+    """One team's sheet, and `extra` sheets with its questions only. `url` goes in the
+    QR code; `where` is the address to type the code at (shown under the QR code), e.g.
+    "yarats.example.no/t"."""
+    head = (f"rat={{{to_latex(rat.title)}}}, date={{{to_latex(rat.date or '')}}}, "
+            f"team={{{to_latex(card.team)}}}")
+    body = _questions(rat, card)
+    sheet = [r"\begin{tratsheet}[", f"  {head},",
+             f"  url={{{url}}}, code={{{display(code)}}}, where={{{to_latex(where)}}}]",
+             *body, r"\end{tratsheet}"]
+    copies = [[f"\\begin{{tratcopy}}[{head}]", *body, r"\end{tratcopy}"] for _ in range(extra)]
+    return "\n\n".join("\n".join(part) for part in [sheet, *copies])
+
+
+def _questions(rat: Rat, card: TeamCard) -> list[str]:
+    lines = []
     for q in card.questions:
         question = rat.questions[q.question_id]
         by_id = {o.id: o for o in question.options}
@@ -118,22 +126,22 @@ def render_card(rat: Rat, card: TeamCard, url: str, code: str, where: str) -> st
         for oid in q.options:
             lines.append(f"    \\opt{{{to_latex(by_id[oid].text)}}}")
         lines.append(r"  \end{tratquestion}")
-    lines.append(r"\end{tratsheet}")
-    return "\n".join(lines)
+    return lines
 
 
-def render_cards(rat: Rat, cards: list[tuple[TeamCard, str, str]], where: str,
+def render_cards(rat: Rat, cards: list[tuple[TeamCard, str, str, int]], where: str,
                  sheets: list[KeySheet] = ()) -> str:
-    """One LaTeX document: team by team, the team's sheet ((card, url, code) in
-    `cards`) and then its students' iRAT sheets (`sheets`, in team order), so a stack
-    is ready to hand to a team. Sheets of a team without a card stay in their place;
-    cards of a team without sheets come last."""
-    by_team = {card.team: (card, url, code) for card, url, code in cards}
+    """One LaTeX document: team by team, the team's sheet and its extra sheets
+    ((card, url, code, extra) in `cards`) and then its students' iRAT sheets (`sheets`,
+    in team order), so a stack is ready to hand to a team. Sheets of a team without a
+    card stay in their place; cards of a team without sheets come last."""
+    by_team = {card.team: (card, url, code, extra) for card, url, code, extra in cards}
     parts = []
     for s in sheets:
         if s.student.team in by_team:
-            parts.append(render_card(rat, *by_team.pop(s.student.team), where))
+            card, url, code, extra = by_team.pop(s.student.team)
+            parts.append(render_card(rat, card, url, code, where, extra))
         parts.append(render_sheet(rat, s))
-    parts += [render_card(rat, card, url, code, where) for card, url, code in by_team.values()]
+    parts += [render_card(rat, card, url, code, where, extra) for card, url, code, extra in by_team.values()]
     return ("\\documentclass[11pt]{article}\n\\usepackage{yarats-trat}\n"
             "\\begin{document}\n\n" + "\n\n".join(parts) + "\n\n\\end{document}\n")

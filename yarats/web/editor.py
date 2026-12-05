@@ -7,7 +7,9 @@
     POST /courses/<id>/rats/copy  copy one: a draft with the next number, its topic,
                                   questions, options and notes (no date, nothing of
                                   the old course's students)
-    GET  /rats/<id>/edit          the editor; read-only for TAs and once sheets are built
+    GET  /rats/<id>/edit          the editor; read-only for TAs and once sheets are built.
+                                  Its Team RAT box: whether the RAT has a tRAT (saved
+                                  with the questions)
     GET  /api/rats/<id>           the RAT as the editor edits it, with its problems
     PUT  /api/rats/<id>           save it (autosave), if nobody saved since its revision
     POST /rats/<id>/preview       build one sample sheet now (LaTeX errors, length);
@@ -129,7 +131,8 @@ def copy_rat(request: Request, course_id: str, source: str = Form(...)):
         raise HTTPException(404, "Not found")
     questions = src["copies"]
     rat_id = create_draft(c, course, user, src["topic"], questions,
-                          copied_from={"id": source, "where": src["where"]})
+                          copied_from={"id": source, "where": src["where"]},
+                          has_trat=src["has_trat"])
     for q in questions:
         if q.get("image") and (images_dir(c, source) / q["image"]).is_file():
             images_dir(c, rat_id).mkdir(parents=True, exist_ok=True)
@@ -169,6 +172,12 @@ def save_rat(request: Request, rat_id: str, body: RatIn):
     except DocError as e:
         raise _http(e) from None
     user = require_user(request)
+    settings = {}
+    if body.team_rat is not None:
+        settings = {"has_trat": body.team_rat.has}
+        if mode == "fix" and any(row[k] != v for k, v in settings.items()):
+            raise HTTPException(409, "The sheets are built: whether the RAT has a Team RAT is decided "
+                                     "before that")
     if mode == "fix":
         if shape(data) != shape(old):
             raise HTTPException(409, "The sheets are built: questions and options can't be added, removed or "
@@ -177,7 +186,7 @@ def save_rat(request: Request, rat_id: str, body: RatIn):
             raise HTTPException(409, "The sheets are built: a question can't be left without text or an "
                                      "option empty, and every formula must be closed")
     if c.store.save_draft(rat_id, body.revision, data["rat"]["title"], data["rat"]["date"], body.number,
-                          data, user["id"]) is None:
+                          data, user["id"], settings if mode == "draft" else None) is None:
         now = c.store.rat(rat_id)
         by = c.store.user(now["updated_by"]) if now["updated_by"] else None
         return {"ok": False, "error": "conflict", "revision": now["revision"],

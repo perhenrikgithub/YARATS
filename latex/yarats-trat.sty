@@ -17,11 +17,18 @@
 %     \end{tratquestion}
 %   \end{tratsheet}
 %
+% A team may get more sheets with the questions only, to share two and two: the same
+% header without the QR code, the code and the instructions.
+%
+%   \begin{tratcopy}[rat = {...}, date = {...}, team = {3}]
+%     \begin{tratquestion}{...} \opt{...} \end{tratquestion}
+%   \end{tratcopy}
+%
 % Each sheet starts on an odd page (front of a new A4 sheet when printed duplex).
 % Fonts, math and \opt, \iratimage come from yarats-irat.sty.
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{yarats-trat}[2026/12/01 v1 YARATS tRAT team sheet]
+\ProvidesPackage{yarats-trat}[2026/12/05 v2 YARATS tRAT team sheet]
 \RequirePackage{yarats-irat}
 
 \pgfkeys{/trat/.is family, /trat,
@@ -59,6 +66,24 @@
       \qrcode[height=34mm,level=M,nolink]{\trat@url}\par\vspace{1.5mm}
       {\ttfamily\fontsize{13}{15}\selectfont\trat@code\par}
     \end{minipage}\par
+    \vspace{4mm}\hrule\vspace{5mm}}]%
+}{%
+  \par\clearpage
+}
+
+\newenvironment{tratcopy}[1][]{%
+  \pgfkeys{/trat,#1}%
+  \setcounter{tratq}{0}%
+  \clearpage
+  \ifodd\value{page}\else\null\clearpage\fi
+  \twocolumn[{%
+    \noindent
+    {\fontsize{18}{22}\selectfont\bfseries Team \trat@team\par}
+    \vspace{1mm}
+    {\large\trat@rat\ifx\trat@date\empty\else\ \textperiodcentered\ \trat@date\fi\par}
+    \vspace{2mm}
+    {\small The questions only: scratch the team's answers on the phone, with the QR code on the
+    team's first sheet.\par}
     \vspace{4mm}\hrule\vspace{5mm}}]%
 }{%
   \par\clearpage

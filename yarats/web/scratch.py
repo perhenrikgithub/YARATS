@@ -57,6 +57,8 @@ def _find(request: Request, credential: str):
     if view is None:
         LOOKUPS.fail(_address(request))
         return None
+    if c.trat.expire(view):                          # its time is up: closed now
+        view = c.rats.get(view.id, with_key=False)
     return row, view
 
 

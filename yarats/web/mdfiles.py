@@ -34,7 +34,16 @@ from ..legacy import is_legacy
 from ..ratmd import MarkdownError, from_markdown, template, title_of, to_markdown, wanted_number
 from .auth import csrf_protect, require_user
 from .context import ctx
-from .ratdoc import MAX_IMAGE, create_draft, doc_of, image_ext, images_dir, other_numbers, pdf_to_png
+from .ratdoc import (
+    MAX_IMAGE,
+    create_draft,
+    doc_of,
+    image_ext,
+    images_dir,
+    other_numbers,
+    pdf_to_png,
+    split_lists,
+)
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 MAX_UPLOAD = 60 * 1024 * 1024          # all the files of one import together
@@ -147,8 +156,8 @@ def _parse(bundle: Bundle, md: str, res: Result):
     stored: dict[str, tuple[str, bytes]] = {}                  # image in the file -> (stored name, bytes)
     questions = []
     for n, q in enumerate(got.questions, 1):
-        out = {"id": q["id"], "stem": q["text"], "note": q["note"], "correct": q["correct"],
-               "options": q["options"]}
+        out = {"id": q["id"], "where": q["where"], "stem": q["text"], "note": q["note"],
+               "correct": q["correct"], "options": q["options"]}
         ref = q["image"]
         if ref:
             data = bundle.image(md, ref)
@@ -186,7 +195,8 @@ def import_one(c, course, user, bundle: Bundle, md: str) -> Result:
     if parsed is None:
         return res
     got, questions, stored = parsed
-    res.rat_id = create_draft(c, course, user, got.topic, questions, number=got.number, date=got.date)
+    res.rat_id = create_draft(c, course, user, got.topic, questions, number=got.number, date=got.date,
+                              has_trat=got.has_trat is not False)
     _save_images(c, res.rat_id, stored)
     row = c.store.rat(res.rat_id)
     if got.number and row["number"] != got.number:
@@ -213,10 +223,14 @@ def replace_draft(c, row, user, bundle: Bundle, md: str) -> Result:
     data = json.loads(row["data"])
     r = data.setdefault("rat", {})
     r.update(number=number, topic=got.topic, title=title_of(number, got.topic), date=got.date or None)
-    r["irat"] = {**(r.get("irat") or {}), "questions": [q["id"] for q in questions]}
-    data["questions"] = questions
+    irat, trat = split_lists(questions)
+    r["irat"] = {**(r.get("irat") or {}), "questions": irat}
+    r["trat"] = {**(r.get("trat") or {"scoring": "first_attempt"}), "questions": trat}
+    data["questions"] = [{k: v for k, v in q.items() if k != "where"} for q in questions]
     c.store.save_rat(row["id"], row["course_id"], r["title"], got.date or None, data, number=number,
                      user=user["id"])
+    if got.has_trat is not None:
+        c.store.update_rat(row["id"], has_trat=got.has_trat)
     res.rat_id, res.title, res.count = row["id"], r["title"], len(questions)
     return res
 
@@ -278,7 +292,7 @@ def _as_markdown(c, rat_id: str) -> tuple[str, list]:
     images = sorted({q["image"] for q in doc["questions"]
                      if q.get("image") and (folder / q["image"]).is_file()})
     md = to_markdown(doc["number"], doc["topic"], doc["date"], doc["questions"],
-                     image_path=lambda name: f"figures/{name}")
+                     image_path=lambda name: f"figures/{name}", has_trat=doc["has_trat"])
     return md, [folder / name for name in images]
 
 

@@ -8,7 +8,10 @@ Only their hashes are stored; the PDF holds the originals. Rebuilding replaces t
 while nothing is scratched.
 
 A TA opens the tRAT; while it is open, anyone with a team's link can scratch on that
-team's card, from any number of phones. The server decides every scratch
+team's card, from any number of phones. The live view counts the time up from the
+opening; with a time limit (`trat_minutes`), the phones count down to it and stay at
+00:00 once it is reached, and with `trat_autoclose` the tRAT closes then (checked
+whenever a phone or the live view asks, so within a poll of the limit). The server decides every scratch
 (Store.scratch): a scratch the phone made without knowing of another phone's newer
 one is refused, and the phone is shown the card as it is now. Before the tRAT is
 opened and after it is closed, the link shows no card. A tRAT can be cancelled (no
@@ -29,6 +32,7 @@ import json
 import secrets
 import string
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from ..key import KeyQuestion
 from ..ratfile import Student
@@ -128,6 +132,28 @@ class Trat:
         key = lookup_key(credential)
         return self.store.team_sheet_by_hash(key) if key else None
 
+    # ---- the time ----------------------------------------------------------------------
+    @staticmethod
+    def timer(view: RatView) -> dict | None:
+        """While the tRAT is open: seconds since it was opened (`elapsed`), the limit and
+        the seconds left (None without a limit), and whether it closes by itself."""
+        row = view.row
+        if row["trat_state"] != "open" or not row["trat_opened_at"]:
+            return None
+        elapsed = max(0, int((datetime.now(timezone.utc) - datetime.fromisoformat(row["trat_opened_at"]))
+                             .total_seconds()))
+        limit = row["trat_minutes"] * 60 if row["trat_minutes"] else None
+        left = None if limit is None else max(0, limit - elapsed)
+        return {"elapsed": elapsed, "limit": limit, "left": left,
+                "autoclose": bool(row["trat_autoclose"] and limit)}
+
+    def expire(self, view: RatView) -> bool:
+        """Close the tRAT if its time is up and it closes by itself; True if it was closed now."""
+        t = self.timer(view)
+        if t and t["autoclose"] and t["left"] == 0:
+            return self.store.close_trat_at_limit(view.id, view.row["trat_opened_at"])
+        return False
+
     def summary(self, view: RatView) -> dict:
         """For the RAT's page: whether it has a tRAT, its state, how many team sheets."""
         return {"has": view.row["has_trat"], "state": view.row["trat_state"],
@@ -143,6 +169,9 @@ class Trat:
                "points": card.grade.points, "max": card.grade.max_points}
         if state != "open":
             return out
+        t = self.timer(view)
+        if t and t["limit"] is not None:
+            out["left"] = t["left"]                         # seconds; the phone counts down from it
         questions = []
         for q, g in zip(card.card.questions, card.grade.rows):
             mine = [s for s in card.scratches if s["position"] == q.position]

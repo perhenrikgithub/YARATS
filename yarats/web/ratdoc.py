@@ -2,6 +2,10 @@
 and the simpler shape the editor edits (number, topic, date, questions with text,
 note, options and the correct one), turned into each other on every save.
 
+Each question is on the iRAT and the tRAT ("both"), or on one of them only ("irat",
+"trat"): the editor has one list, in the order written; the document has the two
+lists, `rat.irat.questions` and `rat.trat.questions` (null when it is the iRAT's).
+
     doc_of / apply       stored document <-> the editor's shape
     problems             what stops *Build sheets* (an empty text, no correct option, ...)
     create_draft         a new draft in a course (New RAT, a copy, a Markdown import)
@@ -18,11 +22,12 @@ from __future__ import annotations
 import copy
 import json
 import re
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from ..latex_text import unbalanced_dollars
-from ..ratfile import FORMAT, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, parse_rat
+from ..ratfile import FORMAT, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, merged_order, parse_rat, where_of
 from ..ratmd import DEFAULT_OPTIONS, MAX_TEXT, split_title, title_of
 from .context import Context
 from .store import Row
@@ -54,6 +59,11 @@ class QuestionIn(BaseModel):
     options: list[OptionIn]
     image: str | None = None
     history: list[dict] = Field(default_factory=list, max_length=20)   # scoring changed where used before
+    where: Literal["both", "irat", "trat"] = "both"                    # on the iRAT and/or the tRAT
+
+
+class TeamRatIn(BaseModel):
+    has: bool = True                                                   # the RAT has a tRAT
 
 
 class RatIn(BaseModel):
@@ -62,6 +72,7 @@ class RatIn(BaseModel):
     topic: str = Field("", max_length=200)
     date: str = ""
     questions: list[QuestionIn]
+    team_rat: TeamRatIn | None = None                                  # None: as it is
 
 
 def doc_of(row: Row, data: dict) -> dict:
@@ -71,20 +82,36 @@ def doc_of(row: Row, data: dict) -> dict:
     number = row["number"] or r.get("number") or number
     topic = r.get("topic", topic)
     by_id = {q["id"]: q for q in data.get("questions", [])}
-    order = (r.get("irat") or {}).get("questions") or list(by_id)
+    irat, trat = lists(data)
     return {
         "id": row["id"], "revision": row["revision"], "state": row["state"],
+        "has_trat": bool(row["has_trat"]),
         "number": number, "topic": topic, "date": r.get("date") or "",
-        "questions": [{"id": q["id"], "text": q.get("stem", ""), "note": q.get("note", ""),
+        "questions": [{"id": q["id"], "where": where_of(q["id"], irat, trat),
+                       "text": q.get("stem", ""), "note": q.get("note", ""),
                        "correct": q.get("correct"),
                        "options": [{"id": o["id"], "text": o.get("text", "")} for o in q.get("options", [])],
                        "image": q.get("image"),
                        "image_url": image_url(row["id"], q["image"]) if q.get("image") else None,
                        "accepted": q.get("accepted") or [], "counts": q.get("counts", True),
                        "scoring_reason": q.get("scoring_reason") or "", "history": q.get("history") or []}
-                      for q in (by_id[qid] for qid in order if qid in by_id)],
+                      for q in (by_id[qid] for qid in merged_order(irat, trat, list(by_id)) if qid in by_id)],
         "copied_from": r.get("copied_from"),
     }
+
+
+def lists(data: dict) -> tuple[list[str], list[str] | None]:
+    """The stored iRAT and tRAT question lists (the tRAT's None: the iRAT's)."""
+    r = data.get("rat", {})
+    irat = (r.get("irat") or {}).get("questions") or [q["id"] for q in data.get("questions", [])]
+    return irat, (r.get("trat") or {}).get("questions")
+
+
+def split_lists(questions: list[dict]) -> tuple[list[str], list[str] | None]:
+    """Questions with `where` -> (the iRAT's ids, the tRAT's ids or None when they are the same)."""
+    irat = [q["id"] for q in questions if q.get("where", "both") != "trat"]
+    trat = [q["id"] for q in questions if q.get("where", "both") != "irat"]
+    return irat, None if trat == irat else trat
 
 
 def image_url(rat_id: str, name: str) -> str:
@@ -137,8 +164,11 @@ def images_dir(c: Context, rat_id: str):
 
 def apply(data: dict, rat: RatIn, course: Row) -> dict:
     """The stored document with the editor's changes; DocError for a shape no sheet can have."""
-    if not 1 <= len(rat.questions) <= MAX_QUESTIONS:
-        raise DocError(f"A RAT has 1 to {MAX_QUESTIONS} questions")
+    irat, trat = split_lists([q.model_dump() for q in rat.questions])
+    if not 1 <= len(irat) <= MAX_QUESTIONS:
+        raise DocError(f"The iRAT has 1 to {MAX_QUESTIONS} questions")
+    if trat is not None and len(trat) > MAX_QUESTIONS:
+        raise DocError(f"The tRAT has at most {MAX_QUESTIONS} questions")
     if rat.date and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", rat.date):
         raise DocError("The date must be YYYY-MM-DD")
     seen: set[str] = set()
@@ -168,8 +198,8 @@ def apply(data: dict, rat: RatIn, course: Row) -> dict:
     r = out.setdefault("rat", {})
     r.update(number=rat.number, topic=rat.topic.strip(), title=title_of(rat.number, rat.topic),
              date=rat.date or None)
-    r["irat"] = {**(r.get("irat") or {}), "questions": [q["id"] for q in questions]}
-    r.setdefault("trat", {"questions": None, "scoring": "first_attempt"})
+    r["irat"] = {**(r.get("irat") or {}), "questions": irat}
+    r["trat"] = {**(r.get("trat") or {"scoring": "first_attempt"}), "questions": trat}
     out["questions"] = questions
     return out
 
@@ -178,8 +208,9 @@ def shape(data: dict) -> list:
     """What printed sheets and their answer key depend on: the questions, their options
     and the correct one (the scoring is adjusted separately)."""
     by_id = {q["id"]: q for q in data.get("questions", [])}
+    irat, trat = lists(data)
     return [(qid, [o["id"] for o in by_id[qid]["options"]], by_id[qid].get("correct"))
-            for qid in data["rat"]["irat"]["questions"]]
+            for qid in irat] + [trat if trat is None else list(trat)]
 
 
 # ---- problems --------------------------------------------------------------------
@@ -190,7 +221,13 @@ def problems(doc: dict, numbers: dict[int, str]) -> list[dict]:
     n = doc["number"]
     if n and n in numbers:
         out.append({"q": None, "field": "number", "text": f"{numbers[n]} has number {n} already"})
+    if doc.get("has_trat", True) and not any(q.get("where", "both") != "irat" for q in doc["questions"]):
+        out.append({"q": None, "field": "trat",
+                    "text": "The tRAT has no questions. Put at least one question on the tRAT, "
+                            "or turn the Team RAT off on the left"})
     for i, q in enumerate(doc["questions"], 1):
+        if not doc.get("has_trat", True) and q.get("where") == "trat":
+            out.append({"q": i, "field": "where", "text": "tRAT only, but this RAT has no Team RAT"})
         if not q["text"].strip():
             out.append({"q": i, "field": "text", "text": "The question has no text"})
         empty = sum(1 for o in q["options"] if not o["text"].strip())
@@ -234,7 +271,8 @@ def new_draft_data(course: Row, number: int, rat_id: str) -> dict:
 
 
 def create_draft(c: Context, course: Row, user: Row, topic: str = "", questions: list[dict] | None = None,
-                 number: int | None = None, date: str = "", copied_from: dict | None = None) -> str:
+                 number: int | None = None, date: str = "", copied_from: dict | None = None,
+                 has_trat: bool = True) -> str:
     """A new draft in the course, with `number` if it is free, else the next free one; returns its id."""
     course_id = course["id"]
     taken = other_numbers(c, course_id, "")
@@ -246,12 +284,18 @@ def create_draft(c: Context, course: Row, user: Row, topic: str = "", questions:
         rat_id, k = f"{base}-{k}", k + 1
     data = new_draft_data(course, number, rat_id)
     if questions:
-        data["questions"] = questions
-        data["rat"]["irat"]["questions"] = [q["id"] for q in questions]
+        irat, trat = split_lists(questions)
+        if not irat:                                    # every one tRAT only: they all go on both
+            irat, trat = [q["id"] for q in questions], None
+        data["questions"] = [{k: v for k, v in q.items() if k != "where"} for q in questions]
+        data["rat"]["irat"]["questions"] = irat
+        data["rat"]["trat"]["questions"] = trat
     data["rat"].update(topic=topic, title=title_of(number, topic), date=date or None)
     if copied_from:
         data["rat"]["copied_from"] = copied_from
     c.store.save_rat(rat_id, course_id, data["rat"]["title"], None, data, number=number, user=user["id"])
+    if not has_trat:
+        c.store.update_rat(rat_id, has_trat=False)
     return rat_id
 
 
@@ -272,6 +316,7 @@ def copy_sources(c: Context, user: Row, course: Row) -> list[dict]:
         where = f"{co['code']} {co['semester']} · {title}"
         copies = [copied_question(q, where) for q in doc["questions"]]
         out.append({"id": row["id"], "title": title, "state": row["state"], "where": where,
+                    "has_trat": bool(row["has_trat"]),
                     "course": co, "questions": doc["questions"], "number": doc["number"] or 0,
                     "topic": doc["topic"], "copies": copies,
                     "warnings": sum(1 for q in copies if q.get("history"))})
@@ -293,7 +338,8 @@ def copied_question(q: dict, where: str) -> dict:
             correct = accepted[0]
             what += " (the key was wrong: this copy has that option as the correct one)"
         history.append({"where": where, "what": what, "reason": q.get("scoring_reason") or ""})
-    return {"id": q["id"], "stem": q["text"], "note": q["note"], "correct": correct, "options": q["options"],
+    return {"id": q["id"], "where": q.get("where", "both"), "stem": q["text"], "note": q["note"],
+            "correct": correct, "options": q["options"],
             **({"image": q["image"]} if q.get("image") else {}), **({"history": history} if history else {})}
 
 
@@ -341,9 +387,9 @@ def rescore(data: dict, question: str, accepted: list[str], counts: bool,
     """A question's scoring changed: (its number, the question before, the new document,
     the question after). DocError for no such question, nothing giving the point, or
     the scoring it has already."""
-    found = next(((i, q) for i, q in enumerate(
-        (qq for qid in data["rat"]["irat"]["questions"] for qq in data["questions"] if qq["id"] == qid), 1)
-        if q["id"] == question), None)
+    by_id = {q["id"]: q for q in data["questions"]}
+    found = next(((i, by_id[qid]) for i, qid in enumerate(merged_order(*lists(data), list(by_id)), 1)
+                  if qid == question and qid in by_id), None)
     if found is None:
         raise DocError("No such question", 404)
     n, q = found

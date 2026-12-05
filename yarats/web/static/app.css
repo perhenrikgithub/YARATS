@@ -729,3 +729,24 @@ dialog.settings header + section { margin-top: 8px; }
 .switch input:checked + .track { background: var(--brand); }
 .switch input:checked + .track::after { transform: translateX(16px); }
 .switch input:focus-visible + .track { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* the editor: a question on the iRAT or the tRAT only */
+.edq > header .tools { align-items: center; gap: 6px; }
+.edq select.where { width: auto; min-height: 30px; padding: 2px 6px; font-size: 13px; }
+.edq select.where.only { border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.qnav .only { margin-left: auto; flex: none; font-size: 11px; font-weight: 700; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+/* the tRAT's live view: the time since it was opened, and its time limit */
+.ttimer { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; font-size: 15px; }
+.ttimer .clock { font-size: 26px; font-variant-numeric: tabular-nums; }
+.ttimer.over .clock, .ttimer.over i { color: var(--bad); }
+.timerform summary { cursor: pointer; font-weight: 600; }
+.timerform form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; }
+.timerform label { margin: 0 !important; }
+.timerform input[type=number] { display: inline-block; width: 90px; min-height: 32px; margin: 0 0 0 6px;
+  padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.timerform label.check { font-weight: 400 !important; display: flex !important; align-items: center; gap: 6px; }
+.timerform .fine { margin: 8px 0 0; }
+/* the editor's Team RAT box (left column) */
+.edside .edtrat { margin-top: 12px; }
+.edtrat h3 { margin: 0 0 8px; }
+.edtrat .fine { margin: 6px 0 0; }

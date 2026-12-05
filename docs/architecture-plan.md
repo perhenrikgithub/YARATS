@@ -244,19 +244,26 @@ writing JSON files.
   department how scores sent by e-mail are registered as processing of personal
   data. First: whether Canvas (scores posted in the gradebook notify students) is
   enough.
-- **A tRAT timer** (2026-12-05): an optional time limit set when the tRAT is opened.
-  The live view counts up from the opening (the time used); each team's phone counts
-  down to the limit and stays at 00:00 when it runs out. Closing when the time is up
-  (auto-close) is a setting, off by default: the staff close the tRAT themselves.
-  With no limit, the phones show no countdown.
-- **More team sheets per team** (2026-12-05): with six in a team, one sheet of
-  questions is cramped. The PDF gets extra sheets per team with the questions only
-  (no QR code or instructions); the first sheet stays as now. The number of extra
-  sheets is a RAT setting the admin can change, by default ceil(team size / 2), so
-  that two share each (6 in a team: 3 question sheets besides the QR sheet).
-- **A tRAT that differs from the iRAT** (2026-12-05): usually the same questions, but
-  some may be left out and others added. The RAT file already has its own tRAT list
-  (`trat.questions`; `null` means the iRAT's), but the editor and the Markdown format
-  always use the iRAT's. To do: per question in the editor, iRAT and tRAT / iRAT only /
-  tRAT only, and the same in Markdown (e.g. a marker on the `##` line), kept in
-  export and import; the tRAT's scoring and sheets already follow its own list.
+- **Scores to Canvas** (decided 2026-12-05): the scores CSV is downloaded from the
+  site and uploaded to Canvas by hand. No gradebook upload or Canvas link in the site.
+- **Load test** (after the tRAT work of 2026-12-05): scratching from 20 teams while a
+  scan upload is being read.
+
+## Built on 2026-12-05 (from the backlog)
+
+- **A tRAT that differs from the iRAT**: each question is on both, or on the iRAT or
+  the tRAT only: a choice in the editor's question header (when the RAT has a tRAT),
+  `{iRAT only}` / `{tRAT only}` at the end of the `##` line in Markdown, kept in
+  copies, export and import. Whether the RAT has a tRAT at all is one switch, in the
+  editor's *Team RAT* box (saved with the questions; the RAT page only shows it), and
+  `team_rat: no` in Markdown; a file with every question `{iRAT only}` reads the same.
+  The RAT file keeps the two lists (`trat.questions` null
+  when it is the iRAT's) and the questions in the order written.
+- **Question-only team sheets**: besides its QR sheet, each team gets sheets with the
+  same questions and letters, without the QR code, so the team shares two and two:
+  half the team, rounded up, counting the QR sheet (6 students: the QR sheet and 2
+  more; 1-2 students: the QR sheet alone). Not a setting.
+- **A tRAT timer**: the live view counts up from the opening. An optional time limit
+  (set in the live view, any time) makes the phones count down to it and stay at
+  00:00; *Close the tRAT by itself* (off by default) closes it then, checked whenever
+  a phone or the live view asks. Opening it again starts the count again.

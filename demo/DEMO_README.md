@@ -173,10 +173,14 @@ looks after accounts.*
   unclosed `$`, an empty option. (*Import .md / .zip* in the editor replaces the draft
   with a file, after a warning that the work in it is lost.) Fix one and watch the list shrink. Math previews as
   you type. *Preview sheet* builds one sheet and says how long it is.
+- **Show:** The **Team RAT** box on the left: the switch turns the tRAT off (the iRAT
+  only). With a tRAT, each question's header has **iRAT and tRAT**: a
+  question can be on the iRAT only or the tRAT only, so the tRAT may drop some
+  questions and add others.
 - **Do:** Back on RAT 4's page (*Build sheets* at the top of the editor).
 - **Show:**
-  - The *Sheets* card says **The RAT will include a Team RAT**, and *No tRAT for
-    this RAT* turns it off. This is decided while the RAT is a draft.
+  - The *Sheets* card says **The RAT will include a Team RAT**. *Change it in the
+    editor* goes to the Team RAT box. This is decided while the RAT is a draft.
   - **Finalize** ends the draft: it locks the questions and builds the sheets, and
     asks first. Until a sheet is scanned, *Back to draft* or *Delete this RAT* (which
     asks twice) at the bottom of the page undoes it.
@@ -232,6 +236,12 @@ You need the RAT 3 PDF from part 2, printed or on screen, and one or two phones 
 - **Do:** Turn on flight mode on a phone and scratch.
 - **Show:** "No connection. Trying again… (your scratch is kept)". Turn flight mode off
   and the scratch goes through, once.
+- **Do:** In the live view, **Time limit** › 15 minutes › *Save*.
+- **Show:** The live view counts up from the opening, and the phones count down to the
+  limit. They stay at 00:00 when it runs out, unless *Close the tRAT by itself* is
+  ticked: then the tRAT closes on its own.
+- **Show:** The PDF has, after each team's QR sheet, a **question-only sheet** (teams of
+  4: one sheet per two students, the QR sheet counted) so the team can share two and two.
 - **Do:** On the computer, a team card › **Void a scratch**, with a reason.
 - **Show:** A mis-tap the TA saw is undone, and the void is logged with who and why.
 - **Do:** Answer all of team 1's questions.

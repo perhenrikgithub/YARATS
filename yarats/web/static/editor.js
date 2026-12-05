@@ -7,7 +7,11 @@
                       `code` outside math, as yarats/latex_text.py prints them on the sheet
      RatEditor        the form: details, questions with options and notes; saves a second
                       after the last change (PUT /api/rats/<id>) and shows the problems
-                      the server finds plus formulas KaTeX can't read */
+                      the server finds plus formulas KaTeX can't read. The Team RAT box
+                      (left) turns the tRAT on or off; with a tRAT, each question is on both, or on the iRAT or the tRAT
+                      only (`where`), saved with the rest. */
+
+const WHERE = [["both", "iRAT and tRAT"], ["irat", "iRAT only"], ["trat", "tRAT only"]];
 
 const MATH = /(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|\\\[([\s\S]+?)\\\]|(?<!\\)\$([\s\S]+?)(?<!\\)\$|\\\(([\s\S]+?)\\\)/g;
 const FORMAT = /`([^`]+)`|\*\*\*(?=\S)([\s\S]+?)(?<=\S)\*\*\*|\*\*(?=\S)([\s\S]+?)(?<=\S)\*\*|\*(?=[^\s*])([\s\S]+?)(?<=[^\s*])\*/g;
@@ -86,6 +90,7 @@ class RatEditor {
     this.el = el;
     this.limits = limits;
     this.doc = doc;
+    if (doc.has_trat === undefined) doc.has_trat = true;      // a RAT has a tRAT unless it says not
     this.revision = doc.revision;
     this.problems = doc.problems || [];
     this.texErrors = new Map();         // "q3:text" or "q3:o:b" -> message
@@ -120,12 +125,13 @@ class RatEditor {
     const ro = this.mode === "readonly", draft = this.mode === "draft";
     this.el.replaceChildren(...[this.mode === "fix" ? this.fixNotice() : null, this.details(ro),
       ...this.doc.questions.map((q, i) => this.question(q, i)),
-      !draft || this.doc.questions.length >= this.limits.questions ? null
+      !draft || !this.canAdd() ? null
         : h("button", { class: "btn addq", type: "button", onclick: () => this.addQuestion(this.doc.questions.length) },
           h("i", { class: "fa-solid fa-plus", "aria-hidden": "true" }), "Question"),
       draft ? h("p", { class: "fine" }, "Ctrl+Enter (⌘+Enter) adds a question after the one you are in.") : null,
       h("section", { class: "card edchanges", id: "ed-changes", hidden: !this.doc.changes?.length || null }, this.changeLog())]
       .filter(Boolean));                                     // replaceChildren would print a null as "null"
+    this.teamRat();
     this.side();
     if (focus) { const f = this.el.querySelector(focus); if (f) { f.focus(); f.scrollIntoView?.({ block: "nearest" }); } }
   }
@@ -160,6 +166,49 @@ class RatEditor {
       h("p", { class: "fine" }, "Printed on the sheet: ", h("b", { id: "ed-printed" }, this.printed)));
   }
 
+  /** The Team RAT box in the left column: the tRAT on or off. */
+  teamRat() {
+    const box = document.getElementById("ed-trat");
+    if (!box) return;
+    const d = this.doc, off = this.mode !== "draft" || null;
+    box.replaceChildren(...[                                 // replaceChildren would print a null as "null"
+      h("h3", {}, h("i", { class: "fa-solid fa-people-group", "aria-hidden": "true" }), " Team RAT"),
+      h("label", { class: "switch" }, h("input", { type: "checkbox", role: "switch", checked: d.has_trat || null, disabled: off,
+        onchange: (e) => { d.has_trat = e.target.checked; this.changed(true); } }),
+        h("span", { class: "track", "aria-hidden": "true" }), d.has_trat ? "The RAT has a tRAT" : "No tRAT: the iRAT only"),
+      d.has_trat ? h("p", { class: "fine" }, "Each question is on both, unless you choose iRAT only or tRAT only in its header.") : null,
+      d.has_trat ? h("p", { class: "fine" }, "Each team gets a sheet with its QR code, and sheets with the questions "
+        + "only, so they can share two and two.") : null,
+      this.mode === "fix" ? h("p", { class: "fine" }, "Decided before the sheets were built.") : null].filter(Boolean));
+  }
+
+  /** How many questions the iRAT and the tRAT have. */
+  counts() {
+    const qs = this.doc.questions;
+    return { irat: qs.filter((q) => (q.where || "both") !== "trat").length,
+             trat: qs.filter((q) => (q.where || "both") !== "irat").length };
+  }
+
+  /** A new question goes on both, so both must have room. */
+  canAdd() {
+    const n = this.counts();
+    return n.irat < this.limits.questions && (!this.doc.has_trat || n.trat < this.limits.questions);
+  }
+
+  /** The question's iRAT / tRAT choice, when the RAT has a tRAT (or the question is wrongly tRAT only). */
+  whereField(q) {
+    const where = q.where || "both";
+    if (!this.doc.has_trat && where !== "trat") return null;
+    const n = this.counts(), onIrat = where !== "trat";
+    return h("select", { class: "where" + (where !== "both" ? " only" : ""), "aria-label": "On the iRAT and/or the tRAT",
+      title: "Whether the question is on the iRAT, the tRAT or both", "data-field": `q:${q.id}:where`,
+      disabled: this.mode !== "draft" || null,
+      onchange: (e) => { q.where = e.target.value; this.changed(true, `[data-field="q:${q.id}:where"]`); } },
+      WHERE.map(([v, label]) => h("option", { value: v, selected: v === where || null,
+        disabled: (v === "trat" && onIrat && n.irat <= 1) || (v !== "irat" && where === "irat" && n.trat >= this.limits.questions)
+          || (v !== "trat" && !onIrat && n.irat >= this.limits.questions) || null }, label)));
+  }
+
   /** The options that give the point: the adjusted ones, or the correct one. */
   pointsFor(q) { return new Set(q.accepted?.length ? q.accepted : q.correct ? [q.correct] : []); }
 
@@ -177,8 +226,9 @@ class RatEditor {
     const opts = q.options.length, points = this.pointsFor(q);
     return h("section", { class: "card edq" + (q.counts === false ? " void" : ""), id: `q-${q.id}`, "data-q": i },
       h("header", {}, h("h2", {}, `Question ${i + 1}`), this.scoringBadge(q),
-        h("span", { class: "tools" },
-          draft ? tool("trash-can", "Delete the question", () => this.removeQuestion(i), n === 1) : null,
+        h("span", { class: "tools" }, this.whereField(q),
+          draft ? tool("trash-can", "Delete the question", () => this.removeQuestion(i),
+            n === 1 || ((q.where || "both") !== "trat" && this.counts().irat === 1)) : null,
           this.mode === "fix" ? h("button", { class: "btn small", type: "button", "aria-expanded": String(this.scoringOpen.has(q.id)),
             onclick: () => { this.scoringOpen.has(q.id) ? this.scoringOpen.delete(q.id) : this.scoringOpen.add(q.id); this.render(); } },
             h("i", { class: "fa-solid fa-scale-balanced", "aria-hidden": "true" }), "Scoring") : null)),
@@ -325,13 +375,18 @@ class RatEditor {
     const title = document.getElementById("ed-title"), printed = document.getElementById("ed-printed");
     if (title) title.textContent = this.title;
     if (printed) printed.textContent = this.printed;
-    const count = document.getElementById("ed-count");
-    if (count) count.textContent = `${this.doc.questions.length} / ${this.limits.questions}`;
+    const count = document.getElementById("ed-count"), on = this.counts();
+    const differ = this.doc.questions.some((q) => (q.where || "both") !== "both");
+    if (count) count.textContent = !this.doc.has_trat ? `iRAT ${on.irat} / ${this.limits.questions}`
+      : differ ? `iRAT ${on.irat}, tRAT ${on.trat} / ${this.limits.questions}`
+      : `${this.doc.questions.length} / ${this.limits.questions}`;
     const all = this.allProblems();
     const bad = new Set(all.filter((p) => p.q).map((p) => p.q));
     if (nav) nav.replaceChildren(...this.doc.questions.map((q, i) => h("li", { class: bad.has(i + 1) ? "bad" : "ok" },
       h("a", { href: `#q-${q.id}` }, h("i", { class: `fa-solid fa-${bad.has(i + 1) ? "circle-exclamation" : "circle-check"}`, "aria-hidden": "true" }),
-        h("span", {}, q.text.trim() ? q.text.replace(/\s+/g, " ").slice(0, 60) : "(no text yet)")))));
+        h("span", {}, q.text.trim() ? q.text.replace(/\s+/g, " ").slice(0, 60) : "(no text yet)"),
+        q.where === "trat" || (q.where === "irat" && this.doc.has_trat)
+          ? h("small", { class: "only" }, q.where === "irat" ? "iRAT" : "tRAT") : null))));
     if (probs) probs.replaceChildren(...(all.length ? [h("h3", {}, `Problems (${all.length})`), h("ul", { class: "problems" },
       all.map((p) => h("li", {}, h("a", { href: p.q ? `#q-${this.doc.questions[p.q - 1]?.id}` : "#", onclick: (e) => {
         e.preventDefault(); this.focusProblem(p); } }, p.q ? `${p.q}: ${p.text}` : p.text))))]
@@ -348,7 +403,9 @@ class RatEditor {
 
   focusProblem(p) {
     const q = p.q ? this.doc.questions[p.q - 1] : null;
+    if (!q && p.field === "trat") { const s = document.querySelector("#ed-trat input[role=switch]"); if (s) { s.scrollIntoView?.({ block: "center" }); s.focus(); } return; }
     const sel = !q ? `[data-field="number"]`
+      : p.field === "where" ? `[data-field="q:${q.id}:where"]`
       : p.field === "correct" ? `#q-${q.id} input[type=radio]`
       : p.field === "options" ? `#q-${q.id} .edopt input:not([type=radio])`
       : p.field.startsWith("q:") ? `[data-field="${p.field}"]` : `[data-field="q:${q.id}:text"]`;
@@ -358,18 +415,18 @@ class RatEditor {
 
   // ---- changing the structure ---------------------------------------------
   addQuestion(at) {
-    if (this.doc.questions.length >= this.limits.questions) return;
+    if (!this.canAdd()) return;
     const used = new Set(this.doc.questions.map((q) => q.id));
     let k = 1; while (used.has(`q${String(k).padStart(2, "0")}`)) k++;
     const id = `q${String(k).padStart(2, "0")}`;
     const options = [..."abcd"].map((o) => ({ id: o, text: "" }));
-    this.doc.questions.splice(at, 0, { id, text: "", note: "", correct: null, options });
+    this.doc.questions.splice(at, 0, { id, where: "both", text: "", note: "", correct: null, options });
     this.changed(true, `[data-field="q:${id}:text"]`);
   }
 
   removeQuestion(i) {
     const q = this.doc.questions[i];
-    if (this.doc.questions.length === 1) return;
+    if (this.doc.questions.length === 1 || ((q.where || "both") !== "trat" && this.counts().irat === 1)) return;
     if ((q.text.trim() || q.options.some((o) => o.text.trim())) && !confirm(`Delete question ${i + 1}?`)) return;
     this.doc.questions.splice(i, 1);
     this.changed(true);
@@ -405,8 +462,9 @@ class RatEditor {
     this.setStatus("Saving…");
     const d = this.doc;
     const body = { revision: this.revision, number: d.number, topic: d.topic, date: d.date,
-      questions: d.questions.map((q) => ({ id: q.id, text: q.text, note: q.note, correct: q.correct, options: q.options,
-        image: q.image || null, history: q.history || [] })) };
+      questions: d.questions.map((q) => ({ id: q.id, where: q.where || "both", text: q.text, note: q.note, correct: q.correct, options: q.options,
+        image: q.image || null, history: q.history || [] })),
+      team_rat: { has: !!d.has_trat } };
     const res = await api(`/api/rats/${d.id}`, { method: "PUT", body: JSON.stringify(body),
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() } });
     this.saving = false;

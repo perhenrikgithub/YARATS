@@ -8,8 +8,9 @@
       · archived with the course, read-only</p></div>
 </div>
 <ol class="questions">
-  {% for q in rat.irat() %}
+  {% for q, where in rat.all() %}
   <li class="card">
+    {% if where != "both" %}<span class="badge info">{{ 'iRAT only' if where == 'irat' else 'tRAT only' }}</span>{% endif %}
     <p class="stem" data-tex>{{ q.stem }}</p>
     <ul class="opts">
       {% for o in q.options %}

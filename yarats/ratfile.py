@@ -76,6 +76,37 @@ class Rat:
     def trat(self) -> list[Question]:
         return [self.questions[q] for q in self.trat_questions]
 
+    def all(self) -> list[tuple[Question, str]]:
+        """Every question in the order written, with where it is: "both", "irat" or "trat"."""
+        return [(self.questions[q], where_of(q, self.irat_questions, self.trat_questions))
+                for q in merged_order(self.irat_questions, self.trat_questions, list(self.questions))]
+
+
+def merged_order(irat: list[str], trat: list[str] | None, written: list[str] = ()) -> list[str]:
+    """The iRAT's and the tRAT's questions as one list, in the order written: as in
+    `written` (the file's questions) if that agrees with both lists, else the iRAT's,
+    with each question only on the tRAT after the tRAT question before it."""
+    out = list(irat)
+    if trat is None:
+        return out
+    used = set(irat) | set(trat)
+    order = [q for q in written if q in used]
+    if (len(order) == len(used) and [q for q in order if q in set(irat)] == list(irat)
+            and [q for q in order if q in set(trat)] == list(trat)):
+        return order
+    prev = None
+    for qid in trat:
+        if qid not in out:
+            out.insert(out.index(prev) + 1 if prev is not None else 0, qid)
+        prev = qid
+    return out
+
+
+def where_of(qid: str, irat: list[str], trat: list[str] | None) -> str:
+    """"both", "irat" (only on the iRAT) or "trat" (only on the tRAT)."""
+    on_trat = trat is None or qid in trat
+    return "both" if qid in irat and on_trat else "irat" if qid in irat else "trat"
+
 
 def _req(d: dict, key: str, where: str):
     if key not in d:
@@ -118,7 +149,7 @@ def parse_rat(data: dict, strict: bool = False) -> Rat:
     r = _req(data, "rat", "file")
     irat = _req(_req(r, "irat", "rat"), "questions", "rat.irat")
     trat_cfg = r.get("trat", {}) or {}
-    trat = trat_cfg.get("questions") or irat          # null = same as the iRAT
+    trat = irat if trat_cfg.get("questions") is None else trat_cfg["questions"]   # null: the iRAT's
     for name, lst in (("irat", irat), ("trat", trat)):
         missing = [q for q in lst if q not in questions]
         if missing:
@@ -127,6 +158,8 @@ def parse_rat(data: dict, strict: bool = False) -> Rat:
             raise RatFileError(f"rat.{name}: a question is listed twice")
     if not 1 <= len(irat) <= MAX_QUESTIONS:
         raise RatFileError(f"rat.irat: 1-{MAX_QUESTIONS} questions allowed, has {len(irat)}")
+    if len(trat) > MAX_QUESTIONS:
+        raise RatFileError(f"rat.trat: at most {MAX_QUESTIONS} questions allowed, has {len(trat)}")
 
     w = r.get("weighting", {"irat": 0.7, "trat": 0.3})
     if abs(w["irat"] + w["trat"] - 1) > 1e-9:

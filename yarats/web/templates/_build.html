@@ -1,24 +1,20 @@
-{# The sheets card of a RAT: whether it has a tRAT (while a draft), build, download (and who did), late joiners.
+{# The sheets card of a RAT: whether it has a tRAT (set in the editor), build, download (and who did), late joiners.
    Needs view, builds, building, active, missing, answered, role, trat, downloads. #}
 <section id="sheets" class="card">
   <h2>Sheets</h2>
   {% set done = builds|selectattr("state", "equalto", "done")|list %}
   {% if view.state == "draft" %}
     <div class="tratsetting">
-      <div>
       {% if view.row.has_trat %}
         <h3><i class="fa-solid fa-people-group" aria-hidden="true"></i> The RAT will include a Team RAT</h3>
-        {% if role == "admin" %}<p class="meta">If this RAT shouldn't have one, click here.</p>{% endif %}
+        <p class="meta">Each team gets a sheet with its QR code, and sheets with the questions only, so they can
+          share two and two.</p>
       {% else %}
         <h3><i class="fa-solid fa-user" aria-hidden="true"></i> The RAT has no Team RAT</h3>
-        <p class="meta">Only the Individual RAT.{% if role == "admin" %} Click here to add a Team RAT.{% endif %}</p>
+        <p class="meta">Only the Individual RAT.</p>
       {% endif %}
-      </div>
-      {% if role == "admin" and not building %}
-      <form method="post" action="/rats/{{ view.id }}/trat/setting"><input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="has_trat" value="{{ 0 if view.row.has_trat else 1 }}">
-        <button class="btn small" type="submit">{{ 'No tRAT for this RAT' if view.row.has_trat else 'Add a tRAT' }}</button></form>
-      {% endif %}
+      {% if role == "admin" %}<a class="btn small" href="/rats/{{ view.id }}/edit#ed-trat">
+        <i class="fa-solid fa-pen" aria-hidden="true"></i>Change it in the editor</a>{% endif %}
     </div>
   {% elif not view.row.has_trat %}
     <p class="meta">No Team RAT, only the students' Individual RAT sheets.</p>

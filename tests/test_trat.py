@@ -89,6 +89,12 @@ def letters(site, team, position):
     return next(iter(win)), [x for x in card.letters(position) if x not in win]
 
 
+def team_rat(client, rat_id, has=True, extra=None):
+    """Save the RAT from the editor with its Team RAT box set so."""
+    doc = client.get(f"/api/rats/{rat_id}").json()
+    return client.put(f"/api/rats/{rat_id}", json={**doc, "team_rat": {"has": has, "extra": extra}})
+
+
 def scratch(client, token, question, letter, seen):
     r = client.post(f"/t/{token}/scratch", json={"question": question, "letter": letter, "seen": seen})
     assert r.status_code == 200, r.text
@@ -294,7 +300,8 @@ def test_the_rat_page_shows_its_steps_and_the_trat(site):
     assert stage(c.store, c.rats.get(rid))["headline"][0] == "tRAT open"
     course = staff.get(f"/courses/{site['course']}").text
     assert "tRAT open" in course and "Details" in course and "See all sheets" not in course
-    assert staff.post(f"/rats/{rid}/trat/setting", data={"has_trat": "0"}).status_code == 409   # built
+    assert team_rat(staff, rid, has=False).status_code == 409                    # built: decided already
+    assert team_rat(staff, rid).status_code == 200                                # as it is: fine
 
 
 @pytest.mark.skipif(not shutil.which("pdflatex"), reason="pdflatex not installed")
@@ -313,8 +320,9 @@ def test_the_team_sheets_come_with_the_students_sheets(site):
     assert c.builds.wait(build) == "done"
     tex = (c.builds.folder / str(build) / "sheets.tex").read_text()
     assert tex.count(r"\begin{iratsheet}") == 4 and tex.count(r"\begin{tratsheet}") == 3
-    order = [m.group(1) for m in re.finditer(r"\\begin\{(trat|irat)sheet\}", tex)]
-    assert order == ["trat", "irat", "irat", "trat", "irat", "trat", "irat"]   # a stack per team
+    order = [m.group(1) for m in re.finditer(r"\\begin\{(tratsheet|tratcopy|iratsheet)\}", tex)]
+    assert order == ["tratsheet", "iratsheet", "iratsheet",                        # a stack per team: teams
+                     "tratsheet", "iratsheet", "tratsheet", "iratsheet"]           # of 1-2 share the QR sheet
     assert "url={http://testserver/t/" in tex and "where={testserver/t}" in tex
     assert [r["build_id"] for r in c.store.team_sheets("rat-four")] == [build] * 3
     token = tex.split("url={http://testserver/t/")[1].split("}")[0]
@@ -331,12 +339,13 @@ def test_the_team_sheets_come_with_the_students_sheets(site):
     assert late != build and c.builds.wait(late) == "done"
     tex = (c.builds.folder / str(late) / "sheets.tex").read_text()
     assert tex.count(r"\begin{iratsheet}") == 1 and tex.count(r"\begin{tratsheet}") == 1
+    assert tex.count(r"\begin{tratcopy}") == 0
     assert sorted(r["team"] for r in c.store.team_sheets("rat-four")) == ["1", "2", "3", "4"]
 
     data["rat"]["id"], rat.id = "rat-five", "rat-five"
     data["rat"]["title"] = rat.title = "RAT 5 · Alone"
     c.rats.import_rat(rat, data, site["course"])
-    staff.post("/rats/rat-five/trat/setting", data={"has_trat": "0"})
+    assert team_rat(staff, "rat-five", has=False).json()["has_trat"] is False
     assert "The RAT has no Team RAT" in staff.get("/rats/rat-five").text
     staff.post("/rats/rat-five/build")
     assert c.builds.wait(c.store.builds("rat-five")[0]["id"]) == "done"
@@ -434,3 +443,57 @@ def test_only_the_best_n_rats_count(site):
     assert csv[0].startswith('student_id,name,login,team,"Total (%, best 1 RATs)"')
     staff.post(f"/courses/{course}/scores/settings", data={"trat": "30", "best": ""})   # all again
     assert course_scores(c, course)["best"] is None
+
+
+def test_the_question_only_sheets_per_team(site):
+    from yarats.web.builds import extra_sheets
+    assert [extra_sheets(n) for n in (1, 2, 3, 4, 5, 6, 7)] == [0, 0, 1, 1, 2, 2, 3]   # one sheet per two,
+    rat = load_rat(RAT)                                                                # the QR sheet counted
+    card = plan_card(rat, "1", seed=3)
+    from yarats.trat import render_card
+    tex = render_card(rat, card, "http://x/t/abc", "7K3F9QX2M", "x/t", extra=2)
+    assert tex.count(r"\begin{tratcopy}") == 2 and tex.count("abc") == 1        # no QR code on the copies
+    assert tex.count(r"\begin{tratquestion}") == 3 * len(card.questions)
+
+
+def _opened_minutes_ago(site, minutes: int) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import update
+
+    from yarats.web.db import Rat
+    at = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat(timespec="seconds")
+    with site["c"].store._write() as conn:
+        rats = Rat.__table__
+        conn.execute(update(rats).where(rats.c.id == site["rat"].id).values(trat_opened_at=at))
+
+
+def test_the_time_limit_and_closing_by_itself(site):
+    phone, staff, rid, token = site["phone1"], site["staff"], site["rat"].id, site["links"]["1"]["token"]
+    assert staff.post(f"/rats/{rid}/trat/timer", data={"minutes": "0"}).status_code == 422
+    assert staff.post(f"/rats/{rid}/trat/timer", data={"minutes": "181"}).status_code == 422
+    staff.post(f"/rats/{rid}/trat/open")
+    assert "left" not in phone.get(f"/t/{token}/card").json()                    # no limit: no countdown
+    live = staff.get(f"/rats/{rid}/trat").text
+    assert 'id="ttimer"' in live and "Time limit:" in live                       # the live view counts up
+
+    staff.post(f"/rats/{rid}/trat/timer", data={"minutes": "10"})                # stays at 00:00 when up
+    assert 590 <= phone.get(f"/t/{token}/card").json()["left"] <= 600
+    _opened_minutes_ago(site, 11)
+    card = phone.get(f"/t/{token}/card").json()
+    assert card["state"] == "open" and card["left"] == 0
+    assert "of 10 min" in staff.get(f"/rats/{rid}/trat").text
+
+    staff.post(f"/rats/{rid}/trat/timer", data={"minutes": "10", "autoclose": "1"})   # closes by itself
+    assert site["c"].store.rat(rid)["trat_autoclose"] is True
+    assert phone.get(f"/t/{token}/card").json()["state"] == "closed"
+    assert scratch(phone, token, 1, "A", 0)["result"] == "closed"
+    log = site["c"].store.audit("rat", rid)
+    assert (log[0]["field"], log[0]["new"], log[0]["user_id"]) == ("trat_state", "closed", None)
+
+    staff.post(f"/rats/{rid}/trat/open")                                          # opened again: a new count
+    card = phone.get(f"/t/{token}/card").json()
+    assert card["state"] == "open" and 590 <= card["left"] <= 600
+    staff.post(f"/rats/{rid}/trat/timer", data={"minutes": "", "autoclose": "1"})    # no limit, so no closing
+    row = site["c"].store.rat(rid)
+    assert (row["trat_minutes"], row["trat_autoclose"]) == (None, False)

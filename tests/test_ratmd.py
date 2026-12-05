@@ -76,7 +76,7 @@ def test_writing_reads_back_the_same():
     again = from_markdown(to_markdown(r.number, r.topic, r.date, r.questions))
     assert (again.number, again.topic, again.date, again.questions, again.warnings) == (
         r.number, r.topic, r.date, r.questions, [])
-    tricky = [{"id": "q01",
+    tricky = [{"id": "q01", "where": "both",
                "text": "# looks like a title\n> looks like a note\n\\# escaped already\n## not one\n$5",
                "note": "", "correct": "a",
                "options": [{"id": "a", "text": "- [x] odd"}, {"id": "b", "text": "b"}],
@@ -189,7 +189,7 @@ def test_the_template_imports_as_it_is(site):  # noqa: F811
     assert t.headers["content-disposition"] == f'attachment; filename="{COURSE}-rat01.md"'
     got = from_markdown(t.text)
     assert (got.number, got.topic, len(got.questions)) == (None, "The RAT's name", 2)
-    assert got.warnings == ["Line 15: the date must be YYYY-MM-DD, so it is left out"]   # until filled in
+    assert got.warnings == ["Line 17: the date must be YYYY-MM-DD, so it is left out"]   # until filled in
     generic = c.get("/help/markdown/template.md")                           # the help page's link
     assert generic.text.startswith("<!--\n  a RAT to fill in")
     assert from_markdown(generic.text).questions == got.questions
@@ -241,3 +241,17 @@ def test_pages_are_never_kept_by_the_browser(site):  # noqa: F811
     admin = site["admin"]
     assert admin.get(f"/courses/{COURSE}").headers["cache-control"] == "no-store"   # back shows new drafts
     assert "no-store" not in (admin.get("/static/app.css").headers.get("cache-control") or "")
+
+
+def test_team_rat_no_and_questions_on_one_rat_only():
+    q = "\n- [x] a\n- [ ] b\n"
+    r = from_markdown("team_rat: no\n---\n## A {iRAT only}" + q + "## B {tRAT only}" + q + "## C" + q)
+    assert r.has_trat is False and [x["where"] for x in r.questions] == ["both", "trat", "both"]
+    assert from_markdown("## A {iRAT only}" + q).has_trat is False        # every one iRAT only: the same
+    r = from_markdown("team_rat: yes\n## A {iRAT only}" + q + "## B" + q)
+    assert r.has_trat is True and [x["where"] for x in r.questions] == ["irat", "both"]
+    assert from_markdown("## A" + q).has_trat is None                     # not said: as it is
+    assert from_markdown("team_rat: maybe\n## A" + q).warnings == [
+        "Line 1: team_rat must be yes or no, so it is left out"]
+    text = to_markdown(None, "x", None, r.questions, has_trat=False)
+    assert "team_rat: no\n---" in text and "{iRAT only}" not in text

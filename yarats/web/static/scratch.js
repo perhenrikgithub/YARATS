@@ -7,7 +7,9 @@
 // refuses it and the phone shows the card as it is now. A scratch that gets no answer
 // (a dropped connection) is sent again, unchanged, until one comes; the server
 // recognises a repeat. The card is fetched every few seconds, so every phone on the
-// team shows the others' scratches.
+// team shows the others' scratches. With a time limit, the card says how many seconds
+// are left (`left`); the phone counts down from it, and stays at 00:00 once it is
+// reached (the tRAT may close by itself then, or when the TA closes it).
 "use strict";
 
 (() => {
@@ -15,6 +17,7 @@
   const scoreEl = document.getElementById("score");
   const netEl = document.getElementById("net");
   const toastEl = document.getElementById("toast");
+  const timerEl = document.getElementById("timer");
   const base = location.pathname.replace(/\/+$/, "");
   const POLL = (Number(root.dataset.poll) || 3) * 1000;
   const ARMED_MS = 4000;
@@ -24,6 +27,7 @@
   let armTimer = null;
   let pending = null;        // {n, letter, seen}: sent, no answer yet
   let toastTimer = null;
+  let deadline = null;       // when the time is up, by this phone's clock (null: no time limit)
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -51,6 +55,28 @@
   function network(problem) {
     netEl.hidden = !problem;
     netEl.textContent = problem || "";
+  }
+
+  // ---- the time left ------------------------------------------------------------------
+  const two = (n) => String(n).padStart(2, "0");
+
+  function syncTimer() {
+    if (card.state !== "open" || typeof card.left !== "number") deadline = null;
+    else {
+      const next = Date.now() + card.left * 1000;
+      if (deadline === null || Math.abs(next - deadline) > 2000) deadline = next;   // no jitter from the network
+    }
+    tickTimer();
+  }
+
+  function tickTimer() {
+    if (!timerEl) return;
+    timerEl.hidden = deadline === null;
+    if (deadline === null) return;
+    const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)), h = Math.floor(s / 3600);
+    timerEl.textContent = (h ? `${h}:${two(Math.floor(s / 60) % 60)}` : two(Math.floor(s / 60))) + `:${two(s % 60)}`;
+    timerEl.classList.toggle("low", s > 0 && s <= 60);
+    timerEl.classList.toggle("up", s === 0);
   }
 
   // ---- drawing ---------------------------------------------------------------------
@@ -160,6 +186,7 @@
       pending = null;
       card = out.card;
       render();
+      syncTimer();
       say(out.result, p);
     } catch (e) {
       network("No connection. Trying again… (your scratch is kept)");
@@ -189,7 +216,9 @@
       const next = await r.json();
       network("");
       if (pending) return;
-      if (JSON.stringify(next) !== JSON.stringify(card)) {
+      const same = JSON.stringify({ ...next, left: undefined }) === JSON.stringify({ ...card, left: undefined });
+      card.left = next.left;
+      if (!same) {
         card = next;
         if (armed) {                         // another phone scratched that question: choose again
           const q = (card.questions || []).find((x) => x.n === armed.n);
@@ -197,12 +226,15 @@
         }
         render();
       }
+      syncTimer();
     } catch (e) {
       network("No connection. The card may be out of date.");
     }
   }
 
   render();
+  syncTimer();
   setInterval(poll, POLL);
+  setInterval(tickTimer, 1000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 })();

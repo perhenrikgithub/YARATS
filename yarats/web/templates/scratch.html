@@ -3,6 +3,7 @@
 {% block content %}
 <header class="cardhead">
   <div><b class="team">Team {{ card.team }}</b><small>{{ card.title }}</small></div>
+  <div class="timer" id="timer" hidden title="Time left"></div>
   <div class="score" id="score" aria-live="polite"></div>
 </header>
 <p id="net" class="net" hidden role="status"></p>
