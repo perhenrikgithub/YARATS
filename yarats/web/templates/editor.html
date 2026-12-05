@@ -19,22 +19,22 @@
       <div id="ed-latex"></div>
       <div class="actions col">
         <button class="btn" type="button" id="ed-preview"><i class="fa-solid fa-eye" aria-hidden="true"></i>Preview sheet</button>
-        <a class="btn" href="/rats/{{ doc.id }}/markdown" title="As Markdown, to keep or write elsewhere">
+        <a class="btn" href="/rats/{{ doc.id }}/markdown" title="As Markdown, to keep or write elsewhere (in a text editor)">
           <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download .md</a>
         {% if doc.mode == 'draft' %}
         <form method="post" action="/rats/{{ doc.id }}/import" enctype="multipart/form-data" class="importmd">
           <input type="hidden" name="csrf" value="{{ csrf }}">
-          <label class="btn" title="One .md file with its images, or a .zip: it replaces this draft">
+          <label class="btn" title="One .md file with its images, or a .zip. NB: it replaces this draft">
             <i class="fa-solid fa-file-import" aria-hidden="true"></i>Import .md / .zip
             <input type="file" name="files" accept=".md,.markdown,.txt,.zip,image/png,image/jpeg,.pdf" multiple hidden
-              onclick="return confirm('Import a file into this draft? Its questions, topic and date replace what is here now: your current work in this draft is lost. Download .md first to keep it.')"
+              onclick="return confirm('Import a file into this draft? Its questions, topic and date replace what is here now. Your current work in this draft is lost. Download .md first to keep it.')"
               onchange="this.form.submit()"></label>
         </form>
         {% endif %}
         <a class="btn" href="/rats/{{ doc.id }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i>{{ 'Build sheets' if doc.state == 'draft' else 'The RAT’s page' }}</a>
         {% if doc.mode == 'draft' %}
         <form method="post" action="/rats/{{ doc.id }}/delete"
-              data-confirm="Delete the draft {{ doc.title }}? Its questions go too.">
+              data-confirm="Delete the draft {{ doc.title }}? Its questions, topic and date are deleted. Your current work in this draft is lost.">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button class="btn bad-text" type="submit"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete draft</button></form>
         {% endif %}
@@ -47,8 +47,7 @@
   <header><div><h2 id="ed-pdf-title">Sample sheet</h2><p class="meta" id="ed-pdf-length"></p></div>
     <button class="iconbtn" type="button" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>
   <iframe title="The sample sheet (PDF)"></iframe>
-  <p class="fine">As LaTeX prints it, for "Sample Student", with the questions and options in the order written: each
-    student's sheet has its own order. Only the first page is scanned.</p>
+  <p class="fine">As LaTeX prints it, for "Sample Student".</p>
 </dialog>
 <script type="application/json" id="ratdoc">{{ doc|tojson }}</script>
 {% endblock %}

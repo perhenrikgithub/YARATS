@@ -5,16 +5,15 @@
   {% set st = trat.state %}
   <p class="meta">
     {% if st == "open" %}<span class="badge ok"><i class="fa-solid fa-circle-play" aria-hidden="true"></i> Open</span> Teams are scratching.
-    {% elif st == "closed" %}<span class="badge muted">Closed</span> The scratches are final; the scores count.
+    {% elif st == "closed" %}<span class="badge muted">Closed</span> The team RAT is closed, you can open it again.
     {% elif st == "cancelled" %}<span class="badge warn">Cancelled</span> It doesn't count: each student's iRAT score counts for
       the tRAT too (100 % iRAT).
     {% elif trat.cards %}<span class="badge info">Ready</span> After the iRAT, hand out the team sheets, then open the tRAT.
       Until then the teams' QR codes show no card.
     {% else %}No team sheets: none of the RAT's students has a team.{% endif %}
   </p>
-  {% if trat.cards %}<p class="fine">{{ trat.cards }} team{{ 's' if trat.cards != 1 }}: {{ teams|join(", ") }}. Each team's
-    sheet is first in its stack in the sheets' PDF.{% if st == "closed" %} A closed tRAT can't be cancelled: to leave this
-    RAT out, use the scores page.{% endif %}</p>{% endif %}
+  {% if st == "closed" %}<p class="fine">A closed tRAT can't be cancelled. To leave this RAT out, use the scores
+    page.</p>{% endif %}
   <div class="actions">
     {% if trat.cards and view.state == "printed" and st != "open" %}
       <form method="post" action="/rats/{{ view.id }}/trat/open"><input type="hidden" name="csrf" value="{{ csrf }}">

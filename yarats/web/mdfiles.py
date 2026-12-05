@@ -31,7 +31,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from ..legacy import convert as convert_legacy
 from ..legacy import is_legacy
-from ..ratmd import MarkdownError, from_markdown, split_title, template, title_of, to_markdown
+from ..ratmd import MarkdownError, from_markdown, template, title_of, to_markdown, wanted_number
 from .auth import csrf_protect, require_user
 from .context import ctx
 from .ratdoc import MAX_IMAGE, create_draft, doc_of, image_ext, images_dir, other_numbers, pdf_to_png
@@ -222,10 +222,8 @@ def replace_draft(c, row, user, bundle: Bundle, md: str) -> Result:
 
 
 def _wanted_number(bundle: Bundle, md: str) -> tuple:
-    """Files with a number in their title first, lowest first, so one without takes no number they want."""
-    first = next((line for line in bundle.files[md][:2000].decode("utf-8", "replace").splitlines()
-                  if line.startswith("# ")), "")
-    number = split_title(first[2:])[0]
+    """Files with a rat_number first, lowest first, so one without takes no number they want."""
+    number = wanted_number(bundle.files[md][:4000].decode("utf-8", "replace"))
     return (number is None, number or 0, md)
 
 
@@ -323,11 +321,11 @@ def export_course(request: Request, course_id: str):
 
 @router.get("/courses/{course_id}/rats/template.md")
 def markdown_template(request: Request, course_id: str):
-    """A RAT to fill in: the course's next number, the syntax in comments, two questions."""
+    """A RAT to fill in: the syntax in comments, two questions (named for the course's next number)."""
     c = ctx(request)
     course, _user = c.course(request, course_id, need="admin")
     number = max(other_numbers(c, course_id, ""), default=0) + 1
     name = f"{course_id}-rat{number:02d}.md"
-    return Response(template(number, f"{course['code']} {course['semester']}"),
+    return Response(template(f"{course['code']} {course['semester']}"),
                     media_type="text/markdown; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})

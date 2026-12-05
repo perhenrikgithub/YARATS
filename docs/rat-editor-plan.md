@@ -212,20 +212,22 @@ lines indented by two spaces, `<!-- -->` is a comment, and a text line that woul
 read as a question, option or note starts with `\`. The scoring adjustments are
 not in the file.
 
-```markdown
-# RAT 4 · Transport layer
-date: 2027-02-10
+Changed on 2026-12-02: a top part of fields ended by `---`, and the question's text
+on its `##` line (no question numbers).
 
-## 1
-Which layer is responsible for end-to-end delivery between processes?
+```markdown
+name: Transport layer
+date: 2027-02-10
+rat_number: 4
+---
+## Which layer is responsible for end-to-end delivery between processes?
 
 - [ ] Network layer
 - [x] Transport layer
 - [ ] Link layer
 - [ ] Application layer
 
-## 2
-If $R = \frac{1}{2}$ and $k = 4$, then $n$ is
+## If $R = \frac{1}{2}$ and $k = 4$, then $n$ is
 
 ![](figures/sliding-window.png)
 
@@ -234,12 +236,15 @@ If $R = \frac{1}{2}$ and $k = 4$, then $n$ is
 - [ ] $\infty$
 ```
 
-- `# RAT <number> · <topic>` on the first line; `date:` optional below it.
-- `##` starts a question (the number after it is ignored, the order is what counts).
+- The top part, up to `---`: `name:` (the topic), `date:` and `rat_number:`, each
+  optional. Without a number, or with one the course has already, the RAT gets
+  the next free one; a download includes it, so it is best left out when
+  writing. A `---` line before the fields is accepted too (YAML front matter).
+- `## ` starts a question and the rest of the line is its text; lines below it,
+  up to the options, continue it. The order is what counts.
 - Options are a task list: `- [x]` for the correct one, `- [ ]` for the others.
   This is also how GitHub and Obsidian show a checklist, so the file reads well there.
-- The text is everything between the `##` line and the options, including line
-  breaks. Math as in the editor.
+- Line breaks in the text are kept. Math as in the editor.
 - An image is `![](file)`, printed as wide as the column.
   If the file isn't among the uploaded images, the question gets a "missing
   image" problem and the image can be added in the editor.

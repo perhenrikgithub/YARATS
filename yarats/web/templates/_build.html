@@ -8,12 +8,10 @@
       <div>
       {% if view.row.has_trat %}
         <h3><i class="fa-solid fa-people-group" aria-hidden="true"></i> The RAT will include a Team RAT</h3>
-        <p class="meta">After the Individual RAT, each team answers the same questions together on a phone: the PDF gets
-          a team sheet per team, with a QR code that opens the team's scratchcard.{% if role == "admin" %} If this RAT
-          shouldn't have one, click here.{% endif %}</p>
+        {% if role == "admin" %}<p class="meta">If this RAT shouldn't have one, click here.</p>{% endif %}
       {% else %}
         <h3><i class="fa-solid fa-user" aria-hidden="true"></i> The RAT has no Team RAT</h3>
-        <p class="meta">Only the Individual RAT, on paper.{% if role == "admin" %} To add a Team RAT, click here.{% endif %}</p>
+        <p class="meta">Only the Individual RAT.{% if role == "admin" %} Click here to add a Team RAT.{% endif %}</p>
       {% endif %}
       </div>
       {% if role == "admin" and not building %}
@@ -23,7 +21,7 @@
       {% endif %}
     </div>
   {% elif not view.row.has_trat %}
-    <p class="meta">No Team RAT: only the students' Individual RAT sheets.</p>
+    <p class="meta">No Team RAT, only the students' Individual RAT sheets.</p>
   {% endif %}
   {% if building %}
     <p class="busy">Building the sheets… this page reloads by itself.</p>
@@ -40,14 +38,10 @@
         <small class="meta">built {{ b.created|localtime }}{% if lengths and lengths.get(b.id) %} · {{ lengths[b.id] }}{% endif %}</small>
         {% if got %}<p class="downloaded"><i class="fa-solid fa-print" aria-hidden="true"></i>
           Downloaded by {% for d in got[:3] %}<b>{{ d.name or 'someone' }}</b> {{ d.at|localtime }}{{ "; " if not loop.last }}{% endfor %}{% if got|length > 3 %}
-          and {{ got|length - 3 }} more time{{ 's' if got|length > 4 }}{% endif %}. Check that it isn't printed already
-          before printing it again.</p>{% endif %}</li>
+          and {{ got|length - 3 }} more time{{ 's' if got|length > 4 }}{% endif %}.</p>{% endif %}</li>
     {% endfor %}
     </ul>
-    <p class="fine">Print two-sided (duplex long edge) in black and white. Each student's sheet is personal (name and team
-      on it) with its own order of questions and options.{% if trat.has %} The PDF goes team by team: each team's
-      Team RAT sheet, then its students' sheets, so each team's stack is ready to hand out. Keep the team sheet back
-      until the Individual RAT is done.{% endif %}</p>
+    <p class="fine">Print <b>two-sided</b> (duplex long edge) and in <b>black and white</b>.</p>
   {% elif view.state == "draft" and not building %}
     <p class="meta">No sheets yet. {% if active %}{{ active }} active students in the course get one each.
       {% else %}The course has no students yet: <a href="/courses/{{ view.course_id }}/students">add the roster</a>.{% endif %}</p>
@@ -56,10 +50,9 @@
   <div class="actions">
     {% if view.state == "draft" and active and not problems %}
       <form method="post" action="/rats/{{ view.id }}/build"
-            onsubmit="return confirm('Finalize this RAT? The draft ends: the questions are locked (typos can still be fixed, and the scoring adjusted), and the sheets are built. Until a sheet is scanned, it can go back to draft or be deleted, at the bottom of its page.')">
+            onsubmit="return confirm('Finalize this RAT? The draft ends and you can download the sheets. Until the sheets are scanned, typos can be fixed and the scoring adjusted.')">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn primary" type="submit"><i class="fa-solid fa-lock" aria-hidden="true"></i>Finalize: build sheets for {{ active }} students{{ ' and their teams' if view.row.has_trat }}</button></form>
-      <p class="fine">Finalizing ends the draft: the questions are locked, and the sheets are built to print.</p>
     {% endif %}
     {% if view.state == "printed" and missing %}
       <form method="post" action="/rats/{{ view.id }}/build"><input type="hidden" name="csrf" value="{{ csrf }}">

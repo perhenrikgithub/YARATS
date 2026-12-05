@@ -9,9 +9,9 @@
   {% if user.site_admin or user_roles.get(course.id) == 'admin' %}
   <section>
     <h3>Export the RATs</h3>
-    <p class="meta">Every RAT of the course as Markdown with its images, one folder each, in a .zip: a backup, or
-      to import into another course (<i>Import .md / .zip</i> there makes each RAT a draft). The students, sheets and
-      scores aren't in it.</p>
+    <p class="meta">Includes all RATs of the course as Markdown with their images as a .zip. A backup, or to import
+      into another course (<i>Import .md / .zip</i> there makes each RAT a draft). The students, sheets and
+      scores are not included.</p>
     <div class="actions"><a class="btn" href="/courses/{{ course.id }}/rats.zip" download>
       <i class="fa-solid fa-file-zipper" aria-hidden="true"></i>Download all RATs (.zip)</a></div>
   </section>
@@ -53,8 +53,7 @@
     <h2 id="archive-course-title"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive
       {{ course.code }} {{ course.semester }}?</h2>
     <p><b>Kept:</b> the course and its {{ rat_count }} RAT{{ 's' if rat_count != 1 }} (questions and options),
-      read-only, to be copied into a later course. Its admins keep access; its TAs lose it (the account of a TA
-      with no other course is deleted).</p>
+      to be used into a later course. Its admins keep access, whilst its TAs lose it.</p>
     <p><b>Deleted:</b> the roster ({{ students }} student{{ 's' if students != 1 }}), their sheets, scans, answers and
       scores, and every upload.</p>
     {% if open_rats %}
@@ -64,8 +63,7 @@
         Canvas? <a href="/courses/{{ course.id }}/scores.csv">Download the scores</a> first.</p>
     </div>
     {% endif %}
-    <p><b>Nothing happens right away.</b> The course is archived in 24 hours. Until then everyone on it sees a
-      notice, and you or another admin can keep it as it is.</p>
+    <p><b>Nothing happens right away.</b> The course is archived in 24 hours.</p>
     <div class="actions end">
       <button class="btn" type="button" data-close>Cancel</button>
       <button class="btn primary" type="submit"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive in 24
@@ -81,12 +79,12 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <h2 id="delete-course-title"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>Delete
       {{ course.code }} {{ course.semester }}?</h2>
-    <p>Everything in the course goes: {{ rat_count }} RAT{{ 's' if rat_count != 1 }} with their questions,
+    <p>Everything in the course goes. {{ rat_count }} RAT{{ 's' if rat_count != 1 }} with their questions,
       {% if not course.archived_at %}{{ students }} student{{ 's' if students != 1 }} with their sheets and scores,
       and every scan and upload{% else %}which can then no longer be copied{% endif %}. Staff accounts stay.</p>
-    {% if not course.archived_at %}<p class="meta">To keep the questions for a later course, archive it instead.</p>{% endif %}
+    {% if not course.archived_at %}<p class="meta">To keep the questions for later courses, archive it instead.</p>{% endif %}
     <p><b>Nothing is deleted right away.</b> The course goes in 24 hours, and until then everyone on it sees a
-      notice. You or the course's admin can keep it with <i>Keep the course</i>.</p>
+      notice.</p>
     <div class="actions end">
       <button class="btn" type="button" data-close>Cancel</button>
       <button class="btn bad" type="submit"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete in 24

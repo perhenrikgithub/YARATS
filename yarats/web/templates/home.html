@@ -7,7 +7,7 @@
   <button class="btn primary" type="button" data-toggle="newcourse" aria-expanded="{{ 'true' if form else 'false' }}"
     aria-controls="newcourse"><i class="fa-solid fa-plus" aria-hidden="true"></i>Create a course</button>
   {% else %}
-  <span class="tip" tabindex="0" data-tip="Needs the admin role on a course. Ask a site admin to create the course."
+  <span class="tip" tabindex="0" data-tip="Needs the admin role on a course. Ask an admin to create the course."
     aria-describedby="newcourse-why">
     <button class="btn" type="button" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i>Create a
       course</button>
@@ -52,10 +52,11 @@
         placeholder="Kommunikasjon - tjenester og nett" value="{{ f.name }}"></label>
   </div>
   {% if user.site_admin %}
-  <h3>Its first admin <span class="optional">(optional)</span></h3>
+  <h3>Add first admin</h3>
   <p class="meta">The course responsible, who adds the TAs. Leave it empty to be the only admin yourself (site admins
     are admin on every course).</p>
-  <label>E-mail <input name="admin_email" type="email" placeholder="adminName@stud.ntnu.no" value="{{ f.admin_email }}"></label>
+  <label>E-mail <input name="admin_email" type="email" placeholder="admin.name@ntnu.no"
+      value="{{ f.admin_email }}"></label>
   <label>Name <input name="admin_name" placeholder="Admin Name" value="{{ f.admin_name }}"></label>
   {% else %}
   <p class="meta">You become its admin.</p>

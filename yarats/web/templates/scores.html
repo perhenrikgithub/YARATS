@@ -2,15 +2,15 @@
 {% block title %}Scores · {{ course.code }} {{ course.semester }}{% endblock %}
 {% macro num(v) %}{{ "" if v is none else v }}{% endmacro %}
 {% block content %}
-<div class="pagehead"><div>
-  <h1>Scores</h1>
-  <p class="meta">Every RAT with sheets, every student. Each RAT's cell has the Individual RAT (iRAT), the Team RAT
-    (tRAT) and the RAT's total. A greyed-out RAT isn't in the totals or the download yet: hover it, or read its header,
-    to see why. A RAT is in once every sheet is finished and its tRAT is closed.</p></div>
+<div class="pagehead">
+  <div>
+    <h1>Scores</h1>
+    <p class="meta">Scores can be uploaded to Canvas.</p>
+    </div>
   <div class="headactions">
   {% if any %}<a class="btn primary" href="/courses/{{ course.id }}/scores.csv" download>
     <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download scores (CSV)</a>
-  {% else %}<span class="tip" tabindex="0" data-tip="No RAT is ready yet (every sheet finished, and its tRAT closed): there is nothing to download.">
+  {% else %}<span class="tip" tabindex="0" data-tip="No RAT is ready yet. There is nothing to download.">
     <button class="btn" type="button" disabled><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download
       scores (CSV)</button></span>{% endif %}
   </div>
@@ -48,19 +48,18 @@
     </section>
     <section>
       <h3>The RATs that count</h3>
-      <p class="meta">A student's total is the average of their RATs' totals. So that a bad day doesn't count, only each
-        student's best RATs can count.</p>
+      <p class="meta">Enable this setting to only count the n best RATs for each student.</p>
       {% set ready = rats|selectattr("included")|list|length %}
       <label class="switch"><input type="checkbox" role="switch" id="set-best-on" {{ 'checked' if best }}
           onchange="const n = document.getElementById('set-best'); n.disabled = !this.checked;
                     if (this.checked) { if (!n.value) n.value = Math.max(1, {{ ready }} - 1); n.focus(); }">
-        <span class="track" aria-hidden="true"></span>Only the best RATs count</label>
+        <span class="track" aria-hidden="true"></span>Only the n best RATs count</label>
       <div class="settingrow best"><label for="set-best">The best</label>
         <input id="set-best" name="best" type="number" min="1" max="99" step="1" value="{{ best or '' }}" required
           {{ 'disabled' if not best }}>
-        <span class="meta">RATs count ({{ ready }} of {{ rats|length }} RAT{{ 's' if rats|length != 1 }} ready now)</span></div>
+        <span class="meta">RATs count</span></div>
     </section>
-    <p class="fine">Changing these changes every total: download the scores again for Canvas afterwards.</p>
+    <p class="fine">Changing these changes every total. You may need to reupload the scores to Canvas.</p>
     <div class="actions end">
       <button class="btn" type="button" data-close>Cancel</button>
       <button class="btn primary" type="submit">Save</button>
