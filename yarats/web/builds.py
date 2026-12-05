@@ -238,7 +238,7 @@ class Builds:
             tex.write_text(render_cards(view.rat, cards, where, sheets) if cards
                            else render_document(view.rat, sheets), encoding="utf-8")
             copy_images(view.rat, self.images / rat_id, out)
-            pdf = compile_pdf(tex)
+            pdf = compile_pdf(tex, background=True)
             self.rats.import_key(AnswerKey(rat_id, load_layout().version, sheets), build_id, add=missing)
             if rows or not missing:
                 self.store.save_team_sheets(rat_id, build_id, rows, add=missing)

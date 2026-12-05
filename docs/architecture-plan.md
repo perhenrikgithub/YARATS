@@ -148,6 +148,11 @@ same Docker Compose setup, or `yarats-web` directly, on localhost.
 
 - Ask IT for a small VM on the campus server network with a DNS name, reachable
   from eduroam on port 443, and an HTTPS certificate.
+- Its size, from the load test with 300 students (numbers in
+  [trat-plan.md](trat-plan.md)): 2 vCPUs (one for the site, one for a build or a scan
+  being read; more don't make one process faster), 4 GB RAM (the site used at most
+  about 440 MB with pdflatex), 40–50 GB SSD (a RAT for 300 students is about 250 MB:
+  the uploaded scan and its page images; TeX Live is 2–5 GB). Linux, an LTS release.
 - Not a machine on eduroam Wi-Fi: eduroam keeps Wi-Fi devices from reaching each
   other (students' phones need to reach the site for the tRAT).
 - Docker Compose with two containers: Caddy (HTTPS, reverse proxy) and the app
@@ -246,8 +251,6 @@ writing JSON files.
   enough.
 - **Scores to Canvas** (decided 2026-12-05): the scores CSV is downloaded from the
   site and uploaded to Canvas by hand. No gradebook upload or Canvas link in the site.
-- **Load test** (after the tRAT work of 2026-12-05): scratching from 20 teams while a
-  scan upload is being read.
 
 ## Built on 2026-12-05 (from the backlog)
 
@@ -267,3 +270,5 @@ writing JSON files.
   (set in the live view, any time) makes the phones count down to it and stay at
   00:00; *Close the tRAT by itself* (off by default) closes it then, checked whenever
   a phone or the live view asks. Opening it again starts the count again.
+- **Load test**: 20 teams scratching while a TA uploads a 60-page scan; nothing slowed
+  down that a phone would notice (numbers in [trat-plan.md](trat-plan.md)).
