@@ -105,12 +105,13 @@ def grade_card(rat: Rat, card: TeamCard, scratched: dict[int, list[str]]) -> Car
 def render_card(rat: Rat, card: TeamCard, url: str, code: str, where: str, extra: int = 0) -> str:
     """One team's sheet, and `extra` sheets with its questions only. `url` goes in the
     QR code; `where` is the address to type the code at (shown under the QR code), e.g.
-    "yarats.example.no/t"."""
+    "yarats.example.no/t". Without a `code` (a preview), the sheet says PREVIEW there."""
     head = (f"rat={{{to_latex(rat.title)}}}, date={{{to_latex(rat.date or '')}}}, "
             f"team={{{to_latex(card.team)}}}")
     body = _questions(rat, card)
+    shown = display(code) if code else "PREVIEW"
     sheet = [r"\begin{tratsheet}[", f"  {head},",
-             f"  url={{{url}}}, code={{{display(code)}}}, where={{{to_latex(where)}}}]",
+             f"  url={{{url}}}, code={{{shown}}}, where={{{to_latex(where)}}}]",
              *body, r"\end{tratsheet}"]
     copies = [[f"\\begin{{tratcopy}}[{head}]", *body, r"\end{tratcopy}"] for _ in range(extra)]
     return "\n\n".join("\n".join(part) for part in [sheet, *copies])

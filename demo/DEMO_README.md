@@ -172,7 +172,8 @@ looks after accounts.*
 - **Show:** The editor lists the problems: a question with no correct option, an
   unclosed `$`, an empty option. (*Import .md / .zip* in the editor replaces the draft
   with a file, after a warning that the work in it is lost.) Fix one and watch the list shrink. Math previews as
-  you type. *Preview sheet* builds one sheet and says how long it is.
+  you type. *Preview sheet* builds a sample iRAT sheet and, with a tRAT, a sample team
+  sheet after it, and says how long each is.
 - **Show:** The **Team RAT** box on the left: the switch turns the tRAT off (the iRAT
   only). With a tRAT, each question's header has **iRAT and tRAT**: a
   question can be on the iRAT only or the tRAT only, so the tRAT may drop some

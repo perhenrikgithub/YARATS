@@ -11,9 +11,11 @@ and the RAT counts as printed.
 Files: data/builds/<build id>/sheets.tex and .pdf (the log too, when LaTeX fails).
 
     preview   one sample sheet ("Sample Student", the questions and options in the
-              order written), built at once for the editor: does every formula
-              compile, and how many pages does a sheet take? Kept as
-              data/builds/preview/<rat id>.pdf; a LaTeX error is traced to its question.
+              order written), and with a tRAT a sample team sheet after it (its
+              questions in the tRAT's order, a QR code that opens nothing), built at
+              once for the editor: does every formula compile, and how many pages
+              does each take? Kept as data/builds/preview/<rat id>.pdf; a LaTeX error
+              is traced to its question.
 
 A sheet longer than two pages is fine: each student's sheet starts on a new A4 sheet
 (LaTeX adds a blank page after an odd one), so 3 pages print as 4, two A4 sheets.
@@ -38,13 +40,13 @@ import threading
 from collections import Counter
 from pathlib import Path
 
-from ..build_sheets import compile_pdf, copy_images, plan_sheet, render_document
+from ..build_sheets import compile_pdf, copy_images, plan_sheet, render_document, render_sheet
 from ..key import AnswerKey, KeyQuestion, KeySheet
 from ..layout import load_layout
-from ..ratfile import RatFileError, Student
+from ..ratfile import RatFileError, Student, merged_order
 from ..scan.pdf import page_count
 from ..sheet_ids import new_sheet_id, qr_payload
-from ..trat import plan_card, render_cards
+from ..trat import TeamCard, plan_card, render_card, render_cards
 from .store import Store
 from .trat import digest, new_credentials, team_order
 
@@ -142,29 +144,51 @@ class Builds:
                               for q in card.questions])})
         return cards, rows
 
-    def preview(self, rat_id: str) -> dict:
-        """Build one sample sheet now: {"ok": True, "pages", "length"} or {"ok": False,
-        "error", "question" (its number, if the error is in one), "log"}."""
+    def preview(self, rat_id: str, base_url: str = "http://localhost:8000") -> dict:
+        """Build the sample sheets now: {"ok": True, "pages", "length", and with a tRAT
+        "team_pages", "team_length"} or {"ok": False, "error", "question" (its number in
+        the editor, if the error is in one), "log"}."""
         view = self.rats.get(rat_id)
         rat = view.rat
         sid = new_sheet_id()
+
+        def written(ids: list[str]) -> list[KeyQuestion]:          # the order written, options too
+            return [KeyQuestion(pos, qid, [o.id for o in rat.questions[qid].options])
+                    for pos, qid in enumerate(ids, 1)]
         sheet = KeySheet(sid, qr_payload(sid), Student("preview", "Sample Student", "", "0"), 0,
-                         [KeyQuestion(pos, qid, [o.id for o in rat.questions[qid].options])
-                          for pos, qid in enumerate(rat.irat_questions, 1)])
+                         written(rat.irat_questions))
+        team = view.row["has_trat"] and rat.trat_questions
+        source = render_document(rat, [sheet])
+        if team:                                    # the iRAT sheet, then a team sheet
+            where = base_url.rstrip("/").split("://", 1)[-1] + "/t"
+            card = render_card(rat, TeamCard("1", 0, written(rat.trat_questions)),
+                               "PREVIEW: not a team sheet", "", where)
+            source = ("\\documentclass[11pt]{article}\n\\usepackage{yarats-trat}\n\\begin{document}\n\n"
+                      + render_sheet(rat, sheet) + f"\n{IRAT_END}\n\n" + card + "\n\n\\end{document}\n")
         out = self.folder / "preview"
         out.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=out) as tmp:
             tex = Path(tmp) / "sheet.tex"
-            source = render_document(rat, [sheet])
             tex.write_text(source, encoding="utf-8")
             copy_images(rat, self.images / rat_id, Path(tmp))
             try:
                 pdf = compile_pdf(tex)
             except RuntimeError as e:
-                return {"ok": False, **_latex_error(str(e), source)}
+                order = merged_order(rat.irat_questions, rat.trat_questions, list(rat.questions))
+                return {"ok": False, **_latex_error(str(e), source, rat.irat_questions,
+                                                    rat.trat_questions if team else [], order)}
+            log = tex.with_suffix(".log").read_text(errors="replace")
             shutil.move(str(pdf), self.preview_pdf(rat_id))
-        pages = page_count(self.preview_pdf(rat_id))
-        return {"ok": True, "pages": pages, "length": length_text(pages)}
+        total = page_count(self.preview_pdf(rat_id))
+        if not team:
+            return {"ok": True, "pages": total, "length": length_text(total)}
+        m = re.search(r"YARATS-IRAT-PAGES=(\d+)", log)
+        pages = int(m.group(1)) if m else 1
+        first = pages + 1 if pages % 2 == 0 else pages + 2              # the team sheet starts on a front
+        team_pages = max(1, total - first + 1)
+        return {"ok": True, "pages": pages, "length": length_text(pages), "team_pages": team_pages,
+                "team_length": f"{team_pages} page{'s' if team_pages != 1 else ''}"
+                               + ("" if team_pages <= 2 else f": {(team_pages + 1) // 2} A4 sheets per team")}
 
     def preview_pdf(self, rat_id: str) -> Path:
         return self.folder / "preview" / f"{rat_id}.pdf"
@@ -224,14 +248,23 @@ class Builds:
             self.store.finish_build(build_id, "failed", error=str(e)[-2000:])
 
 
-def _latex_error(message: str, source: str) -> dict:
-    """The first "! ..." line of a LaTeX failure, and which question it is in (from the
-    "l.<line>" LaTeX gives: the questions start at \\begin{iratquestion} in the source)."""
+IRAT_END = r"\typeout{YARATS-IRAT-PAGES=\the\numexpr\value{page}-1\relax}"   # after the sheet's \clearpage
+
+
+def _latex_error(message: str, source: str, irat: list[str], trat: list[str], order: list[str]) -> dict:
+    """The first "! ..." line of a LaTeX failure, and which question it is in, by its
+    number in the editor (`order`): from the "l.<line>" LaTeX gives, counting the
+    \\begin{iratquestion} (the iRAT's questions in order) and then the
+    \\begin{tratquestion} (the tRAT's) up to it."""
     lines = message.splitlines()
     error = next((ln[2:].strip() for ln in lines if ln.startswith("! ")), "LaTeX could not build the sheet")
     m = re.search(r"^l\.(\d+)", message, re.M)
     question = None
     if m:
-        upto = source.splitlines()[:int(m.group(1))]
-        question = sum(ln.lstrip().startswith(r"\begin{iratquestion}") for ln in upto) or None
+        upto = [ln.lstrip() for ln in source.splitlines()[:int(m.group(1))]]
+        on_team = sum(ln.startswith(r"\begin{tratquestion}") for ln in upto)
+        on_irat = sum(ln.startswith(r"\begin{iratquestion}") for ln in upto)
+        qid = (trat[on_team - 1] if on_team and on_team <= len(trat)
+               else irat[on_irat - 1] if on_irat and on_irat <= len(irat) else None)
+        question = order.index(qid) + 1 if qid in order else None
     return {"error": error, "question": question, "log": "\n".join(lines[-12:])}

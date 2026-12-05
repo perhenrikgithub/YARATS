@@ -484,3 +484,29 @@ def test_a_trat_question_is_only_on_the_team_sheets(site):
     fixed = c.get(f"/api/rats/{rat_id}").json()                       # built: where can't change
     moved = dict(fixed, questions=[dict(q, where="both") for q in fixed["questions"]])
     assert c.put(f"/api/rats/{rat_id}", json=moved).status_code == 409
+
+
+@pytest.mark.skipif(not shutil.which("pdflatex"), reason="pdflatex not installed")
+def test_the_preview_has_the_team_sheet_too(site):
+    c, app = site["admin"], site["app"]
+    rat_id = new_rat(c)
+    doc = filled(c.get(f"/api/rats/{rat_id}").json(), 3)
+    doc["questions"][1]["where"] = "trat"                              # question 2: on the team sheet only
+    c.put(f"/api/rats/{rat_id}", json=doc)
+    out = c.post(f"/rats/{rat_id}/preview").json()
+    assert out["ok"] and out["pages"] == 1 and out["team_pages"] == 1 and out["team_length"] == "1 page"
+    assert "one A4 sheet" in out["length"]
+    pdf = app.state.yarats.builds.preview_pdf(rat_id)
+    from yarats.scan.pdf import page_count
+    assert page_count(pdf) == 3                                 # the iRAT sheet, its back, the team sheet
+
+    broken = filled(c.get(f"/api/rats/{rat_id}").json(), 3)            # an error only the team sheet has
+    broken["questions"][1].update(where="trat", text=r"What is $\nosuchmacro{x}$?")
+    c.put(f"/api/rats/{rat_id}", json=broken)
+    out = c.post(f"/rats/{rat_id}/preview").json()
+    assert not out["ok"] and out["question"] == 2                      # its number in the editor
+
+    c.put(f"/api/rats/{rat_id}", json=dict(filled(c.get(f"/api/rats/{rat_id}").json(), 3),
+                                           team_rat={"has": False}))
+    out = c.post(f"/rats/{rat_id}/preview").json()                     # no tRAT: the iRAT sheet alone
+    assert out["ok"] and "team_pages" not in out and page_count(pdf) <= 2

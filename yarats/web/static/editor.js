@@ -506,11 +506,15 @@ class RatEditor {
         q ? h("a", { href: `#q-${q.id}` }, "Go to the question") : null));
       return;
     }
+    const lengths = res.team_length ? `iRAT sheet: ${res.length} · Team sheet: ${res.team_length}` : `Sheet: ${res.length}`;
     out.replaceChildren(h("p", { class: "meta ready" }, h("i", { class: "fa-solid fa-file-pdf", "aria-hidden": "true" }),
-      `Sheet: ${res.length}`));
+      lengths));
     const dialog = document.getElementById("ed-pdf");
     if (!dialog) return;
-    $("#ed-pdf-length", dialog).textContent = res.length;
+    $("#ed-pdf-length", dialog).textContent = lengths;
+    $("#ed-pdf-who", dialog).textContent = res.team_length
+      ? "As LaTeX prints them: the iRAT sheet for “Sample Student”, then the team sheet. Its QR code opens nothing."
+      : "As LaTeX prints it, for “Sample Student”.";
     $("iframe", dialog).src = res.url;
     $("[data-close]", dialog).onclick = () => dialog.close();
     dialog.showModal?.();
