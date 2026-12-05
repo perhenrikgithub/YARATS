@@ -178,7 +178,7 @@ class RatEditor {
         h("span", { class: "track", "aria-hidden": "true" }), d.has_trat ? "The RAT has a tRAT" : "No tRAT: the iRAT only"),
       d.has_trat ? h("p", { class: "fine" }, "Each question is on both, unless you choose iRAT only or tRAT only in its header.") : null,
       d.has_trat ? h("p", { class: "fine" }, "Each team gets a sheet with its QR code, and sheets with the questions "
-        + "only, so they can share two and two.") : null,
+        + "") : null,
       this.mode === "fix" ? h("p", { class: "fine" }, "Decided before the sheets were built.") : null].filter(Boolean));
   }
 

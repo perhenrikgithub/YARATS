@@ -272,3 +272,9 @@ writing JSON files.
   a phone or the live view asks. Opening it again starts the count again.
 - **Load test**: 20 teams scratching while a TA uploads a 60-page scan; nothing slowed
   down that a phone would notice (numbers in [trat-plan.md](trat-plan.md)).
+- **Formulas can't reach the server's files** (2026-12-06): pdflatex would `\input` any
+  file it can read (TeX Live's `openin_any` doesn't stop absolute paths), so a question
+  author could print, say, the session key on a preview. Formulas now take only an
+  allowlist of commands (`yarats/math_commands.py`: KaTeX's, without those that program
+  TeX); anything else is printed as text and listed as a problem in the editor. Image
+  names and the team sheets' link are checked before they go into LaTeX.
