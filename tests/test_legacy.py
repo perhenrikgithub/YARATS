@@ -41,7 +41,7 @@ Which statement is \emph{true}?
 
 
 def test_the_legacy_format_reads_as_markdown():
-    assert is_legacy(LEGACY) and not is_legacy("# RAT 1\n## 1\nQ\n- [x] a\n- [ ] b\n")
+    assert is_legacy(LEGACY) and not is_legacy("rat_number: 1\n---\n## Q\n- [x] a\n- [ ] b\n")
     got = from_markdown(convert(LEGACY))
     assert (got.number, got.topic, got.warnings) == (4, "State Machines", [])
     q1, q2, q3 = got.questions
@@ -111,7 +111,7 @@ def test_a_courses_rats_export_and_import_into_another_course(site):  # noqa: F8
     c, store = site["admin"], site["store"]
     data = _zip({"questions.txt": LEGACY, "figures/stm-4.pdf": _pdf()})
     c.post(f"/courses/{COURSE}/rats/import", files=[("files", ("rat4.zip", data, "application/zip"))])
-    two = "# RAT 2 · Two\n## 1\nQ\n- [x] a\n- [ ] b\n".encode()
+    two = b"name: Two\nrat_number: 2\n---\n## Q\n- [x] a\n- [ ] b\n"
     c.post(f"/courses/{COURSE}/rats/import", files=[("files", ("x.md", two, "text/markdown"))])
     assert "Download all RATs (.zip)" in c.get(f"/courses/{COURSE}").text
     z = c.get(f"/courses/{COURSE}/rats.zip")

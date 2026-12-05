@@ -57,7 +57,7 @@
       <a class="btn" href="/courses/{{ course.id }}/scores"><i class="fa-solid fa-table" aria-hidden="true"></i>See the scores</a>
       {% if scores.any %}<a class="btn" href="/courses/{{ course.id }}/scores.csv" download>
         <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download scores (CSV)</a>
-      {% else %}<span class="tip" tabindex="0" data-tip="No finished sheets yet: there is nothing to download.">
+      {% else %}<span class="tip" tabindex="0" data-tip="No finished sheets yet. There is nothing to download.">
         <button class="btn" type="button" disabled><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>Download
           scores (CSV)</button></span>{% endif %}
     </div>
@@ -73,8 +73,8 @@
     {% if role == 'admin' %}
     <div class="actions">
       <form method="post" action="/courses/{{ course.id }}/rats/new"><input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn primary" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i>New RAT</button></form>
-      <a class="btn" href="/courses/{{ course.id }}/rats/copy" title="A RAT from another course or semester (or this one), archived ones too">
+        <button class="btn primary" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i>Make new RAT in editor</button></form>
+      <a class="btn" href="/courses/{{ course.id }}/rats/copy" title="A RAT from another course or semester">
         <i class="fa-solid fa-copy" aria-hidden="true"></i>Copy from another course</a>
       <form method="post" action="/courses/{{ course.id }}/rats/import" enctype="multipart/form-data" class="importmd">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -86,12 +86,6 @@
     </div>
     {% endif %}
   </div>
-  {% if role == 'admin' %}
-  <p class="fine"><i>Import</i> takes .md files with their images, or .zip files, several at once: each .md becomes a
-    draft. A .txt in Frank's legacy format is converted, and PDF figures become images. Writing from scratch? Start from
-    <a href="/courses/{{ course.id }}/rats/template.md" download>the Markdown template</a>.
-    <a href="/help/markdown">The syntax and the .zip layout</a>.</p>
-  {% endif %}
 
   {% if cards %}
   <ul class="list actionlist ratlist">
@@ -109,7 +103,7 @@
   {% endfor %}
   </ul>
   {% else %}
-  <p class="meta">No RATs yet. {{ 'Make one with New RAT, copy one, or import one above.' if role == 'admin'
+  <p class="meta">No RATs yet. {{ 'Make one in the editor, copy one, or import one above.' if role == 'admin'
     else "The course's admin writes the RATs. They show here, and can be scanned once their sheets are printed." }}</p>
   {% endif %}
 

@@ -2,11 +2,7 @@
 {% block title %}Accounts{% endblock %}
 {% block content %}
 <div class="pagehead"><div>
-  <h1>Accounts</h1>
-  <p class="meta">Everyone who can sign in, and their role on each course. One account can work on several courses, with
-    a role on each. People are added to and removed from a course on its <i>Staff</i> page. An account is deleted when
-    it is left without a course (taken off its last one, or that course archived or deleted): adding the person
-    again makes a new account.</p></div>
+  <h1>Accounts</h1></div>
 </div>
 <ul class="list actionlist accounts">
 {% for u in users %}{% set mine = roles.get(u.id, []) %}

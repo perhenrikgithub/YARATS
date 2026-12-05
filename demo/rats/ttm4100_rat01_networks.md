@@ -1,9 +1,9 @@
 <!-- Demo: TTM4100 RAT 1, a clean quiz (math, code, notes for the authors). -->
-# RAT 1 · Computer networks
+name: Computer networks
 date: 2026-11-12
-
-## 1
-Which layer of the TCP/IP model is responsible for **end-to-end** delivery between processes?
+rat_number: 1
+---
+## Which layer of the TCP/IP model is responsible for **end-to-end** delivery between processes?
 
 - [ ] Network layer
 - [x] Transport layer
@@ -12,16 +12,14 @@ Which layer of the TCP/IP model is responsible for **end-to-end** delivery betwe
 
 > Kurose & Ross, chapter 3.1.
 
-## 2
-A sender transmits $L = 8000$ bits on a link with rate $R = 1$ Mbit/s. The transmission delay $L/R$ is
+## A sender transmits $L = 8000$ bits on a link with rate $R = 1$ Mbit/s. The transmission delay $L/R$ is
 
 - [ ] $0.8$ ms
 - [x] $8$ ms
 - [ ] $80$ ms
 - [ ] $8$ s
 
-## 3
-Which port does *HTTPS* use by default?
+## Which port does *HTTPS* use by default?
 
 - [ ] `80`
 - [x] `443`
@@ -29,23 +27,20 @@ Which port does *HTTPS* use by default?
 - [ ] `21`
 - [ ] `25`
 
-## 4
-UDP is
+## UDP is
 
 - [x] connectionless
 - [ ] connection-oriented
 - [ ] a link layer protocol
 
-## 5
-TCP's three-way handshake opens a connection with which segments, in order?
+## TCP's three-way handshake opens a connection with which segments, in order?
 
 - [x] SYN, SYN-ACK, ACK
 - [ ] SYN, ACK, FIN
 - [ ] ACK, SYN, SYN-ACK
 - [ ] SYN, FIN, ACK
 
-## 6
-How many hosts can an IPv4 subnet with prefix `/24` address?
+## How many hosts can an IPv4 subnet with prefix `/24` address?
 Leave out the network and broadcast addresses.
 
 - [ ] $256$
@@ -53,8 +48,7 @@ Leave out the network and broadcast addresses.
 - [ ] $255$
 - [ ] $2^{24}$
 
-## 7
-A stop-and-wait sender has utilization
+## A stop-and-wait sender has utilization
 $$U = \frac{L/R}{\mathrm{RTT} + L/R}$$
 With $L/R = 8$ ms and $\mathrm{RTT} = 30$ ms, $U$ is about
 
@@ -65,8 +59,7 @@ With $L/R = 8$ ms and $\mathrm{RTT} = 30$ ms, $U$ is about
 
 > 8 / (30 + 8) = 0.21
 
-## 8
-DNS translates host names into IP addresses.
+## DNS translates host names into IP addresses.
 
 - [x] True
 - [ ] False

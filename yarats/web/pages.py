@@ -7,7 +7,8 @@
     /review/<sheet id>        one sheet; the flagged ones one after another
     /help                     how to use the site (who can do what)
     /help/scanning            how to scan on the printers
-    /help/markdown            the Markdown syntax for RATs (admins: those who write RATs)
+    /help/markdown            drafting RATs in a text editor: the Markdown syntax (admins:
+                              those who write RATs); /help/markdown/template.md
 
 Forms post here for uploads, Give 0 (one, or all) / Mark manually (a sheet that never came in),
 assigning a page nobody could identify, and closing a RAT (admins and TAs, once its
@@ -22,6 +23,7 @@ import io
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
+from ..ratmd import template
 from .auth import csrf_protect, require_course, require_user, role_in
 from .context import Context, ctx
 from .db import now
@@ -112,9 +114,11 @@ def help_page(request: Request):
     roles = c.store.roles(user["id"])
     courses = {co["id"]: co for co in c.store.courses()}
     mine = set(roles.values()) | ({"admin", "site"} if user["site_admin"] else set())
-    my_courses = [{"code": courses[cid]["code"], "semester": courses[cid]["semester"], "role": role}
-                  for cid, role in sorted(roles.items()) if cid in courses]
-    return page(request, c, "help.html", mine=mine, my_courses=my_courses,
+    my_courses = [{"id": cid, "code": courses[cid]["code"], "semester": courses[cid]["semester"],
+                   "role": role} for cid, role in sorted(roles.items()) if cid in courses]
+    live = [co for co in my_courses if not courses[co["id"]]["archived_at"]]
+    course_url = f"/courses/{live[0]['id']}" if len(live) == 1 else "/"     # "the course page" links here
+    return page(request, c, "help.html", mine=mine, my_courses=my_courses, course_url=course_url,
                 role_names={"ta": "TA", "admin": "Admin", "site": "Site admin"})
 
 
@@ -124,14 +128,26 @@ def scanning_help(request: Request):
     return page(request, ctx(request), "help_scanning.html")
 
 
-@router.get("/help/markdown", response_class=HTMLResponse)
-def help_markdown(request: Request):
-    """For those who write RATs: admins of a course, and site admins."""
+def _writer(request: Request):
+    """Those who write RATs: admins of a course, and site admins (others get a 404)."""
     user = require_user(request)
     c = ctx(request)
     if not user["site_admin"] and "admin" not in c.store.roles(user["id"]).values():
         raise HTTPException(404, "Not found")
-    return page(request, c, "help_markdown.html")
+    return c
+
+
+@router.get("/help/markdown", response_class=HTMLResponse)
+def help_markdown(request: Request):
+    return page(request, _writer(request), "help_markdown.html")
+
+
+@router.get("/help/markdown/template.md")
+def help_markdown_template(request: Request):
+    """The Markdown template without a course (the course page has one with the course's name)."""
+    _writer(request)
+    return Response(template(), media_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="rat.md"'})
 
 
 # ---- a RAT ---------------------------------------------------------------------

@@ -79,7 +79,7 @@ def test_removing_someone_from_their_last_course_deletes_the_account(site):
     boss = TestClient(site["app"])
     sign_in(boss, "boss@example.org")
     page = boss.get("/courses/a-2026h/staff").text
-    assert "their account is deleted too" in page and "keep their account" in page    # Tina; Tor
+    assert "so their account is deleted." in page and "keep their account" in page    # Tina; Tor
     r = boss.post(f"/courses/a-2026h/staff/{u['tor']}", data={"role": "remove"}, follow_redirects=False)
     assert r.status_code == 303 and store.user(u["tor"])["active"]                     # still on B
     r = boss.post(f"/courses/a-2026h/staff/{u['tina']}", data={"role": "remove"})

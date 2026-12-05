@@ -41,8 +41,7 @@
 <section id="scan" class="card scansection">
   <h2>Scan and review</h2>
   {% if view.state == "printed" and not scanning and not downloads %}
-    <p class="meta">After class: scan the Individual RAT sheets and upload them here. The upload opens once the sheets'
-      PDF has been downloaded for printing.</p>
+    <p class="meta">After class: scan the Individual RAT sheets and upload them.</p>
   {% elif view.state == "printed" and not scanning %}
     {% set compact = true %}{% include "_upload.html" %}
   {% else %}

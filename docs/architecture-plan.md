@@ -217,3 +217,46 @@ writing JSON files.
   every scratch, refuses a stale one, and shows each phone the others' scratches.
 - **A student who sat with another team**: no team change per RAT; staff set that
   student's tRAT score by hand, logged.
+
+## Decided on 2026-12-02
+
+- **Totals in YARATS** (this replaces "weighting in Canvas" above): each RAT's total is
+  iRAT and tRAT weighted per course (30 % tRAT unless an admin changes it), and a
+  student's total is the average of their RATs, or of only their best n (a course
+  setting, under the scores page's cogwheel). The CSV has the total first, then
+  each RAT's iRAT, tRAT and total.
+- **Give 0** is one mark for a sheet that never came in: 0 on the iRAT and the tRAT
+  (Absent and Sheet missing were merged); a tRAT score can be set by hand.
+
+## Backlog
+
+- **Results by e-mail** (assessed 2026-12-02, not started): after a RAT is closed, an
+  admin sends each student their iRAT and tRAT score and the RAT's total, with a
+  course contact for questions. To `<login>@stud.ntnu.no` (the login is already in
+  the roster), from an NTNU mailbox IT creates (e.g. yarats@ntnu.no), through NTNU's
+  Microsoft 365: an internal SMTP relay that allows the server's IP, or the
+  Microsoft Graph sendMail API with an app limited to that one mailbox. Not an
+  outside mail service (data processor agreement, ntnu.no's sender checks), and not
+  SMTP with a mailbox password (being phased out by Microsoft). In the site: Send
+  results on a closed RAT's page (preview, confirm), a log of what was sent to whom,
+  corrections only to those whose score changed, a rate limit (Exchange Online
+  allows about 30 messages a minute). Ask IT together with the VM; check with the
+  department how scores sent by e-mail are registered as processing of personal
+  data. First: whether Canvas (scores posted in the gradebook notify students) is
+  enough.
+- **A tRAT timer** (2026-12-05): an optional time limit set when the tRAT is opened.
+  The live view counts up from the opening (the time used); each team's phone counts
+  down to the limit and stays at 00:00 when it runs out. Closing when the time is up
+  (auto-close) is a setting, off by default: the staff close the tRAT themselves.
+  With no limit, the phones show no countdown.
+- **More team sheets per team** (2026-12-05): with six in a team, one sheet of
+  questions is cramped. The PDF gets extra sheets per team with the questions only
+  (no QR code or instructions); the first sheet stays as now. The number of extra
+  sheets is a RAT setting the admin can change, by default ceil(team size / 2), so
+  that two share each (6 in a team: 3 question sheets besides the QR sheet).
+- **A tRAT that differs from the iRAT** (2026-12-05): usually the same questions, but
+  some may be left out and others added. The RAT file already has its own tRAT list
+  (`trat.questions`; `null` means the iRAT's), but the editor and the Markdown format
+  always use the iRAT's. To do: per question in the editor, iRAT and tRAT / iRAT only /
+  tRAT only, and the same in Markdown (e.g. a marker on the `##` line), kept in
+  export and import; the tRAT's scoring and sheets already follow its own list.

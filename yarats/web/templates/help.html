@@ -11,8 +11,7 @@
 <article class="helpmain">
 <header class="card helphead">
   <h1>Using YARATS</h1>
-  <p>Roles are per course. Each task says who can do it, and <span class="rolechip mine">highlighted</span> is you.</p>
-  <p class="meta"><b>You:</b>
+  <p class="meta"><b>You are:</b>
     {% if user.site_admin %}site admin (admin on every course){% endif %}
     {% for co in my_courses %}{{ ", " if not loop.first or user.site_admin }}{{ role_names[co.role] }} on {{ co.code }} {{ co.semester }}{% endfor %}
     {% if not user.site_admin and not my_courses %}not on any course yet. A course's admin adds you.{% endif %}</p>
@@ -26,10 +25,10 @@
     {% for task, ta, admin, site in [
       ("Upload scans, review sheets, handle missing sheets", 1, 1, 1),
       ("Print sheets and download scores", 1, 1, 1),
+      ("Close a RAT", 1, 1, 1),
       ("Write, copy, import and build RATs", 0, 1, 1),
       ("Fix a RAT's text and adjust its scoring", 0, 1, 1),
       ("Upload the roster, add and remove TAs", 0, 1, 1),
-      ("Close a RAT", 1, 1, 1),
       ("Create a course, archive a course", 0, 1, 1),
       ("Make or remove admins, delete a course", 0, 0, 1),
     ] %}
@@ -40,75 +39,68 @@
 </section>
 
 <section id="flow">
-  <h2>What to do, and how often</h2>
+  <h2>What to do</h2>
   <div class="scope course">
-    <h3 class="scopehead"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>For each course, at the start</h3>
+    <h3 class="scopehead"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Creating the course</h3>
     <ol class="steps">
-      {% call step("Students and teams", ["admin"]) %}Upload the group roster from Canvas under <i>Students</i> (People ›
-        Groups › Import › Download Course Roster CSV). Upload it again when the teams change.{% endcall %}
-      {% call step("Staff", ["admin"]) %}Add the TAs under <i>Staff</i>. Someone new gets a link for setting a
-        password.{% endcall %}
+      {% call step("The course", ["admin"]) %}<b>Create a course</b> on the <a href="/">Courses</a> page. It then
+        has its own course page{% if course_url != "/" %} (<a href="{{ course_url }}">yours</a>){% endif %}, where
+        everything below is done.{% endcall %}
+      {% call step("Students and teams", ["admin"]) %}Upload the group roster from Canvas. Upload it again if the
+        teams or roster change.{% endcall %}
+      {% call step("Staff", ["admin"]) %}Add the TAs under <i>Staff</i>. A link for setting a password is created
+        which you can send to them.{% endcall %}
     </ol>
 
     <div class="scope rat">
       <h3 class="scopehead"><i class="fa-solid fa-file-lines" aria-hidden="true"></i>For each RAT</h3>
       <ol class="steps">
-        {% call step("1. Write", ["admin"]) %}<b>New RAT</b>, <b>Copy from another course</b> or <b>Import .md / .zip</b> on the course
-          page{% if user.site_admin or "admin" in user_roles.values() %} (<a href="/help/markdown">RATs in Markdown</a>){% endif %}. The editor saves as you type. On the RAT's page, decide
-          whether it has a Team RAT (tRAT) as well as the Individual RAT (iRAT): it does unless you click <i>No tRAT
-          for this RAT</i>.{% endcall %}
+        {% call step("1. Draft the RAT", ["admin"]) %}Create the RAT with the editor by clicking <b>New RAT</b> (or
+          copy from another course or import .md / .zip) from the <a href="{{ course_url }}">course page</a>. The
+          editor saves as you type. You may choose to exclude the Team RAT (tRAT) if you want only the Individual
+          RAT (iRAT).{% endcall %}
         {% call step("2. Finalize", ["admin"]) %}Fix the problems the editor lists, look at <b>Preview sheet</b>, then
-          <b>Finalize</b>. This ends the draft and locks the questions: every student gets a personal sheet with the
-          questions shuffled, and with a tRAT, each team a team sheet with a QR code. The PDF goes team by team: the
-          team's sheet, then its students' sheets. Until a sheet is scanned, <b>Back to draft</b> or <b>Delete this
-          RAT</b> at the bottom of its page undoes it.{% endcall %}
-        {% call step("3. Print", ["ta", "admin"]) %}Download the PDF and print it two-sided in black and white. The page
-          then says who downloaded it, and when, so nobody prints it twice.{% endcall %}
-        {% call step("4. In class", ["ta", "admin"]) %}The Individual RAT on paper, sheets handed out by name. Then the
-          Team RAT: hand out the team sheets and <b>Open the tRAT</b>. A team scans its QR code and scratches on a phone; several
-          phones may follow the same card. The <b>Live view</b> shows every team's card; <i>Void a scratch</i> undoes
-          a mis-tap. <b>Close the tRAT</b> when time is up, or <b>Cancel the tRAT</b> if it can't be held: then each
-          student's iRAT score counts for it (100 % iRAT). A closed tRAT can't be cancelled; leave the RAT out of the
-          scores instead.{% endcall %}
-        {% call step("5. Scan", ["ta", "admin"]) %}Scan the iRAT sheets at 300 dpi in grayscale (<a
-          href="/help/scanning">how to scan</a>) and drop the PDF on <b>Upload scans</b>, on the RAT's page (once its
-          PDF has been downloaded) or the course page. Order and orientation don't matter.{% endcall %}
+          <b>Build sheets</b>. This ends the draft and locks the questions. It creates the PDF. Each student gets a
+          personal sheet with the questions shuffled, and with a tRAT, each team a team sheet with a QR code. Until
+          a sheet is scanned or the tRAT is started, <b>Back to draft</b> gets you back to the draft.{% endcall %}
+        {% call step("3. Print", ["ta", "admin"]) %}Download the PDF and print it two-sided in black and
+          white.{% endcall %}
+        {% call step("4. In class", ["ta", "admin"]) %}Have the RAT in class. If you are doing a Team RAT, it needs to
+          be opened by a TA or admin. This can be done on the RAT's page, by clicking <b>Open the tRAT</b>. You can
+          see the live view of the tRAT, and close it when time is up. If the tRAT can't be held, you can cancel it,
+          and each student's iRAT score counts for it (100 % iRAT).{% endcall %}
+        {% call step("5. Scan", ["ta", "admin"]) %}Scan the iRAT sheets at 300 dpi in grayscale (full tutorial
+          here: <a href="/help/scanning">how to scan</a>) and drop the PDF on <b>Upload scans</b>, on the RAT's page
+          (once its PDF has been downloaded) or the course page. Order and orientation don't matter.{% endcall %}
       </ol>
 
       <div class="scope sheet">
         <h3 class="scopehead"><i class="fa-solid fa-file" aria-hidden="true"></i>For each sheet that needs a look</h3>
         <ol class="steps">
-          {% call step("6. Review flagged sheets", ["ta", "admin"]) %}<b>Start review</b> opens the first flagged sheet:
-            answer what is on the paper and <b>Accept</b>. Several TAs can review at once.{% endcall %}
-          {% call step("Students without a sheet", ["ta", "admin"]) %}They are under <i>Not scanned</i>. <b>Give 0</b>
-            (0 on the iRAT and the tRAT), or <b>Mark manually</b> to enter a score or the answers.{% endcall %}
-          {% call step("Someone with another team", ["ta", "admin"]) %}In the tRAT's live view, under <i>Students</i>,
-            set that student's tRAT score by hand, with why. It is logged.{% endcall %}
+          {% call step("6. Review flagged sheets", ["ta", "admin"]) %}<b>Start review</b> opens the first flagged
+            sheet: answer what is on the paper and <b>Accept</b>.{% endcall %}
+          {% call step("Students without a sheet", ["ta", "admin"]) %}They are under <i>Not scanned</i>. You can
+            <b>Give 0</b>, or <b>Mark manually</b> to enter a score.{% endcall %}
         </ol>
       </div>
 
       <ol class="steps">
-        {% call step("Scores to Canvas", ["ta", "admin"]) %}On the course page, <b>Scores</b> has every RAT in one table
-          and one CSV: each RAT's cell has its iRAT, its tRAT and its total (70 % iRAT and 30 % tRAT unless an admin
-          changes it; without a tRAT, or with it cancelled, 100 % iRAT), and each student's total comes first: the
-          average of their RATs, or of only their best few. An admin sets both with the cogwheel on the scores
-          page. A RAT is in the totals and the CSV once it is ready (every sheet finished, the tRAT closed); the
-          table greys out the others and says why. An admin can leave a RAT out by hand. Turning the CSV into Canvas's
-          import file is still done outside the site.{% endcall %}
-        {% call step("If a question was unclear", ["admin"]) %}In the editor, <b>Scoring</b> can accept more options or
-          drop the question. Every score is recomputed, so download the CSV again.{% endcall %}
-        {% call step("7. Close", ["ta", "admin"]) %}<b>Close this RAT</b> when the scores are final (it can be clicked
-          once every sheet is finished and the tRAT closed). The scan images are deleted and the scores stay. Keep the
-          paper sheets until the semester is over.{% endcall %}
+        {% call step("Scores to Canvas", ["ta", "admin"]) %}On the course page, <b>Scores</b> has every RAT in one
+          table and can be downloaded as a CSV.{% endcall %}
+        {% call step("If a question was unclear", ["admin"]) %}You can change the scoring by clicking <b>Questions
+          and scoring</b> on the RAT's page. You can change the scoring to accept more options as correct or drop
+          the question. Every score is recomputed, so download the CSV again. This can be done if a question was
+          unclear, or if a typo was found after printing.{% endcall %}
+        {% call step("7. Close", ["ta", "admin"]) %}<b>Close this RAT</b> when the scores are final. The scan images
+          are deleted and the scores stay. Keep the paper sheets until the semester is over as
+          receipts.{% endcall %}
       </ol>
     </div>
 
     <h3 class="scopehead"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>For each course, at the end</h3>
     <ol class="steps">
-      {% call step("Archive", ["admin"]) %}The cogwheel on the course page, <i>End the course</i>. The questions are kept for later
-        courses, and the students' data is deleted a day later. Its TAs lose access, and the account of someone with no
-        other course is deleted (adding them to a course later makes a new one). One account can work on several
-        courses, with a role on each.{% endcall %}
+      {% call step("Archive", ["admin"]) %}The cogwheel on the course page, <i>Archive</i>. The questions are kept
+        for later courses, and the students' data is deleted a day later. Its TAs lose access.{% endcall %}
     </ol>
   </div>
 </section>
@@ -123,15 +115,19 @@
 
 <section id="trouble" class="card">
   <h2>Problems</h2>
-  <details><summary>“No sheets of this course”</summary>
-    <p>The PDF is from another course, or the sheets were printed before the RAT went back to draft and was finalized
-      again. A new build gives new sheet ids.</p></details>
-  <details><summary>A page “couldn't be read”</summary>
-    <p>Under <i>Couldn't read</i> on the RAT's page, pick whose sheet it is.</p></details>
   <details><summary>A typo found after printing</summary>
     <p>An admin fixes it in the editor, and the change is logged. Sheets already printed keep the old text.</p></details>
   <details><summary>A forgotten password</summary>
     <p>A course admin makes a new link on the <i>Staff</i> page.</p></details>
+  <details><summary>A student joined after the sheets were printed</summary>
+    <p>Upload the roster again, then click <b>Build sheets for the students without one</b> on the RAT's page.
+      Their sheets are added, and the others stay as they are.</p></details>
+  <details><summary>A team's QR code shows no card</summary>
+    <p>The tRAT isn't open yet. Click <b>Open the tRAT</b> on the RAT's page once the Individual RAT is
+      done.</p></details>
+  <details><summary>A team scratched the wrong option by mistake</summary>
+    <p>In the tRAT's live view, <i>Void a scratch</i> under the team's card undoes it, with why. It is
+      logged.</p></details>
 </section>
 </article>
 {% endblock %}

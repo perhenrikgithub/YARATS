@@ -33,7 +33,7 @@
           <i class="fa-solid fa-key" aria-hidden="true"></i>New password link</button></form>
       {% if me.site_admin or s.role == 'ta' %}
       <form method="post" action="/courses/{{ course.id }}/staff/{{ s.id }}"
-            data-confirm="Remove {{ s.name }} from {{ course.code }} {{ course.semester }}? {{ 'They work on no other course, so their account is deleted too: adding them again makes a new one.' if (staff_courses.get(s.id, 0) <= 1 and not s.site_admin) else 'They keep their account for their other courses.' }}">
+            data-confirm="Remove {{ s.name }} from {{ course.code }} {{ course.semester }}? {{ 'They work on no other course, so their account is deleted.' if (staff_courses.get(s.id, 0) <= 1 and not s.site_admin) else 'They keep their account for their other courses.' }}">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="role" value="remove">
         <button class="btn small bad-text" type="submit" aria-label="Remove {{ s.name }} from the course" title="Remove from the course">
           <i class="fa-solid fa-user-xmark" aria-hidden="true"></i>Remove</button></form>
@@ -67,7 +67,7 @@
   <dl>
     <dt><span class="badge muted">TA</span></dt>
     <dd>Prints the sheets, runs the Team RAT in class, uploads scans, reviews flagged sheets, gives 0 or a score to
-      students without a sheet, closes RATs and downloads the scores. Sees the staff, but doesn't change it.</dd>
+      students without a sheet, closes RATs and downloads the scores. Can see the staff, but not do anything to change it.</dd>
     <dt><span class="badge info">Admin</span></dt>
     <dd>The course responsible. Everything a TA can do, and also adds and removes TAs, makes new password links,
       uploads the student roster, writes and finalizes RATs, sets the scores' weighting, and creates and archives

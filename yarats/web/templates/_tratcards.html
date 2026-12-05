@@ -21,7 +21,7 @@
       <form method="post" action="/rats/{{ view.id }}/trat/void"
             onsubmit="return confirm('Void this scratch? It no longer counts, and the team may scratch that letter again.')">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <small class="meta">A mis-tap you saw: it no longer counts, and the team may scratch that letter again.</small>
+        <small class="meta">For a mis-tap you saw. The scratch no longer counts, and the team may scratch that letter again.</small>
         <select name="scratch" required>{% for r in k.rows %}{% for s in r.scratches if not s.void_at %}<option value="{{ s.id }}">Question {{ r.n }}: {{ s.letter }} ({{ 'right' if s.right else 'wrong' }})</option>{% endfor %}{% endfor %}</select>
         <input name="reason" placeholder="Why?" required>
         <button class="btn small" type="submit">Void</button>

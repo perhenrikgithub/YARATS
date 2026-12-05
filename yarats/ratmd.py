@@ -1,10 +1,10 @@
 """RATs as Markdown: reading a .md file into the editor's shape, and writing one back.
 
-    # RAT 4 · Transport layer
+    name: Transport layer
     date: 2027-02-10
-
-    ## 1
-    Which layer is responsible for end-to-end delivery between processes?
+    rat_number: 4
+    ---
+    ## Which layer is responsible for end-to-end delivery between processes?
 
     ![](figures/layers.png)
 
@@ -14,17 +14,19 @@
 
     > A note for the staff: never printed.
 
-- `# RAT <number> · <topic>` first; `date: YYYY-MM-DD` below it (optional).
-- `##` starts a question; what follows it on the line is ignored (the order counts).
-- The question's text is its lines up to the options, line breaks kept. Math and
-  **bold**, *italic*, `code` as in the editor.
+- The top part, up to `---`: `name:` (the topic), `date: YYYY-MM-DD` and
+  `rat_number:`, each optional. Without a number (or with one the course has already)
+  the RAT gets the next free one. A `---` before them is fine too (YAML front matter).
+- `## ` starts a question, and the rest of the line is its text. Lines below it, up to
+  the options, continue the text (line breaks kept). Questions aren't numbered: the
+  order counts. Math and **bold**, *italic*, `code` as in the editor.
 - Options are a task list, `- [x]` for the correct one and `- [ ]` for the others.
   A line indented by two or more spaces continues the option above it.
 - Lines starting with `>` are the question's note.
 - One image per question: `![](file)` on a line of its own. It is printed as wide as
   the column (a `{width=…}` after it is ignored).
 - `<!-- ... -->` is a comment. A text line that would read as something else starts
-  with a backslash: `\\# not a heading`, `\\- [x] not an option`, `\\> not a note`.
+  with a backslash: `\\## not a question`, `\\- [x] not an option`, `\\> not a note`.
 
 Anything not understood is reported with its line number and the rest is read.
 The scoring adjustments made after a RAT (accepted options, questions that don't
@@ -40,12 +42,13 @@ from .ratfile import MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS
 MAX_TEXT = 5000
 DEFAULT_OPTIONS = 4
 
-TITLE = re.compile(r"^#(?!#)\s*(.*?)\s*#*\s*$")
-QUESTION = re.compile(r"^##(?!#)")
+QUESTION = re.compile(r"^##(?!#)\s?(.*)$")
+RULE = re.compile(r"^---+\s*$")
 OPTION = re.compile(r"^ {0,3}-\s+\[([ xX])\](?:\s(.*))?$")
 NOTE = re.compile(r"^ {0,3}>\s?(.*)$")
 IMAGE = re.compile(r"^\s*!\[[^\]]*\]\(\s*<?([^)<>\s]+)>?\s*\)\s*(?:\{[^}]*\})?\s*$")
-FIELD = re.compile(r"^([A-Za-z]+)\s*:\s*(.*?)\s*$")
+FIELD = re.compile(r"^([A-Za-z_]+)\s*:\s*(.*?)\s*$")
+FIELDS = ("name", "date", "rat_number")
 ESCAPED = re.compile(r"^\\(?=\\*\s*[#>!-])")          # one backslash off: \# -> #, \\# -> \#
 NEEDS_ESCAPE = re.compile(r"^\s*(#|>|-\s+\[[ xX]\]|!\[)")
 
@@ -99,27 +102,51 @@ def _cut(text: str, what: str, warn) -> str:
     return text
 
 
+def _unquote(value: str) -> str:
+    return value[1:-1] if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'" else value
+
+
+def top_fields(text: str) -> dict[str, tuple[int, str]]:
+    """The top part's fields, before the first question: {name: (line no, value)}."""
+    out: dict[str, tuple[int, str]] = {}
+    for no, line in enumerate(text.split("\n"), 1):
+        if QUESTION.match(line):
+            break
+        if (m := FIELD.match(line)) and m.group(1).lower() in FIELDS:
+            out.setdefault(m.group(1).lower(), (no, _unquote(m.group(2)).strip()))
+    return out
+
+
+def wanted_number(text: str) -> int | None:
+    """The `rat_number:` of a .md, if it has a good one."""
+    value = top_fields(_uncomment(text)).get("rat_number", (0, ""))[1]
+    return int(value) if value.isdigit() and 0 < int(value) < 1000 else None
+
+
 def from_markdown(text: str) -> Imported:
-    text = _uncomment(text.lstrip("﻿").replace("\r\n", "\n").replace("\r", "\n"))
+    text = _uncomment(text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n"))
     warnings: list[str] = []
     number, topic, date = None, "", ""
     blocks: list[tuple[int, list[tuple[int, str]]]] = []      # (line of ##, [(line no, line)])
-    seen_title = False
     for no, line in enumerate(text.split("\n"), 1):
-        if QUESTION.match(line):
-            blocks.append((no, []))
+        if (m := QUESTION.match(line)):
+            blocks.append((no, [(no, m.group(1).strip())]))
         elif blocks:
             blocks[-1][1].append((no, line))
-        elif not line.strip():
+        elif not line.strip() or RULE.match(line):
             continue
-        elif (m := TITLE.match(line)) and not seen_title:
-            number, topic = split_title(m.group(1))
-            seen_title = True
-        elif (m := FIELD.match(line)) and m.group(1).lower() == "date":
-            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", m.group(2)):
-                date = m.group(2)
-            else:
+        elif (m := FIELD.match(line)) and m.group(1).lower() in FIELDS:
+            key, value = m.group(1).lower(), _unquote(m.group(2)).strip()
+            if key == "name":
+                topic = value
+            elif key == "date" and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                date = value
+            elif key == "date":
                 warnings.append(f"Line {no}: the date must be YYYY-MM-DD, so it is left out")
+            elif value.isdigit() and 0 < int(value) < 1000:
+                number = int(value)
+            elif value:
+                warnings.append(f"Line {no}: rat_number must be a whole number, so it is left out")
         else:
             warnings.append(f"Line {no}: not understood before the first question (## starts one), "
                             "so it is ignored")
@@ -141,6 +168,8 @@ def _question(n: int, start: int, lines: list[tuple[int, str]], warnings: list[s
     note: list[str] = []
     options: list[tuple[bool, list[str]]] = []
     image = None
+    (_, heading), *lines = lines
+    text.append(heading)
     for no, line in lines:
         if (m := NOTE.match(line)):
             note.append(m.group(1).rstrip())
@@ -193,12 +222,16 @@ def _escape(line: str) -> str:
 def to_markdown(number: int | None, topic: str, date: str | None, questions: list[dict],
                 image_path=lambda name: name) -> str:
     """The editor's shape as Markdown; `image_path(name)` is how an image is referred to."""
-    out = [f"# {title_of(number, topic)}"]
+    out = [f"name: {topic.strip()}".rstrip()]
     if date:
         out.append(f"date: {date}")
-    for n, q in enumerate(questions, 1):
-        out += ["", f"## {n}"]
-        out += [_escape(line) for line in (q.get("text") or "").split("\n")]
+    if number:
+        out.append(f"rat_number: {number}")
+    out.append("---")
+    for n, q in enumerate(questions):
+        first, *rest = (q.get("text") or "").strip("\n").split("\n")
+        out += [""] * (n > 0) + [f"## {first.strip()}".rstrip()]
+        out += [_escape(line) for line in rest]
         if q.get("image"):
             out += ["", f"![]({image_path(q['image'])})"]
         out.append("")
@@ -212,24 +245,25 @@ def to_markdown(number: int | None, topic: str, date: str | None, questions: lis
     return "\n".join(out) + "\n"
 
 
-def template(number: int | None, course: str = "") -> str:
+def template(course: str = "") -> str:
     """A starting point for writing a RAT in a text editor: the syntax in comments, two questions."""
     return f"""<!--
-  {course + ": " if course else ""}a RAT to fill in and import (Import .md on the course page).
-  Comments like this one are ignored. The whole syntax: /help/markdown in the site.
+  {course + ": " if course else ""}a RAT to fill in and import (Import .md / .zip on the course page).
+  Comments like this one are ignored. The whole syntax: Help › Drafting RATs in a text editor.
 
-  - The first line is the title: RAT <number> · <topic>. date: is optional.
-  - ## starts a question; the order doesn't matter, every sheet is shuffled.
+  - The top part, up to ---: name: is the RAT's name, date: is optional.
+    rat_number: is optional too: leave it out and the RAT gets the next free number.
+  - ## starts a question, and the rest of the line is the question. Lines below it,
+    up to the options, continue it. No numbers: every sheet is shuffled anyway.
   - Options: - [x] is the correct one, - [ ] the others; 2 to 5 of them.
   - > lines are a note for the staff, never printed.
-  - Math: $x^2$. **bold**, *italic*, `code`. An image: ![](file.png) on its own line,
-    imported together with the .md (or both in a .zip).
+  - Math: $x^2$. **bold**, *italic*, `code`. An image: ![](figures/file.png) on its own
+    line, imported together with the .md (or both in a .zip).
 -->
-# {title_of(number, "Topic")}
+name: The RAT's name
 date: YYYY-MM-DD
-
-## 1
-The first question?
+---
+## The first question?
 
 - [x] The correct option
 - [ ] A wrong option
@@ -238,8 +272,7 @@ The first question?
 
 > Why the answer is right, a source, ...
 
-## 2
-The second question, with math: if $R = 2$, then $R^2$ is
+## The second question, with math: if $R = 2$, then $R^2$ is
 
 - [ ] $2$
 - [x] $4$
