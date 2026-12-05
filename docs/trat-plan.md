@@ -179,4 +179,50 @@ Other than planned:
 Measured on 2026-12-01 (a laptop, `yarats-web` on localhost): 20 teams with three phones
 each for a minute, every phone fetching its card every 3 s and one per team scratching
 every 1–4 s: a scratch took 7 ms (median), 22 ms at most; a card fetch 8 ms, 26 ms at
-most. Not yet measured: the same while an upload is being read.
+most.
+
+Measured again on 2026-12-05 (an M1 Pro laptop, `yarats-web` on localhost), the same 60
+phones plus the TA's live view (fetching the cards every 3 s), and 10 s in, the TA
+uploads a scan of 60 filled-in iRAT sheets of another RAT (27 MB). The upload is
+answered in 0.6 s and read in a background thread: 60 pages in 14.6 s (0.24 s a page),
+each page the right sheet. Median, 95th percentile and most:
+
+| | before the upload | while it is read | after |
+|---|---|---|---|
+| a scratch | 7 / 9 / 10 ms | 5 / 36 / 58 ms | 7 / 12 / 38 ms |
+| a card fetch (phone) | 6 / 10 / 14 ms | 6 / 32 / 50 ms | 8 / 19 / 139 ms |
+| the live view's cards | 16 / 17 / 17 ms | 16 / 53 / 53 ms | 35 / 89 / 98 ms |
+
+So reading a scan makes the slowest requests a few tens of ms slower, far below what a
+phone shows. A server slower than a laptop scales these, but there is a lot of room.
+
+And for 300 students in 75 teams of 4 (2026-12-06, the same laptop): 300 phones, one
+per team scratching every 4–10 s, all fetching the card every 3 s (about 120 requests
+a second), and the live view. 10 s in, at the same time, an admin finalizes a RAT for
+the 300 (300 iRAT sheets, 75 team sheets and 75 question-only sheets: 899 pages) and
+a TA uploads a scan of 300 filled-in sheets of another RAT (137 MB). The scan is read
+in 82 s (0.27 s a page, each page the right sheet), the build takes 123 s; 25 000
+requests, none failed. Median / 95th percentile / most:
+
+| | before | both running | one running | after |
+|---|---|---|---|---|
+| a scratch | 4 / 8 / 14 ms | 7 / 47 / 107 ms | 4 / 10 / 82 ms | 5 / 16 / 267 ms |
+| a card fetch (phone) | 3 / 8 / 49 ms | 10 / 64 / 143 ms | 4 / 44 / 185 ms | 6 / 103 / 370 ms |
+| the live view's cards | 28 / 59 / 59 ms | 58 / 102 / 172 ms | 60 / 111 / 111 ms | 81 / 141 / 294 ms |
+
+Memory: the server is about 135 MB idle and 200 MB with the 300 phones; reading the
+scan takes it to 420 MB, pdflatex adds about 60 MB; back to 170 MB after.
+
+What it shows:
+- The slowest requests come with the **live view** as the cards fill up, not with the
+  upload or the build: the cards of 75 teams are 60 ms of work and 490 KB of HTML,
+  fetched every 3 s by each open live view, and the phones' requests wait for it
+  (one Python process runs one thread at a time).
+- **Building** is mostly LaTeX's `qrcode` package computing each QR code in TeX
+  (about 0.1 s a code; 300 codes alone take 36 s). Builds run pdflatex with `nice`,
+  so on a busy CPU the site answers first.
+- **Reading** runs in a thread of the server process, so it shares the interpreter
+  with the requests: at most some tens of ms more. Moving it to its own process (at
+  a low priority) would remove that; not needed at these numbers.
+
+The scripts (setup and run) were scratch work, not kept in the repository.

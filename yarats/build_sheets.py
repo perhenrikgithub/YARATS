@@ -82,12 +82,16 @@ def render_document(rat: Rat, sheets: list[KeySheet]) -> str:
             "\\begin{document}\n\n" + body + "\n\n\\end{document}\n")
 
 
-def compile_pdf(tex_path: Path) -> Path:
+def compile_pdf(tex_path: Path, background: bool = False) -> Path:
+    """pdflatex on `tex_path`. With `background` (the site's builds), at a low CPU
+    priority (`nice`), so that the site answers first when the CPU is busy."""
     exe = shutil.which("pdflatex")
     if not exe:
         raise RuntimeError("pdflatex not found. The .tex file was written but not compiled")
     env = dict(os.environ, TEXINPUTS=f"{LATEX_DIR}{os.pathsep}" + os.environ.get("TEXINPUTS", ""))
-    run = subprocess.run([exe, "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
+    nice = shutil.which("nice") if background else None
+    run = subprocess.run([*([nice, "-n", "10"] if nice else []),
+                          exe, "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
                          cwd=tex_path.parent, env=env, capture_output=True, text=True)
     log = tex_path.with_suffix(".log")
     if run.returncode != 0:
