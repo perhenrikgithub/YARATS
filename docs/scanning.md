@@ -171,11 +171,11 @@ its scan images, and uploaded PDFs that hold nothing of an open RAT any more.
 Answers, readings and the change log stay. A sheet of a closed RAT in a later
 upload is set aside.
 
-Scan at 300 dpi, **grayscale**, with the original set to two-sided. Grayscale is
+Scan at 300 dpi, **greyscale**, with the original set to two-sided. Greyscale is
 required: black-and-white modes erase faint marks, and full colour made faint
 pencil lighter on the testbed (a few more rows for the TA). The printer's settings
 have to be changed for every stack anyway (two-sided original). The thresholds are
-calibrated on grayscale printer scans of the testbed in `tests/scans` (see
+calibrated on greyscale printer scans of the testbed in `tests/scans` (see
 [sheet-layout.md](sheet-layout.md)).
 
 **Scores** (course page, the course's staff): one table with every student and every

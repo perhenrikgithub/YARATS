@@ -155,10 +155,10 @@ same Docker Compose setup, or `yarats-web` directly, on localhost.
   the uploaded scan and its page images; TeX Live is 2–5 GB). Linux, an LTS release.
 - Not a machine on eduroam Wi-Fi: eduroam keeps Wi-Fi devices from reaching each
   other (students' phones need to reach the site for the tRAT).
-- Docker Compose with two containers: Caddy (HTTPS, reverse proxy) and the app
-  (Python, OpenCV, a TeX Live subset). The SQLite file and scan images live on a
-  volume. A nightly job copies the database with SQLite's online backup to
-  another disk. Updating: `git pull && docker compose up -d --build`.
+- Docker Compose (built 2026-12-06, [deploy.md](deploy.md)): Caddy (HTTPS, reverse
+  proxy), the app (Python, OpenCV, a TeX Live subset) and a backup service (the
+  database by SQLite's online backup every hour, and a mirror of the files, onto
+  another disk). Updating: `deploy/update.sh`.
 
 ## Plan
 
@@ -278,3 +278,8 @@ writing JSON files.
   allowlist of commands (`yarats/math_commands.py`: KaTeX's, without those that program
   TeX); anything else is printed as text and listed as a problem in the editor. Image
   names and the team sheets' link are checked before they go into LaTeX.
+- **Ready for a server, and for the next maintainer** (2026-12-06): Docker (the app, Caddy,
+  hourly backups with `yarats-web backup`/`restore`), [deploy.md](deploy.md), the page
+  *Keeping the site running* for admins (status for site admins: version, last backup,
+  disk), and context for AI coding agents (`AGENTS.md`, `docs/agents/`), with the
+  workflows in the README.

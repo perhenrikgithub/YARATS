@@ -75,7 +75,7 @@ What the roles mean:
 - **Site admin.** Runs the site. Creates courses and makes their first admin, sees
   every account and its roles, and counts as admin on every course.
 - **Course admin.** Usually the lecturer. Adds TAs, uploads the roster from Canvas,
-  writes and finalizes RATs, adjusts scoring and the scores' weighting, and archives
+  writes and finalises RATs, adjusts scoring and the scores' weighting, and archives
   the course at the end of the semester.
 - **TA.** Prints sheets, runs the Team RAT in class, uploads scans, reviews flagged
   sheets, handles students without a sheet, and closes a RAT when its scores are final.
@@ -107,7 +107,7 @@ The story takes place on **Tuesday 1 December 2026**, in the autumn semester (20
 | **RAT 1 · Computer networks** (12 Nov) | **Closed.** Every sheet is scanned and reviewed, one student without a sheet was given 0, the tRAT is closed and the scores are final. | Shows the end state: scores in the table, the logs. |
 | **RAT 2 · Throughput** (19 Nov) | **Scanning.** The tRAT is closed. 19 of 24 sheets are finished: **3 flagged sheets** wait for review, and **2 students** have no sheet yet. On the tRAT, a TA voided one of team 1's scratches (a mis-tap), and a team 3 student who sat with team 2 has a score set by hand. | The review screen, *Give 0*, the live view's fixes, closing. |
 | **RAT 3 · Transport layer** (3 Dec) | **Printed**, ready for class. Lars downloaded the PDF. The tRAT hasn't been opened. | The live tRAT with phones. |
-| **RAT 4 · Routing** | **Draft**, written in a hurry: the editor lists what's wrong. | The editor, fixing problems, finalizing. |
+| **RAT 4 · Routing** | **Draft**, written in a hurry: the editor lists what's wrong. | The editor, fixing problems, finalising. |
 
 ### TTM4200 2026H · Information security (Anna; TA Tor)
 
@@ -182,12 +182,12 @@ looks after accounts.*
 - **Show:**
   - The *Sheets* card says **The RAT will include a Team RAT**. *Change it in the
     editor* goes to the Team RAT box. This is decided while the RAT is a draft.
-  - **Finalize** ends the draft: it locks the questions and builds the sheets, and
+  - **Finalise** ends the draft: it locks the questions and builds the sheets, and
     asks first. Until a sheet is scanned, *Back to draft* or *Delete this RAT* (which
     asks twice) at the bottom of the page undoes it.
 - **Do:** Open **RAT 3 · Transport layer**.
 - **Show:**
-  - The timeline at the top: *Questions › Finalize › Print › In class › Scan ›
+  - The timeline at the top: *Questions › Finalise › Print › In class › Scan ›
     Review › Close*. The first three are done; *In class* is next.
   - The *Sheets* card says **Downloaded by Lars Lund** and when. That stops two TAs
     from printing the same stack.
@@ -320,7 +320,7 @@ any order, upside down, with backs.*
 ### 6. The end of the semester (Lars, then Frida)
 
 - **Do:** As Lars, TTM4100 2026H › the **cogwheel** › *End the course* › **Archive**.
-  Read the dialog, then **Cancel** (archiving would end the demo).
+  Read the dialogue, then **Cancel** (archiving would end the demo).
 - **Show:**
   - **Kept:** the RATs (questions and options), read-only, to copy next year.
   - **Deleted:** the roster, sheets, scans, answers, scores and uploads.
@@ -344,7 +344,7 @@ used it:
   made-up students in numbered teams.
 - **The RATs** are imported from the Markdown files in `demo/rats/` (one is a `.zip`
   with a figure), as *Import .md / .zip* does.
-- **The sheets** are built with pdflatex, as *Finalize* does: team by team, each
+- **The sheets** are built with pdflatex, as *Finalise* does: team by team, each
   team's sheet before its students' sheets.
 - **The tRATs** are played out: each team "scratches" through the same check the
   phones use, right first time about two times in three.

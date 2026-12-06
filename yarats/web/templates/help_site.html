@@ -1,0 +1,76 @@
+{% extends "help_base.html" %}
+{% block title %}Keeping the site running{% endblock %}
+{% block help %}
+<article class="card prose">
+<h1>Keeping the site running</h1>
+<p>YARATS runs on a virtual machine (a server) at the university. It needs little care, but a few things must be
+  done every semester and every year. Otherwise, after a while, it stops being safe to use or the data is at risk.
+  This page says what to do and who does it.</p>
+
+{% if state %}
+<h2 id="status">Status <span class="badge info">site admins</span></h2>
+{% set b = state.backup %}
+<table class="sitestatus">
+  <tr><th>Version</th><td><code>{{ state.version }}</code></td></tr>
+  <tr><th>Last backup</th><td>
+    {% if not b %}<span class="badge warn">None yet</span> Backups are not set up on this server.
+    {% elif not b.ok %}<span class="badge warn">Failed</span> {{ b.at|localtime }}: {{ b.error }}
+    {% elif state.backup_hours > 26 %}<span class="badge warn">Too old</span> {{ b.at|localtime }}: backups
+      have stopped.
+    {% else %}<span class="badge ok">OK</span> {{ b.at|localtime }} ({{ b.snapshots }} copies of the database kept)
+    {% endif %}</td></tr>
+  <tr><th>Disk</th><td>{% set gb = 1000 ** 3 %}{{ '%.1f'|format(state.free / gb) }} GB free of
+    {{ '%.1f'|format(state.total / gb) }} GB{% if state.free < 5 * gb %} <span class="badge warn">Low</span>{% endif %}</td></tr>
+  <tr><th>Database</th><td>{{ '%.1f'|format(state.db / 1000 ** 2) }} MB</td></tr>
+</table>
+<p class="fine">A failed or old backup, or a disk with less than 5 GB free, is something to tell the developer about
+  the same week.</p>
+{% endif %}
+
+<h2>Who does what</h2>
+<table>
+  <tr><th>Site admins</th><td>Give course admins their accounts, check the status at the top of this page (only site admins see it) now and then, and go through
+    the lists below. Ideally two people, so that one can be away.</td></tr>
+  <tr><th>IT</th><td>The server itself: its operating system, network, firewall and address.</td></tr>
+  <tr><th>A developer</th><td>Updates to the site and changes to what it does. This doesn't need to be the person who
+    wrote it: the code comes with documentation and a large set of automatic tests.
+    {% if repo %}The code is at <a href="{{ repo }}">{{ repo }}</a>.{% endif %}</td></tr>
+</table>
+{% if contact %}<p>Contact for the site: {{ contact }}.</p>{% endif %}
+
+<h2>Every semester</h2>
+<ul>
+  <li><b>Before teaching starts:</b> check that the status is OK, create the semester's courses and give their admins
+    access. Ask the developer to update the site (this includes security fixes).</li>
+  <li><b>During the semester:</b> if a backup fails, or the site is slow or shows errors, tell the developer.</li>
+  <li><b>After the exams:</b> make sure the semester's courses are ended or archived, so that students' data is
+    deleted when it should be.</li>
+</ul>
+
+<h2>Every year</h2>
+<ul>
+  <li><b>Test a restore:</b> ask the developer to put last night's backup on a test machine and check that a RAT and
+    its scans open. A backup that has never been restored can't be trusted.</li>
+  <li><b>Check who has access:</b> remove site admins and course admins who have left.</li>
+  <li><b>Check the server with IT:</b> that its operating system is still supported, and that the server is still
+    the right size.</li>
+</ul>
+
+<h2>If something goes wrong</h2>
+<details><summary>The site doesn't open</summary>
+  <p>Check with IT that the server is running. If it is, the developer restarts the site. Nothing is lost: what was
+    saved before is in the database, and scans being read continue after a restart.</p></details>
+<details><summary>The site goes down during a tRAT</summary>
+  <p>Let the teams finish on paper if they can. Afterwards, an admin can cancel the tRAT on the RAT's page, and each
+    student's iRAT score then counts for the tRAT too. Or set the students' tRAT scores by hand on the tRAT page.</p></details>
+<details><summary>A backup failed</summary>
+  <p>Usually the backup disk is full or not connected. Tell the developer the same week: until it is fixed, a broken
+    disk would lose everything since the last good backup.</p></details>
+<details><summary>Nobody knows how the site is set up</summary>
+  <p>Everything is described in the code's repository: <code>README.md</code> for developers, and
+    <code>docs/deploy.md</code> for setting the site up on a new server and putting a backup back.</p></details>
+
+<p class="fine">Routine updates can also be done by an AI coding agent, supervised by a developer: the README in the
+  repository explains how.</p>
+</article>
+{% endblock %}

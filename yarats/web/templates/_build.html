@@ -46,9 +46,9 @@
   <div class="actions">
     {% if view.state == "draft" and active and not problems %}
       <form method="post" action="/rats/{{ view.id }}/build"
-            onsubmit="return confirm('Finalize this RAT? The draft ends and you can download the sheets. Until the sheets are scanned, typos can be fixed and the scoring adjusted.')">
+            onsubmit="return confirm('Finalise this RAT? The draft ends and you can download the sheets. Until the sheets are scanned, typos can be fixed and the scoring adjusted.')">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn primary" type="submit"><i class="fa-solid fa-lock" aria-hidden="true"></i>Finalize: build sheets for {{ active }} students{{ ' and their teams' if view.row.has_trat }}</button></form>
+        <button class="btn primary" type="submit"><i class="fa-solid fa-lock" aria-hidden="true"></i>Finalise: build sheets for {{ active }} students{{ ' and their teams' if view.row.has_trat }}</button></form>
     {% endif %}
     {% if view.state == "printed" and missing %}
       <form method="post" action="/rats/{{ view.id }}/build"><input type="hidden" name="csrf" value="{{ csrf }}">

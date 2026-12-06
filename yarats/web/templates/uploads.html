@@ -28,7 +28,7 @@
       {% if s.set_aside %}<li>{{ s.set_aside }} page{{ 's' if s.set_aside != 1 }} {{ 'have' if s.set_aside != 1 else 'has' }} a YARATS QR code, but not one of this course's open RATs{% if s.closed %} ({{ s.closed }} of a closed RAT){% endif %}:
         sheets of another course, or printed from an older build of a RAT (building the sheets again gives them new ids).</li>{% endif %}
       {% if s.unreadable %}<li>{{ s.unreadable }} page{{ 's' if s.unreadable != 1 }} look{{ '' if s.unreadable != 1 else 's' }} like a sheet, but the QR code couldn't be read.
-        Scan again at 300 dpi in grayscale.</li>{% endif %}
+        Scan again at 300 dpi in greyscale.</li>{% endif %}
       {% if s.backs %}<li>{{ s.backs }} page{{ 's' if s.backs != 1 }} {{ 'have' if s.backs != 1 else 'has' }} no YARATS sheet at all: back sides, empty pages, or a different document.</li>{% endif %}
     </ul>
     <p class="meta">Is it the right file? It should be the PDF from the printer's scanner, of sheets from the build
