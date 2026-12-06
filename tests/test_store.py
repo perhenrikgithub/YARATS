@@ -7,7 +7,7 @@ pytest.importorskip("sqlalchemy")
 
 from yarats.key import AnswerKey, KeyQuestion, KeySheet
 from yarats.ratfile import Student
-from yarats.web.db import OldDatabase
+from yarats.web.db import DEV_HEAD, SQUASHED, OldDatabase
 from yarats.web.status import Status
 from yarats.web.store import Store
 
@@ -42,6 +42,32 @@ def test_database_from_before_alembic_is_refused(tmp_path):
     db = tmp_path / "old.db"
     sqlite3.connect(db).executescript("CREATE TABLE scans (id INTEGER PRIMARY KEY);")
     with pytest.raises(OldDatabase, match="delete it"):
+        Store(db)
+
+
+def _stamped(db, version):
+    """A database with today's schema, stamped as a development revision."""
+    Store(db)
+    con = sqlite3.connect(db)
+    con.execute("UPDATE alembic_version SET version_num = ?", (version,))
+    con.execute("INSERT INTO courses (id, code, semester, name, institution, programme, created, icon) "
+                "VALUES ('c1', 'C1', '', '', '', '', 'now', 'book')")
+    con.commit()
+    con.close()
+
+
+def test_a_database_at_the_last_development_revision_is_taken_over(tmp_path):
+    db = tmp_path / "dev.db"
+    _stamped(db, DEV_HEAD)                                    # 0012: the collapsed migration's schema
+    assert Store(db).course("c1")["code"] == "C1"             # its data stays
+    version = sqlite3.connect(db).execute("SELECT version_num FROM alembic_version").fetchone()[0]
+    assert version == SQUASHED
+
+
+def test_a_database_at_an_older_development_revision_is_refused(tmp_path):
+    db = tmp_path / "older.db"
+    _stamped(db, "0007")
+    with pytest.raises(OldDatabase, match="revision 0007.*f53c064"):
         Store(db)
 
 

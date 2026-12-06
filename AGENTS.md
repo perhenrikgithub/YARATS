@@ -49,7 +49,8 @@ node tools/screenshot.mjs ...                   # screenshots of a running site 
    branches without asking. Commit messages: a plain summary line, then why.
 4. **The schema** is `yarats/web/db.py`. A change there needs a new Alembic migration
    (`python -m yarats.web.migrations "what changed"`), never an edit to an applied
-   one. Migrations run when the site starts; production data must survive them.
+   one. Migrations run when the site starts; production data must survive them. They
+   start at `0013_initial` (development's were collapsed into it); never collapse again.
 5. **The printed sheet** (`latex/yarats-irat.sty`, its `% <scan-layout>` block) is
    read by `yarats/layout.py`. Changing the scan block's geometry needs a new layout
    number and an entry in `layout.LEGACY`, so sheets already printed still scan.

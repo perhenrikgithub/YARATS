@@ -1,5 +1,8 @@
 """Write a new migration from the difference between db.py and the schema the
 existing migrations build:  python -m yarats.web.migrations "what changed"
+
+Revision ids count on from the highest there is (db.DEV_HEAD at least: ids from
+development, before the migrations were collapsed, are never used again).
 """
 import sys
 import tempfile
@@ -9,7 +12,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine
 
-from ..db import MIGRATIONS
+from ..db import DEV_HEAD, MIGRATIONS
 
 
 def main() -> None:
@@ -21,7 +24,8 @@ def main() -> None:
         with engine.begin() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")
-            n = len(list((MIGRATIONS / "versions").glob("*.py")))
+            ids = [int(p.name[:4]) for p in (MIGRATIONS / "versions").glob("[0-9][0-9][0-9][0-9]_*.py")]
+            n = max(ids, default=int(DEV_HEAD))
             command.revision(cfg, message=message, autogenerate=True, rev_id=f"{n + 1:04d}")
 
 

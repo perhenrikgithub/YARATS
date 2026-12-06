@@ -90,6 +90,11 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase
 
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
+# The migrations written during development (0001-0012) were collapsed into one, 0013,
+# before the site went into use (2026-12-06). A database at 0012 has 0013's schema and
+# is taken over as it is; one at an older development revision is refused (OldDatabase).
+# Revision ids keep counting from here, so they never repeat one of those.
+DEV_HEAD, SQUASHED = "0012", "0013"
 
 
 def now() -> str:
@@ -125,7 +130,7 @@ class User(Base):
     email = Column(String, nullable=False, unique=True)
     name = Column(String, nullable=False)
     password_hash = Column(String)                        # none until set through an invite link
-    site_admin = Column(Boolean, nullable=False, default=False)
+    site_admin = Column(Boolean, nullable=False, default=False, server_default="0")
     active = Column(Boolean, nullable=False, default=True)
     created = Column(String, nullable=False, default=now)
     session_gen = Column(Integer, nullable=False, default=0, server_default="0")   # +1: every session ends
@@ -392,8 +397,24 @@ def connect(path: str | Path) -> Engine:
     if tables and "alembic_version" not in tables:
         raise OldDatabase(f"{path} was made by a version of YARATS from before accounts and several RATs. "
                           "It holds test data only: delete it (or its folder) and start again.")
+    if tables:
+        _take_over_dev_revision(engine, path)
     upgrade(engine)
     return engine
+
+
+def _take_over_dev_revision(engine: Engine, path: Path) -> None:
+    """A database from development (DEV_HEAD and before; see SQUASHED): at DEV_HEAD it
+    is stamped SQUASHED, the same schema; older, it is refused."""
+    with engine.begin() as conn:
+        version = conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar()
+        if version == DEV_HEAD:
+            conn.exec_driver_sql("UPDATE alembic_version SET version_num = ?", (SQUASHED,))
+        elif version is not None and version < SQUASHED:
+            raise OldDatabase(
+                f"{path} is at revision {version}, from while YARATS was being written. Start the site "
+                "on it once with YARATS as of commit f53c064 (which brings it to revision 0012), then "
+                "with this version. Or, if it holds test data only, delete it and start again.")
 
 
 def upgrade(engine: Engine) -> None:

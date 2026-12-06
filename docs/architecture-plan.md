@@ -1,14 +1,20 @@
 # Architecture and plan
 
-> **Status 2026-12-01.** What exists is described in [scanning.md](scanning.md); this
-> plan keeps the decisions. Phases: 0 (Docker) not started; 1 done, without the
-> generic change-log hook and sqladmin (each sheet's answers and each RAT's text and
-> scoring have their own change log, and the store writes everything else to an
-> `audit` table); 2 done for the roster, the gradebook
-> upload not; 3, 4 and 6 done (the RAT editor, without a question bank); 5 partly
-> (the scores CSV; the Canvas file is made with `python -m yarats.canvas`); 7 built
-> as [trat-plan.md](trat-plan.md) describes (team sheets with a QR code per team,
-> scratching from any phone), not yet used in class; 8 not started. Built
+> **Status 2026-12-06.** What exists is described in [scanning.md](scanning.md); this
+> plan keeps the decisions. Every phase is built; **none of it has been used in class
+> yet**, which waits for the campus server (the deployment step below,
+> [deploy.md](deploy.md)). Phase by phase: 0 done (Docker: the app, Caddy and hourly
+> backups, [deploy.md](deploy.md)); 1 done, without the generic change-log hook and
+> sqladmin (each sheet's answers and each RAT's text and scoring have their own change
+> log, and the store writes everything else to an `audit` table); 2 done for the roster
+> (the gradebook upload was dropped: see *Scores to Canvas* in the backlog); 3, 4 and 6
+> done (the RAT editor, without a question bank); 5 done as decided on 2026-12-05 (the
+> scores CSV, uploaded to Canvas by hand; `python -m yarats.canvas` for Canvas's own
+> file); 7 built as [trat-plan.md](trat-plan.md) describes and load-tested, not yet
+> used in class; 8 mostly done (rate limits on sign-in and team codes, data retention,
+> a security review and its fixes, the migrations collapsed into one), left: a restore
+> drill and the privacy review with the department, both on the server (the checklist
+> in [deploy.md](deploy.md), *Before real students' data goes in*). Built
 > differently from the sketch below: `yarats/web/` is flat modules (auth.py,
 > editor.py, …) rather than subpackages, routers importing services but never each
 > other; there is no htmx; and a RAT is one JSON document in `rats` rather than
@@ -285,3 +291,13 @@ writing JSON files.
   *Keeping the site running* for admins (status for site admins: version, last backup,
   disk), and context for AI coding agents (`AGENTS.md`, `docs/agents/`), with the
   workflows in the README.
+- **A security review and its fixes** (2026-12-06): sign-in limited to four argon2
+  checks at once (each takes 64 MiB) and counted before the check; sessions end on
+  signing out and on a new password (on every device: `users.session_gen`) and 12
+  hours after signing in; roster previews deleted after an hour; huge PDF pages
+  rendered smaller; pdflatex with `-no-shell-escape`; messages for a page in the
+  session, not the address; GETs from other sites note nothing; CSV cells a
+  spreadsheet would run neutralised.
+- **The migrations collapsed into one** (2026-12-06): `0013_initial` builds the whole
+  schema; a database at the last development revision (0012) is taken over, older
+  ones are refused with what to do.
