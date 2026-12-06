@@ -1,7 +1,10 @@
 """Accounts, sign-in and who may do what.
 
 People sign in with e-mail and password (argon2 hashes). A signed session cookie
-keeps them signed in for SESSION_HOURS. Nobody types a password for someone else:
+keeps them signed in for SESSION_HOURS from signing in (not from the last click). The
+cookie also holds the user's session generation (users.session_gen): signing out, or
+setting a new password, moves it on, which ends every session of that user, on every
+device, a stolen cookie's too. Nobody types a password for someone else:
 adding a person (or resetting their password) makes a one-time link, valid for
 INVITE_DAYS, that the admin passes on; the person sets their own password there.
 
@@ -11,7 +14,14 @@ counts as admin on every course. Someone outside a course gets 404 for its pages
 so they can't tell what exists.
 
 Every POST carries the session's CSRF token, as a form field "csrf" (forms) or the
-header X-CSRF-Token (desk.js), and SameSite=Lax cookies add a second guard.
+header X-CSRF-Token (desk.js), and SameSite=Lax cookies add a second guard. A GET
+that notes something (a download, a sheet held open) notes it only when the browser
+says the request came from this site or was typed (same_origin).
+
+Sign-in is open to the internet, and an argon2 check takes 64 MiB: at most HASHING
+checks run at once (more wait their turn, without taking a thread; past WAITING, the
+answer is 429), and every attempt is counted before its check, so a burst from one
+address can't slip past the throttles.
 """
 from __future__ import annotations
 
@@ -22,10 +32,12 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
+import anyio
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from .store import Row, Store
 
@@ -34,6 +46,8 @@ INVITE_DAYS = 7
 MIN_PASSWORD = 10
 SAFE = {"GET", "HEAD", "OPTIONS"}
 ROLES = ("admin", "ta")
+HASHING = 4                 # argon2 checks at once (64 MiB each)
+WAITING = 64                # sign-ins waiting for one; more get 429
 
 _hasher = PasswordHasher()
 
@@ -83,11 +97,17 @@ def store_of(request: Request) -> Store:
 
 
 def current_user(request: Request) -> Row | None:
+    """The signed-in user, or None: no session, a session older than SESSION_HOURS, or
+    one from before the user signed out or set a new password (session_gen)."""
     uid = request.session.get("uid")
     if uid is None:
         return None
+    if time.time() - request.session.get("at", 0) > SESSION_HOURS * 3600:
+        return None
     user = store_of(request).user(uid)
     if user is None or not user["active"] or not user["password_hash"]:
+        return None
+    if request.session.get("gen") != user["session_gen"]:
         return None
     return user
 
@@ -146,6 +166,13 @@ async def csrf_protect(request: Request) -> None:
         raise HTTPException(403, "This form has expired. Reload the page and try again.")
 
 
+def same_origin(request: Request) -> bool:
+    """False for a request another site started (a link or an image elsewhere), by the
+    browser's Sec-Fetch-Site; a GET that notes something (a download, a sheet held)
+    notes it only when this is True. Browsers that don't send the header pass."""
+    return request.headers.get("sec-fetch-site", "same-origin") in ("same-origin", "none")
+
+
 def template_context(request: Request) -> dict:
     """For every template: the signed-in user, their role per course, and the CSRF token."""
     user = current_user(request)
@@ -155,20 +182,40 @@ def template_context(request: Request) -> dict:
 
 # ---- failed sign-ins -----------------------------------------------------------------
 class Throttle:
-    """At most `limit` failures per key within `window` seconds."""
+    """At most `limit` failures per key within `window` seconds. Keys with nothing left
+    in the window are forgotten, so made-up keys don't pile up in memory."""
 
     def __init__(self, limit: int, window: float):
         self.limit, self.window = limit, window
         self._failures: dict[str, deque] = defaultdict(deque)
+        self._swept = time.monotonic()
 
     def blocked(self, key: str) -> bool:
-        q, cutoff = self._failures[key], time.monotonic() - self.window
+        self._sweep()
+        q = self._failures.get(key)
+        if not q:
+            return False
+        cutoff = time.monotonic() - self.window
         while q and q[0] < cutoff:
             q.popleft()
         return len(q) >= self.limit
 
     def fail(self, key: str) -> None:
         self._failures[key].append(time.monotonic())
+
+    def undo(self, key: str) -> None:
+        """Take back the last fail() (an attempt counted before it was checked, that succeeded)."""
+        q = self._failures.get(key)
+        if q:
+            q.pop()
+
+    def _sweep(self) -> None:
+        now = time.monotonic()
+        if now - self._swept < self.window:
+            return
+        self._swept = now
+        for key in [k for k, q in self._failures.items() if not q or q[-1] < now - self.window]:
+            del self._failures[key]
 
 
 BY_EMAIL, BY_ADDRESS = Throttle(5, 15 * 60), Throttle(30, 15 * 60)
@@ -191,31 +238,55 @@ def login_page(request: Request, next: str = "/"):
     return _page(request, "login.html", next=_safe_next(next), error="", email="")
 
 
+_hashing: anyio.Semaphore | None = None          # made on first use, in the server's event loop
+_waiting = 0
+
+
+def _sign_in_check(store: Store, email: str, password: str) -> Row | None:
+    user = store.user_by_email(email)
+    return user if check_password(user, password) else None
+
+
 @router.post("/login", response_class=HTMLResponse)
-def login(request: Request, email: str = Form(""), password: str = Form(""), next: str = Form("/")):
+async def login(request: Request, email: str = Form(""), password: str = Form(""), next: str = Form("/")):
+    """Async, so that sign-ins waiting for an argon2 check hold no thread (HASHING)."""
+    global _hashing, _waiting
     address = request.client.host if request.client else "?"
     key = email.strip().lower()
-    if BY_EMAIL.blocked(key) or BY_ADDRESS.blocked(address):
+    if BY_EMAIL.blocked(key) or BY_ADDRESS.blocked(address) or _waiting >= WAITING:
         return _page(request, "login.html", 429, next=_safe_next(next), email=email,
                      error="Too many attempts. Wait a quarter of an hour and try again.")
-    user = store_of(request).user_by_email(email)
-    if not check_password(user, password):
-        BY_EMAIL.fail(key)
-        BY_ADDRESS.fail(address)
+    BY_EMAIL.fail(key)                             # counted now; taken back if it succeeds
+    BY_ADDRESS.fail(address)
+    if _hashing is None:
+        _hashing = anyio.Semaphore(HASHING)
+    _waiting += 1
+    try:
+        async with _hashing:
+            user = await run_in_threadpool(_sign_in_check, store_of(request), email, password)
+    finally:
+        _waiting -= 1
+    if user is None:
         return _page(request, "login.html", 401, next=_safe_next(next), email=email,
                      error="Wrong e-mail or password.")
-    _sign_in(request, user["id"])
+    BY_EMAIL.undo(key)
+    BY_ADDRESS.undo(address)
+    _sign_in(request, user)
     return RedirectResponse(_safe_next(next), status_code=303)
 
 
-def _sign_in(request: Request, user_id: int) -> None:
+def _sign_in(request: Request, user: Row) -> None:
     request.session.clear()                       # a new session, with a new CSRF token
-    request.session["uid"] = user_id
+    request.session.update(uid=user["id"], gen=user["session_gen"], at=int(time.time()))
     csrf_token(request)
 
 
 @router.post("/logout")
 def logout(request: Request):
+    """Signs out everywhere: every session of the user ends (session_gen)."""
+    user = current_user(request)
+    if user is not None:
+        store_of(request).end_sessions(user["id"])
     request.session.clear()
     return RedirectResponse("/login", status_code=303)
 
@@ -239,8 +310,8 @@ def set_password(request: Request, token: str, password: str = Form(""), again: 
     problem = password_problem(password, again)
     if problem:
         return _page(request, "set_password.html", 422, person=person, error=problem)
-    store.use_invites(person["id"], hash_password(password))
-    _sign_in(request, person["id"])
+    store.use_invites(person["id"], hash_password(password))       # ends their other sessions
+    _sign_in(request, store.user(person["id"]))
     return RedirectResponse("/", status_code=303)
 
 

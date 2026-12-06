@@ -128,6 +128,7 @@ class User(Base):
     site_admin = Column(Boolean, nullable=False, default=False)
     active = Column(Boolean, nullable=False, default=True)
     created = Column(String, nullable=False, default=now)
+    session_gen = Column(Integer, nullable=False, default=0, server_default="0")   # +1: every session ends
 
 
 class CourseStaff(Base):

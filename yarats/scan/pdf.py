@@ -34,6 +34,7 @@ from .result import ScanError, SheetRead
 from .rules import DEFAULT, Thresholds
 
 DPI = 300            # pages are rendered at this resolution, whatever the scanner used
+MAX_PIXELS = 36_000_000   # a page larger than A2 at 300 dpi is rendered smaller (A4: 8.7 million)
 
 SHEET, NO_SHEET, UNREADABLE, UNKNOWN = "sheet", "no_sheet", "unreadable", "unknown"
 
@@ -63,13 +64,17 @@ def page_count(pdf: bytes | str | Path) -> int:
 
 def render_pages(pdf: bytes | str | Path, dpi: int = DPI, start: int = 0) -> Iterator[np.ndarray]:
     """Each page from index `start` on, as a grayscale image, one at a time (a 300 dpi
-    page is ~9 MB)."""
+    A4 page is ~9 MB). A page so large that it would take more than MAX_PIXELS is
+    rendered at a lower resolution (it won't be a sheet anyway), so a PDF claiming a
+    huge page can't use up the memory."""
     import pypdfium2 as pdfium
     doc = pdfium.PdfDocument(pdf)
     try:
         for i in range(start, len(doc)):
             page = doc[i]
-            bitmap = page.render(scale=dpi / 72, grayscale=True)
+            w, h = page.get_size()
+            scale = min(dpi / 72, (MAX_PIXELS / max(w * h, 1)) ** 0.5)
+            bitmap = page.render(scale=scale, grayscale=True)
             yield bitmap.to_numpy().copy()
             bitmap.close()
             page.close()

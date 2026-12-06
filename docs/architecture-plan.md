@@ -69,7 +69,9 @@ FastAPI leaves accounts, forms and admin to the application. Each is kept small:
   password hash with argon2, site admin flag) and roles *per course*
   (`course_staff`: admin = course responsible, or TA); signed session cookies
   (Starlette `SessionMiddleware`), a CSRF token checked on every form and API
-  write. Course admins add staff through one-time password links (no e-mail
+  write. (Since 2026-12-06: a session ends 12 h after signing in, and a counter per
+  user, `session_gen`, in the cookie lets signing out or a new password end every
+  session of that user; see `auth.py`.) Course admins add staff through one-time password links (no e-mail
   sending) and add RATs; site admins create courses. `require_course(course,
   role)` guards each route. No auth framework needed. Feide can be added later
   through OIDC without changing the tables.

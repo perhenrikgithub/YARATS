@@ -19,8 +19,6 @@ course's staff. Staff and RATs are managed in admin.py.
 """
 from __future__ import annotations
 
-import csv
-import io
 import os
 import shutil
 from datetime import datetime, timezone
@@ -29,7 +27,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
 from ..ratmd import template
-from .auth import csrf_protect, require_course, require_user, role_in
+from .auth import csrf_protect, require_course, require_user, role_in, same_origin
 from .backup import last_status as last_backup
 from .context import Context, ctx
 from .db import now
@@ -38,7 +36,7 @@ from .rats import RatView
 from .results import course_scores
 from .status import Section, Status
 from .uploads import MAX_PDF, UploadError
-from .views import back, home_page, page
+from .views import back, csv_download, flash, home_page, page, take_flash
 from .workflow import stage
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
@@ -56,9 +54,10 @@ def home(request: Request):
 
 
 @router.get("/courses/{course_id}", response_class=HTMLResponse)
-def course_page(request: Request, course_id: str, error: str = ""):
+def course_page(request: Request, course_id: str):
     c = ctx(request)
     course, user = c.course(request, course_id)
+    error = take_flash(request)                     # an upload that was refused
     rats = c.rats.all(course_id)
     cards = []                                      # every RAT not closed: printed ones first, then drafts
     for v in [v for v in rats if v.state == "printed"] + [v for v in rats if v.state == "draft"]:
@@ -92,17 +91,19 @@ def upload_pdfs(request: Request, course_id: str, files: list[UploadFile] = File
             ids.append(c.uploads.add(course_id, f.filename, data, user["id"]))
         except UploadError as e:
             errors.append(str(e))
+    if errors or not ids:
+        flash(request, " · ".join(errors) or "Choose one or more PDF files.")
     if not ids:
-        return back(f"/courses/{course_id}?error=" + (" · ".join(errors) or "Choose one or more PDF files."))
-    url = "/uploads?ids=" + ",".join(map(str, ids))
-    return back(url + ("&error=" + " · ".join(errors) if errors else ""))
+        return back(f"/courses/{course_id}")
+    return back("/uploads?ids=" + ",".join(map(str, ids)))
 
 
 @router.get("/uploads", response_class=HTMLResponse)
-def uploads_page(request: Request, ids: str = "", error: str = ""):
+def uploads_page(request: Request, ids: str = ""):
     c = ctx(request)
     user = require_user(request)
-    wanted = {int(i) for i in ids.split(",") if i.strip().isdigit()}
+    error = take_flash(request)                     # files of the upload that were refused
+    wanted = {int(i) for i in ids.split(",") if i.strip().isdecimal()}
     rows = [u for u in c.store.uploads() if (not wanted or u["id"] in wanted)
             and role_in(c.store, user, u["course_id"])]
     summaries = {u["id"]: c.uploads.summary(u) for u in rows if u["state"] == "done"}
@@ -259,20 +260,18 @@ def close_rat(request: Request, rat_id: str):
 def export_csv(request: Request, rat_id: str):
     """For the lecturer (and later Canvas): points per student."""
     view = ctx(request).rat_for(request, rat_id)
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    w.writerow(["student_id", "name", "student_no", "team", "sheet_id", "status",
-                "irat_points", "irat_max", "pending_rows", "section", "note"])
+    rows = [["student_id", "name", "student_no", "team", "sheet_id", "status",
+             "irat_points", "irat_max", "pending_rows", "section", "note"]]
     for s in view.sheets.states():
         st = s["student"]
         scanned = s["status"] != "not_scanned"
-        w.writerow([st["id"], st["name"], st["student_no"], st["team"], s["sheet_id_display"],
-                    s["status"], s["points"] if scanned else "", s["max_points"],
-                    " ".join(map(str, s["pending"])) if scanned and not s["no_sheet"] else "",
-                    s["section"], s["status_label"] if s["section"] in ("blank", "no_sheet") else ""])
-    ctx(request).store.update_rat(view.id, exported=now())
-    return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="{view.id}_irat.csv"'})
+        rows.append([st["id"], st["name"], st["student_no"], st["team"], s["sheet_id_display"],
+                     s["status"], s["points"] if scanned else "", s["max_points"],
+                     " ".join(map(str, s["pending"])) if scanned and not s["no_sheet"] else "",
+                     s["section"], s["status_label"] if s["section"] in ("blank", "no_sheet") else ""])
+    if same_origin(request):                        # not a link on another site
+        ctx(request).store.update_rat(view.id, exported=now())
+    return csv_download(rows, f"{view.id}_irat.csv")
 
 
 # ---- one sheet -------------------------------------------------------------------
@@ -291,7 +290,7 @@ def review_page(request: Request, sid: str):
         hold = c.store.holds().get(sid)
         if hold and hold["user_id"] != me:
             open_elsewhere = hold["name"]               # say so; working on it anyway is allowed
-        else:
+        elif same_origin(request):                      # not a link on another site
             c.store.hold(sid, me)                       # others' "next sheet" skips it for 10 minutes
     return page(request, c, "review.html", sid=sid, view=view, rat=view.rat, open_elsewhere=open_elsewhere,
                 course=c.store.course(view.course_id),
@@ -319,7 +318,7 @@ def mark_no_sheet(request: Request, sid: str, kind: str = Form(...), points: str
     top = sum(view.rat.questions[q.question_id].counts for q in view.sheets[sid].questions)
     if kind in ("absent", "zero"):
         c.store.set_no_sheet(sid, kind, 0, user)
-    elif kind == "score" and points.strip().isdigit() and 0 <= int(points) <= top:
+    elif kind == "score" and points.strip().isdecimal() and 0 <= int(points) <= top:
         c.store.set_no_sheet(sid, "score", int(points), user)
     else:
         raise HTTPException(422, f"The score must be a whole number from 0 to {top}")

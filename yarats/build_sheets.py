@@ -91,7 +91,8 @@ def compile_pdf(tex_path: Path, background: bool = False) -> Path:
     env = dict(os.environ, TEXINPUTS=f"{LATEX_DIR}{os.pathsep}" + os.environ.get("TEXINPUTS", ""))
     nice = shutil.which("nice") if background else None
     run = subprocess.run([*([nice, "-n", "10"] if nice else []),
-                          exe, "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
+                          exe, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error",
+                          tex_path.name],
                          cwd=tex_path.parent, env=env, capture_output=True, text=True)
     log = tex_path.with_suffix(".log")
     if run.returncode != 0:

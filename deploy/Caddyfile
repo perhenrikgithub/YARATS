@@ -26,5 +26,8 @@
 		-Server
 	}
 
+	# X-Forwarded-For to the app: the visitor's real address. Caddy trusts no proxy here
+	# (no trusted_proxies), so whatever a visitor sends in that header is replaced. The
+	# app relies on it (FORWARDED_ALLOW_IPS in compose.yaml) for its rate limits.
 	reverse_proxy app:8000
 }

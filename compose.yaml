@@ -35,7 +35,11 @@ services:
       TMPDIR: /data/tmp
       YARATS_PUBLIC_URL: https://${YARATS_DOMAIN:?set YARATS_DOMAIN in .env}
       YARATS_HTTPS: "1"                  # session cookies only over HTTPS
-      FORWARDED_ALLOW_IPS: "*"           # only Caddy can reach the app: trust its X-Forwarded-For
+      # Only Caddy can reach the app, so the app trusts its X-Forwarded-For (the rate limits
+      # count visitors by it). Safe because Caddy replaces whatever a visitor sends there
+      # with their real address. If a CDN or another proxy is ever put in front of Caddy, set
+      # Caddy's trusted_proxies to exactly that proxy, or anyone can pick their own address.
+      FORWARDED_ALLOW_IPS: "*"
       YARATS_REPO_URL: ${YARATS_REPO_URL:-}
       YARATS_CONTACT: ${YARATS_CONTACT:-}
     volumes:

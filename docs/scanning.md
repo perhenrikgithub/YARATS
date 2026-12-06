@@ -22,7 +22,8 @@ so the cookie is only sent over HTTPS.
 
 ## Accounts and courses
 
-Everyone signs in with e-mail and password; a session lasts 12 hours. Each RAT
+Everyone signs in with e-mail and password; a session lasts 12 hours from signing in.
+Signing out, or setting a new password, signs that person out on every device. Each RAT
 belongs to a course (one offering: TTM4100 in 2027V), and each person has a role
 per course:
 

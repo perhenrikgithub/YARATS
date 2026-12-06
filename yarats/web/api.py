@@ -60,7 +60,7 @@ def uploads(request: Request, ids: str = ""):
     read, with the RATs their sheets belong to."""
     c = ctx(request)
     user = require_user(request)
-    wanted = {int(i) for i in ids.split(",") if i.strip().isdigit()}
+    wanted = {int(i) for i in ids.split(",") if i.strip().isdecimal()}
     out = []
     for u in c.store.uploads():
         if (wanted and u["id"] not in wanted) or not role_in(c.store, user, u["course_id"]):
