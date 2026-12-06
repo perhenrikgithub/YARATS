@@ -65,10 +65,9 @@ With a certificate from IT: put `cert.pem` and `key.pem` in `deploy/certs/` and 
 
 ### Before real students' data goes in
 
-- [ ] **Squash the development migrations** into one: delete the files in
-  `yarats/web/migrations/versions/`, then `python -m yarats.web.migrations "initial"`
-  makes a single `0001_initial` from the models. Do it once, on a fresh database, before
-  the first real course; never after (existing databases need the history).
+- [x] **The development migrations are squashed** (2026-12-06): one migration,
+  `0013_initial`, builds the whole schema. Never squash again once real data is in:
+  existing databases need the history from here on.
 - [ ] The firewall: only 22 (from campus), 80 and 443 open.
 - [ ] A backup has run (*Keeping the site running* shows it) and a restore has been
   tried (*Restoring* below).

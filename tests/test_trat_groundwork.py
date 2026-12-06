@@ -2,26 +2,20 @@
 Absent is its own mark, every change is logged, a RAT is never read stale, refused
 requests are pages for the browser, and the review queue."""
 import json
-import sqlite3
 
 import pytest
 
 pytest.importorskip("fastapi")
 
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 
 from yarats.build_sheets import plan_sheet
 from yarats.key import AnswerKey
 from yarats.layout import load_layout
 from yarats.ratfile import Student, load_rat
 from yarats.web.app import create_app
-from yarats.web.db import MIGRATIONS
 from yarats.web.results import course_scores
 from yarats.web.sheets import Sheets
-from yarats.web.store import Store
 
 from .conftest import EXAMPLES, sign_in
 
@@ -58,33 +52,6 @@ def test_a_new_roster_does_not_move_printed_sheets(site):
     assert c.rats.get(site["rat"]).sheets.state(site["sheets"]["s1"])["student"]["team"] == "1"
     table = {s["id"]: s["team"] for s in course_scores(c, course)["students"]}
     assert table == {"s1": "2", "s2": "1", "s3": "2"}                       # the course table: today's teams
-
-
-def test_old_sheets_get_their_team_from_the_roster_when_migrated(tmp_path):
-    db = tmp_path / "old.db"
-    Store(db)                                                               # at the newest revision
-    cfg = Config()
-    cfg.set_main_option("script_location", str(MIGRATIONS))
-    engine = create_engine(f"sqlite:///{db}")
-    with engine.begin() as conn:
-        cfg.attributes["connection"] = conn
-        command.downgrade(cfg, "0006")                                     # sheets without a team
-    con = sqlite3.connect(db)
-    con.executescript("""
-        INSERT INTO courses (id, code, semester, name, institution, programme, created, icon)
-            VALUES ('c1', 'C1', '', '', '', '', 'now', 'book');
-        INSERT INTO students (id, name, login, updated) VALUES ('s1', 'Kari', '', 'now');
-        INSERT INTO enrollments (course_id, student_id, team, section, active, updated)
-            VALUES ('c1', 's1', '7', '', 1, 'now');
-        INSERT INTO rats (id, course_id, title, data, state, created, revision)
-            VALUES ('r1', 'c1', 'RAT 1', '{}', 'printed', 'now', 0);
-        INSERT INTO sheets (sheet_id, rat_id, student_id, qr, seed, layout, questions)
-            VALUES ('AAAAAAAAA', 'r1', 's1', 'q', '1', 'v2', '[]');
-    """)
-    con.commit()
-    con.close()
-    Store(db)                                                               # migrates up again
-    assert sqlite3.connect(db).execute("SELECT team FROM sheets").fetchone() == ("7",)
 
 
 # ---- Give 0 --------------------------------------------------------------------------

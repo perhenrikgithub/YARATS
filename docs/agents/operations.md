@@ -74,7 +74,9 @@ teams are scratching now: never restart then.
 **The site doesn't answer.** `docker compose ps`. A container not running:
 `docker compose up -d`, then its log. App restarting in a loop: its log's last
 traceback (a migration error after an update → roll back as above; `OldDatabase` →
-the data folder holds a database from before migrations existed; `PermissionError` on
+the data folder holds a database from development (before the migrations were
+collapsed into `0013_initial`; the message says what to do) or from before migrations
+existed; `PermissionError` on
 /data → `chown -R 1000:1000` the data folder, with permission). Disk full → below.
 
 **Certificate errors.** `docker compose logs caddy`. Let's Encrypt needs the domain to

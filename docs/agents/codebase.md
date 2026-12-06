@@ -116,7 +116,7 @@ The site (`yarats/web/`):
 | `__main__.py` | `yarats-web serve | adduser | backup | restore` |
 | `context.py` | `Context` (on `app.state.yarats`): services + lookups that check access (`c.course`, `c.rat_for`, ...) |
 | `auth.py` | accounts, sign-in (argon2; async, at most `HASHING` checks at once, each attempt counted before its check), sessions (12 h from signing in; `users.session_gen` in the cookie: signing out or a new password ends every session of the user), roles, CSRF (`csrf_protect`), `same_origin` (a GET that notes something), password links (7 days), throttles (5 per e-mail / 30 per address in 15 min) |
-| `db.py` | models (the schema, documented table by table in the docstring), engine, migrations runner |
+| `db.py` | models (the schema, documented table by table in the docstring), engine, migrations runner; `DEV_HEAD`/`SQUASHED`: a database from development at 0012 is stamped 0013 (`0013_initial` is every table), older ones are refused |
 | `store.py` | all SQL; writes logged (`changes`, `rat_changes`, `audit`); `scratch()` decides scratches |
 | `rats.py` | RATs from the DB with key and sheets (`RatView`), fresh every call (no cache) |
 | `ratdoc.py` | stored document ↔ the editor's shape; `problems`; drafts, copies; rescoring |
@@ -159,7 +159,7 @@ KaTeX 0.19.1 with mhchem and Font Awesome Free (solid) are vendored; update them
 
 ## Tests
 
-`python -m pytest -q` (~90 s locally, ~2 min in Docker). 192 tests + 3 jsdom suites
+`python -m pytest -q` (~90 s locally, ~2 min in Docker). 193 tests + 3 jsdom suites
 (100+ assertions). What covers what:
 
 | File | Covers |
@@ -202,6 +202,9 @@ Tests make their own sites in `tmp_path` (`create_app(tmp_path / "data")`); copy
 - Load tests and screenshots: run the site on a scratch data folder and a free port
   (8011, 8012); the developer's own server may be on 8001 with real work in `data/`.
 - "printed" means the sheets were built, not that paper exists (downloads say that).
+- Migrations start at `0013_initial` (development's 0001-0012 were collapsed into it);
+  the generator numbers on from the highest id, so an old development id never comes
+  back. Don't collapse them again: production databases need the history from 0013.
 - A message for the next page goes through `views.flash`, never the address (`?error=`):
   an address can come from anywhere, so a page would show words someone else chose.
 - A GET that writes something (a download noted, a sheet held, `exported`) does it only

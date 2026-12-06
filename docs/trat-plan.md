@@ -19,10 +19,10 @@ worse. None of them changes the stack (FastAPI, Jinja pages, SQLite, one process
 
 | | Why the tRAT needs it | Where it went |
 | --- | --- | --- |
-| **A team per RAT** | A sheet's team came from the *current* roster, so a student who changed team in week 8 would have taken the new team's tRAT score for week 3. The team printed on the sheet is now the sheet's team (`sheets.team`). | db.py, store.save_key / answer_key, migration 0007 |
+| **A team per RAT** | A sheet's team came from the *current* roster, so a student who changed team in week 8 would have taken the new team's tRAT score for week 3. The team printed on the sheet is now the sheet's team (`sheets.team`). | db.py, store.save_key / answer_key (migration 0007, now in `0013_initial`) |
 | **Absent, not just 0** | *Sheet missing (mark 0)* couldn't say whether the student was there, and the tRAT score depends on it. *Absent* is a third mark: 0 on the iRAT and the tRAT. *Sheet missing*: 0 on the iRAT, the team's tRAT score. | pages.mark_no_sheet, sheets._place, sheets.html |
 | **No RAT cache** | The in-memory cache of parsed RATs could keep an old scoring after a change (a read racing an invalidation), and it was invalidated by hand in seven places. Loading a RAT costs about 2 ms, as much as a page's sheet states, so it is read fresh each time. A scratch must never be judged on an old key. | rats.py |
-| **Every change logged** | Staff, roles, the roster, courses and accounts changed without a trace. They go into `audit` now, with who and when (answers and RAT text keep their own logs). A team's score depends on the roster and teams, so their history matters. | store.py (`audit`), migration 0007 |
+| **Every change logged** | Staff, roles, the roster, courses and accounts changed without a trace. They go into `audit` now, with who and when (answers and RAT text keep their own logs). A team's score depends on the roster and teams, so their history matters. | store.py (`audit`) (migration 0007, now in `0013_initial`) |
 | **Errors as pages** | A refused form post showed raw JSON. Browsers get an error page now; the API and scripts still get JSON. The scratchcard's errors are many and must read well. | app.py, templates/error.html |
 | **Logic out of the routers** | Routers imported each other (`api` from `pages`, `mdfiles` from `editor`'s private functions). The RAT document (editor shape, problems, scoring words, copies) is `ratdoc.py`; scores across RATs are `results.py`, where the tRAT column goes; an upload's summary and the review queue sit with uploads and sheets. Routers import services and `views.py`, never each other. | ratdoc.py, results.py, views.py |
 
@@ -129,7 +129,7 @@ locally but not used in class before the server exists.
 | | Where |
 | --- | --- |
 | A team's card, its score (first scratch), the team sheets' LaTeX | yarats/trat.py, latex/yarats-trat.sty |
-| Team sheets, scratches, scores set by hand, `has_trat`, `trat_state`, `in_scores`, downloads | db.py, migration 0008, store.py (the tRAT section) |
+| Team sheets, scratches, scores set by hand, `has_trat`, `trat_state`, `in_scores`, downloads | db.py (migration 0008, now in `0013_initial`), store.py (the tRAT section) |
 | The team sheets, in the same PDF as the students' sheets | builds.py (_team_cards) |
 | A RAT's steps (questions, build, print, in class, scan, close) | workflow.py, templates/_steps.html, course.html |
 | Cards, the phone's view of one, each student's tRAT score | web/trat.py |
@@ -173,8 +173,9 @@ Other than planned:
   with why.
 - **The QR links** go to `YARATS_PUBLIC_URL`, or else the address the admin builds from.
   `yarats-web --host 0.0.0.0` prints the computer's network address for that.
-- **Rate limiting** is only on wrong links and codes (30 per address in 10 minutes);
-  the rest of phase 8 is still to do.
+- **Rate limiting** on the scratchcard is on wrong links and codes (30 per address in
+  10 minutes); a team's link is its credential. The rest of phase 8 is in
+  [architecture-plan.md](architecture-plan.md)'s status.
 
 Measured on 2026-12-01 (a laptop, `yarats-web` on localhost): 20 teams with three phones
 each for a minute, every phone fetching its card every 3 s and one per team scratching

@@ -210,8 +210,11 @@ missing sheets, and one scuffed QR code.
 SQLite (`data/yarats.db`), described by the models in `yarats/web/db.py`; the
 site runs its Alembic migrations when it starts. After changing a model, write
 the migration with `python -m yarats.web.migrations "what changed"` and check it.
-A database from before the migrations (made before 2026-11-22, test data only)
-is refused: delete it.
+The migrations written during development (0001-0012) were collapsed into one,
+`0013_initial`, on 2026-12-06. A database at 0012 is taken over as it is; one at an
+older development revision is refused, with what to do (start it once on commit
+f53c064, which brings it to 0012). A database from before the migrations (made before
+2026-11-22, test data only) is refused too: delete it.
 
 Changes are logged in three places: a sheet's answers and marks in `changes` (shown
 under the sheet in the review screen), a RAT's text and scoring after its sheets
