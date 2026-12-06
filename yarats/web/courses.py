@@ -16,13 +16,19 @@ A background timer carries them out (store.archive_course / delete_course) and
 removes the files: scan images, uploaded PDFs and built sheets (and, deleting, the
 questions' images). A course with an
 upload still being read or sheets still being built waits for the next round.
+
+The same timer deletes roster previews (data/tmp/roster-<token>.json: a roster
+uploaded but not yet confirmed, students' names in it) after ROSTER_HOURS, so a
+preview never confirmed doesn't keep students' data, also after their course ends.
 """
 from __future__ import annotations
 
 import logging
 import shutil
 import threading
+import time
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from .media import Media
 from .status import Status
@@ -34,6 +40,7 @@ log = logging.getLogger("yarats.courses")
 END_AFTER = timedelta(hours=24)
 END_EVERY = 600               # seconds between looks for courses whose time has come
 ACTIONS = ("archive", "delete")
+ROSTER_HOURS = 1              # a roster preview not confirmed by then is deleted
 
 # Font Awesome (solid) names offered for a course, with what they show; the first is the default.
 ICONS = {
@@ -44,6 +51,26 @@ ICONS = {
     "flask": "Flask", "atom": "Atom", "brain": "Brain",
 }
 DEFAULT_ICON = "book"
+
+
+def pending_roster(data: Path, token: str) -> Path | None:
+    """Where a roster preview waits to be confirmed; None for a token that can't be one."""
+    if not token or not token.replace("-", "").replace("_", "").isalnum() or not token.isascii():
+        return None
+    return data / "tmp" / f"roster-{token}.json"
+
+
+def sweep_rosters(data: Path, older_than: float = ROSTER_HOURS * 3600) -> int:
+    """Delete roster previews older than `older_than` seconds; returns how many."""
+    cutoff, n = time.time() - older_than, 0
+    for f in (data / "tmp").glob("roster-*.json"):
+        try:
+            if f.stat().st_mtime < cutoff:
+                f.unlink()
+                n += 1
+        except FileNotFoundError:                    # confirmed meanwhile
+            pass
+    return n
 
 
 def icon_of(course: Row) -> str:
@@ -99,11 +126,16 @@ class Courses:
         return done
 
     def start_timer(self) -> None:
-        """Run what is due now, then every END_EVERY seconds (in a daemon thread)."""
+        """Run what is due now (courses to end, old roster previews), then every
+        END_EVERY seconds (in a daemon thread)."""
         try:
             self.run_due()
         except Exception:                                   # keep the timer going
             log.exception("archiving or deleting courses failed")
+        try:
+            sweep_rosters(self.uploads_dir.parent)
+        except OSError:
+            log.exception("deleting old roster previews failed")
         self._timer = threading.Timer(END_EVERY, self.start_timer)
         self._timer.daemon = True
         self._timer.start()

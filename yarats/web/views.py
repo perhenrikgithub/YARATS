@@ -1,12 +1,16 @@
 """Helpers the routers share for answering with a page: render a template, redirect
-after a form, the home page (also shown again with an error by the course form).
-Routers import these and the services, never each other."""
+after a form (with a message for the next page: flash), a CSV download, the home page
+(also shown again with an error by the course form). Routers import these and the
+services, never each other."""
 from __future__ import annotations
 
+import csv
+import io
 import os
+import re
 
 from fastapi import Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from .auth import can_create, require_user
 from .context import Context, ctx
@@ -26,6 +30,39 @@ def public_url(request: Request) -> str:
 def back(url: str) -> RedirectResponse:
     """After a form: go to `url` (303, so a reload doesn't post again)."""
     return RedirectResponse(url, status_code=303)
+
+
+def flash(request: Request, message: str) -> None:
+    """A message for the next page this session shows (taken with take_flash). Kept in
+    the session, not the address, so a link from elsewhere can't put words on a page."""
+    request.session["flash"] = message
+
+
+def take_flash(request: Request) -> str:
+    return request.session.pop("flash", "")
+
+
+_NUMBER = re.compile(r"-?\d+(\.\d+)?")
+_FORMULA = ("=", "+", "-", "@", "\t", "\r")      # what a spreadsheet may take as a formula
+
+
+def csv_cell(value):
+    """A cell as a spreadsheet will read it as text: text starting with = + - @ or a tab
+    or carriage return gets a leading ' so that Excel or Sheets don't run it as a
+    formula (a student called "=HYPERLINK(...)"). Numbers stay as they are."""
+    if isinstance(value, str) and value[:1] in _FORMULA and not _NUMBER.fullmatch(value):
+        return "'" + value
+    return value
+
+
+def csv_download(rows, filename: str) -> Response:
+    """Rows (the first is the header) as a CSV file to download; every cell through csv_cell."""
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    for row in rows:
+        w.writerow([csv_cell(v) for v in row])
+    return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 def home_page(request: Request, status: int = 200, **values) -> HTMLResponse:

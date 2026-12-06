@@ -127,7 +127,7 @@ def top_fields(text: str) -> dict[str, tuple[int, str]]:
 def wanted_number(text: str) -> int | None:
     """The `rat_number:` of a .md, if it has a good one."""
     value = top_fields(_uncomment(text)).get("rat_number", (0, ""))[1]
-    return int(value) if value.isdigit() and 0 < int(value) < 1000 else None
+    return int(value) if value.isdecimal() and 0 < int(value) < 1000 else None
 
 
 def from_markdown(text: str) -> Imported:
@@ -154,7 +154,7 @@ def from_markdown(text: str) -> Imported:
                 has_trat = value.lower() in YES
             elif key == "team_rat":
                 warnings.append(f"Line {no}: team_rat must be yes or no, so it is left out")
-            elif value.isdigit() and 0 < int(value) < 1000:
+            elif value.isdecimal() and 0 < int(value) < 1000:
                 number = int(value)
             elif value:
                 warnings.append(f"Line {no}: rat_number must be a whole number, so it is left out")

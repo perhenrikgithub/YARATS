@@ -165,9 +165,13 @@ their sheets. With the department, decide and write down:
 
 ## Security in short
 
-- HTTPS only (HSTS); session cookies `Secure`, `HttpOnly`, `SameSite=Lax`; CSRF tokens on
-  every form and API call; argon2 password hashes; rate limits on sign-in and on team
-  codes.
+- HTTPS only (HSTS); session cookies `Secure`, `HttpOnly`, `SameSite=Lax`, ending 12 hours
+  after signing in, on signing out (on every device) and when the password is changed;
+  CSRF tokens on every form and API call; argon2 password hashes, at most 4 checked at
+  once (64 MiB each), so a flood of sign-ins can't use up the memory; rate limits on
+  sign-in and on team codes.
+- pdflatex runs with `-no-shell-escape`; a PDF page larger than A2 is rendered smaller;
+  CSV downloads neutralise cells a spreadsheet would run as a formula.
 - Question text can't make LaTeX read or write files: formulas take only an allowlist of
   commands (`yarats/math_commands.py`).
 - Containers: read-only, unprivileged, no capabilities, `no-new-privileges`, memory

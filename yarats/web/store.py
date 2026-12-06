@@ -264,11 +264,18 @@ class Store:
         return self._one(select(IN).where(IN.c.token_hash == token_hash, IN.c.expires > now()))
 
     def use_invites(self, user_id: int, password_hash: str) -> None:
-        """Set a password from an invite link; every link of that user stops working."""
+        """Set a password from an invite link; every link of that user stops working,
+        and every session they had ends."""
         with self._write() as c:
             self._update_logged(c, US, "user", str(user_id), US.c.id == user_id,
                                 {"password_hash": password_hash}, user_id, hidden=("password_hash",))
             c.execute(delete(IN).where(IN.c.user_id == user_id))
+            c.execute(update(US).where(US.c.id == user_id).values(session_gen=US.c.session_gen + 1))
+
+    def end_sessions(self, user_id: int) -> None:
+        """Every session of the user ends (signing out signs out everywhere)."""
+        with self._write() as c:
+            c.execute(update(US).where(US.c.id == user_id).values(session_gen=US.c.session_gen + 1))
 
     # ---- students ----------------------------------------------------------------
     def enrollments(self, course_id: str) -> dict[str, Row]:

@@ -18,17 +18,14 @@ The exact columns for Canvas are to be settled (docs/canvas.md).
 """
 from __future__ import annotations
 
-import csv
-import io
-
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse
 
-from .auth import csrf_protect, require_user, role_in
+from .auth import csrf_protect, require_user, role_in, same_origin
 from .context import ctx
 from .db import now
 from .results import course_scores
-from .views import back
+from .views import back, csv_download
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 
@@ -46,8 +43,6 @@ def scores_csv(request: Request, course_id: str):
     c = ctx(request)
     course, _user = c.course(request, course_id)
     table = course_scores(c, course_id)
-    buf = io.StringIO()
-    w = csv.writer(buf)
     keep = [i for i, r in enumerate(table["rats"]) if r["included"]]
     head = [f"Total (%, best {table['best']} RATs)" if table["best"] else "Total (%)"]
     for i in keep:
@@ -56,7 +51,7 @@ def scores_csv(request: Request, course_id: str):
         head += [f"iRAT {n} (of {r['max']})"]
         head += [f"tRAT {n} (of {r['trat']['max']})"] if r["trat_counts"] else []
         head += [f"{r['label']} total (%)"]
-    w.writerow(["student_id", "name", "login", "team"] + head)
+    rows = [["student_id", "name", "login", "team"] + head]
     blank = lambda v: "" if v is None else v                      # noqa: E731
     for s in table["students"]:
         row = [s["id"], s["name"], s["login"], s["team"] or "", blank(s["total"])]
@@ -65,11 +60,11 @@ def scores_csv(request: Request, course_id: str):
             row += [blank(cell["irat"])]
             row += [blank(cell["trat"])] if table["rats"][i]["trat_counts"] else []
             row += [blank(cell["total"])]
-        w.writerow(row)
-    for i in keep:
-        c.store.update_rat(table["rats"][i]["id"], exported=now())
-    return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="{course_id}_scores.csv"'})
+        rows.append(row)
+    if same_origin(request):                        # not a link on another site
+        for i in keep:
+            c.store.update_rat(table["rats"][i]["id"], exported=now())
+    return csv_download(rows, f"{course_id}_scores.csv")
 
 
 @router.post("/courses/{course_id}/scores/settings")
@@ -79,9 +74,9 @@ def scores_settings(request: Request, course_id: str, trat: str = Form(...), bes
     before is out of date afterwards."""
     c = ctx(request)
     course, user = c.course(request, course_id, need="admin")
-    if not trat.strip().isdigit() or not 0 <= int(trat) <= 100:
+    if not trat.strip().isdecimal() or not 0 <= int(trat) <= 100:
         raise HTTPException(422, "The tRAT's share is a whole number from 0 to 100")
-    if best.strip() and (not best.strip().isdigit() or not 1 <= int(best) <= 99):
+    if best.strip() and (not best.strip().isdecimal() or not 1 <= int(best) <= 99):
         raise HTTPException(422, "The best RATs that count: a whole number from 1, or empty for all of them")
     new = {"trat_weight": int(trat), "best_rats": int(best) if best.strip() else None}
     changed = {k: v for k, v in new.items() if course[k] != v}

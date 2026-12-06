@@ -66,7 +66,7 @@ def trat_timer(request: Request, rat_id: str, minutes: str = Form(""), autoclose
     if view.state != "printed" or not c.store.team_sheets(view.id):
         raise HTTPException(409, "This RAT has no tRAT to time")
     minutes = minutes.strip()
-    if minutes and not (minutes.isdigit() and 1 <= int(minutes) <= MAX_MINUTES):
+    if minutes and not (minutes.isdecimal() and 1 <= int(minutes) <= MAX_MINUTES):
         raise HTTPException(422, f"The time limit must be a whole number of minutes from 1 to {MAX_MINUTES}, "
                                  "or empty")
     c.store.set_trat_timer(view.id, int(minutes) if minutes else None, bool(minutes and autoclose),
@@ -139,7 +139,7 @@ def set_score(request: Request, rat_id: str, student_id: str = Form(...), points
     user = require_user(request)["id"]
     if not points.strip():
         c.store.set_trat_score(view.id, student_id, None, user=user)
-    elif points.strip().isdigit() and 0 <= int(points) <= top:
+    elif points.strip().isdecimal() and 0 <= int(points) <= top:
         if not reason.strip():
             raise HTTPException(422, "Say why the score is set by hand")
         c.store.set_trat_score(view.id, student_id, int(points), reason.strip(), user)

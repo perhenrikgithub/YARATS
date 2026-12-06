@@ -57,7 +57,12 @@ node tools/screenshot.mjs ...                   # screenshots of a running site 
    tratpages, scratch) import services and `views.py`, never each other. Every write
    goes through `store.py`, which logs it (audit, changes, rat_changes) with the user.
 7. **Security.**
-   - Every POST checks CSRF (the routers' `csrf_protect` dependency).
+   - Every POST checks CSRF (the routers' `csrf_protect` dependency). A GET that writes
+     something does it only if `auth.same_origin(request)`.
+   - Sessions end on sign-out and on a new password (`users.session_gen`), and 12 hours
+     after signing in. Don't put anything that keeps a session alive past that.
+   - Messages for the next page go in the session (`views.flash`), not the address;
+     CSV downloads go through `views.csv_download`.
    - Course data is reached only through the `Context` lookups, which check the
      user's role and answer 404 to outsiders.
    - Anything printed goes through `latex_text.to_latex` (formulas only with the

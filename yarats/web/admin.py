@@ -46,10 +46,11 @@ from .auth import (
     require_site_admin,
     require_user,
     role_in,
+    same_origin,
     tidy_name,
 )
 from .context import ctx
-from .courses import DEFAULT_ICON, ICONS
+from .courses import DEFAULT_ICON, ICONS, pending_roster
 from .ratdoc import rat_problems
 from .rats import course_slug
 from .sheets import surname_key
@@ -168,9 +169,11 @@ def students_page(request: Request, course_id: str):
 
 
 def _pending(c, token: str) -> Path:
-    if not token.replace("-", "").replace("_", "").isalnum():
+    """The roster preview `token` (deleted after ROSTER_HOURS: courses.sweep_rosters)."""
+    path = pending_roster(c.data, token)
+    if path is None:
         raise HTTPException(404, "Not found")
-    return c.data / "tmp" / f"roster-{token}.json"
+    return path
 
 
 @router.post("/courses/{course_id}/students/preview", response_class=HTMLResponse)
@@ -345,5 +348,6 @@ def build_pdf(request: Request, build_id: int):
     path = c.builds.pdf(build_id)
     if path is None:
         raise HTTPException(404, "Not found")
-    c.store.add_download(build_id, require_user(request)["id"])
+    if same_origin(request):                        # not a link on another site
+        c.store.add_download(build_id, require_user(request)["id"])
     return FileResponse(path, media_type="application/pdf", filename=f"{view.id}_sheets_{build_id}.pdf")

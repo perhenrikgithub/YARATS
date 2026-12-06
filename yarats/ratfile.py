@@ -195,7 +195,7 @@ class Student:
     @property
     def team_sort_key(self) -> tuple:
         t = self.team or ""
-        return (0, int(t), "") if t.isdigit() else (1, 0, t)
+        return (0, int(t), "") if t.isdecimal() else (1, 0, t)
 
 
 def load_roster(path: str | Path) -> list[Student]:

@@ -183,8 +183,10 @@ def test_bad_uploads(env):
     c = env["make_app"]()
     r = c.post(f"/courses/{COURSE}/uploads", files=[("files", ("notes.txt", b"hello", "text/plain"))],
                follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"].startswith(f"/courses/{COURSE}?error=")
-    assert "not a PDF" in c.get(r.headers["location"]).text
+    assert r.status_code == 303 and r.headers["location"] == f"/courses/{COURSE}"
+    assert "not a PDF" in c.get(r.headers["location"]).text      # the message, from the session once
+    assert "not a PDF" not in c.get(f"/courses/{COURSE}").text
+    assert "Forged" not in c.get(f"/courses/{COURSE}?error=Forged").text     # an address puts no words there
 
 
 def test_two_rats_in_one_upload_and_closing(env, tmp_path, roster):
