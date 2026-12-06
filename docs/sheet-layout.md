@@ -37,7 +37,7 @@ level (the 25th percentile of all its bubbles). Above `filled` (0.03) it is a
 mark, above `uncertain` (0.015) something is there, and within `margin` (0.008)
 of either cut-off the row goes to the TA as borderline. The values are
 `yarats.scan.rules.Thresholds`, calibrated on 2026-11-27 on the printer-scan
-testbed: on a campus printer at 300 dpi grayscale, empty bubbles stay within
+testbed: on a campus printer at 300 dpi greyscale, empty bubbles stay within
 +0.002 and the lightest pencil stroke reads 0.045. (The first thresholds, 0.10 /
 0.06 / 0.02, came from phone photos, which are far noisier.)
 

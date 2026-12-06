@@ -1,0 +1,30 @@
+# Caddy in front of YARATS (compose.yaml): HTTPS, security headers, the upload size.
+#
+# The certificate: by default Caddy gets one itself from Let's Encrypt, which needs the
+# domain to be reachable from the internet on port 80 and 443. If IT gives you a
+# certificate instead, put cert.pem and key.pem in deploy/certs/ and set in .env:
+#   YARATS_TLS=tls /certs/cert.pem /certs/key.pem
+#
+# No access log: the team links (/t/<token>) are credentials and would end up in it.
+
+{$YARATS_DOMAIN} {
+	{$YARATS_TLS}
+
+	encode zstd gzip
+
+	# A scanned stack of 300 sheets is about 140 MB; several PDFs can go in one upload.
+	request_body {
+		max_size 1GB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	reverse_proxy app:8000
+}

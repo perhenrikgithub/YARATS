@@ -2,11 +2,19 @@
 
     python -m yarats.web [serve] [--data data] [--rat RAT.json --key KEY.json]
     python -m yarats.web adduser EMAIL --name "Full Name" [--site-admin] [--course ID --role admin|ta]
+    python -m yarats.web backup --to BACKUP_FOLDER [--every MINUTES]
+    python -m yarats.web restore --from BACKUP_FOLDER [--snapshot NAME] [--files]
 
 serve: with --rat and --key, that RAT and the answer key of its printed sheets are
 added (once) to the course the RAT file names. adduser: creates an account, or
 changes an existing one, and asks for its password here. The first account must
-be made this way, as a site admin, who then creates courses in the site.
+be made this way, as a site admin, who then creates courses in the site. backup and
+restore: see backup.py (a snapshot of the database and a mirror of the files).
+
+Behind a reverse proxy (Caddy in compose.yaml), set FORWARDED_ALLOW_IPS to the proxy's
+address (or * when only the proxy can reach the site): uvicorn then takes each
+visitor's address from X-Forwarded-For, which the rate limits on sign-in and on
+team codes count by, and https from X-Forwarded-Proto.
 """
 from __future__ import annotations
 
@@ -25,6 +33,7 @@ def serve(a) -> None:
     from .app import create_app
     if bool(a.rat) != bool(a.key):
         raise SystemExit("--rat and --key go together")
+    Path(a.data, "tmp").mkdir(parents=True, exist_ok=True)     # TMPDIR in compose.yaml: uploads spool here
     try:
         app = create_app(Path(a.data), rat_path=a.rat, key_path=a.key)
     except OldDatabase as e:
@@ -86,9 +95,28 @@ def adduser(a) -> None:
           + (f", {a.role} on {a.course}" if a.course else ""))
 
 
+def backup(a) -> None:
+    from . import backup as b
+    if a.every:
+        b.loop(Path(a.data), Path(a.to), a.every)
+    s = b.run(Path(a.data), Path(a.to))
+    if not s["ok"]:
+        raise SystemExit(f"backup failed: {s['error']}")
+    print(f"{s['snapshot']} ({s['size'] // 1024} KB), {s['files']['files']} files "
+          f"({s['files']['copied']} copied, {s['files']['removed']} removed), "
+          f"{s['snapshots']} snapshots kept, {s['pruned']} removed, {s['seconds']} s")
+
+
+def restore(a) -> None:
+    from . import backup as b
+    out = b.restore(Path(a.data), Path(a.source), a.snapshot, files=a.files)
+    print(f"restored {out['snapshot']} (taken {out['taken']} UTC)"
+          + (f"; kept what it replaced: {', '.join(out['kept'])}" if out["kept"] else ""))
+
+
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
-    if not {"serve", "adduser", "-h", "--help"} & set(argv):      # no command given: serve
+    if not {"serve", "adduser", "backup", "restore", "-h", "--help"} & set(argv):      # no command: serve
         argv = ["serve", *argv]
     p = argparse.ArgumentParser(prog="yarats-web", description="YARATS website")
     p.add_argument("--data", default="data",
@@ -108,8 +136,17 @@ def main(argv: list[str] | None = None) -> None:
     u.add_argument("--course", help="put the account on this course (its id, e.g. ttm4100-2027v) ...")
     u.add_argument("--role", choices=ROLES, default="ta", help="... with this role (default: ta)")
     u.add_argument("--password", help=argparse.SUPPRESS)          # for scripts and tests
+    b = sub.add_parser("backup", help="back up the database and files (safe while the site runs)")
+    b.add_argument("--data", default=argparse.SUPPRESS)
+    b.add_argument("--to", required=True, help="the backup folder (best on another disk)")
+    b.add_argument("--every", type=float, metavar="MINUTES", help="keep backing up, every MINUTES")
+    r = sub.add_parser("restore", help="put a backup back (stop the site first)")
+    r.add_argument("--data", default=argparse.SUPPRESS)
+    r.add_argument("--from", dest="source", required=True, help="the backup folder")
+    r.add_argument("--snapshot", help="which (a file name in its db/ folder; default: the newest)")
+    r.add_argument("--files", action="store_true", help="the files too (scans, uploads, images, builds)")
     a = p.parse_args(argv)
-    {"serve": serve, "adduser": adduser}[a.command](a)
+    {"serve": serve, "adduser": adduser, "backup": backup, "restore": restore}[a.command](a)
 
 
 if __name__ == "__main__":

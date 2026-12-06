@@ -258,7 +258,7 @@ Don't write anything on it. It still goes in the stack.
 
 1. Put 14 sheets in one stack (all but Testbed 15), **in any order** (shuffle them).
    Remove staples. Testbed 13 goes in upside down, Testbed 14 folded and unfolded.
-2. On a campus printer, scan the stack: **300 dpi, grayscale, PDF, two-sided**.
+2. On a campus printer, scan the stack: **300 dpi, greyscale (the printer's *Gray Scale*), PDF, two-sided**.
 3. If you have time, scan the same stack once more in **black-and-white** (or "text")
    mode. That shows what the wrong setting does. This one is optional.
 

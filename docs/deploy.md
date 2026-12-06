@@ -1,0 +1,176 @@
+# Running YARATS on a server
+
+How to set YARATS up on a server, update it, back it up and put a backup back. Written
+for whoever looks after the site: a developer, or IT. The site's own help page,
+*Help → Keeping the site running* (admins only), is the short version for the site's
+admins.
+
+Everything runs in Docker: `compose.yaml` starts three containers.
+
+| Container | What it does |
+|---|---|
+| `caddy` | HTTPS on port 443 (and 80, which redirects): the certificate, security headers, upload size. `deploy/Caddyfile` |
+| `app` | The site (`yarats-web`), on port 8000 inside Docker only. Its data is in `YARATS_DATA` (default `./data`) |
+| `backup` | Backs up the database and files every hour into `YARATS_BACKUP_DIR` (default `./backups`) |
+
+All three run on a read-only file system, as an unprivileged user (uid 1000), without
+Linux capabilities (Caddy keeps the one for ports below 1024).
+
+## The server
+
+Ask IT for:
+
+- **A VM**: 2 vCPUs, 4 GB RAM, 40–50 GB SSD, Linux (Ubuntu LTS or Debian, whichever IT
+  supports). Why this size: the load test in [trat-plan.md](trat-plan.md) (300 students
+  scratching while a 300-sheet scan was read and 300 sheets were built used at most
+  about 450 MB). A RAT for 300 students takes about 280 MB on disk (the scanned PDF and
+  its page images); the Docker image is about 1.3 GB.
+- **A DNS name** (e.g. `yarats.<department>.<university>.no`) and **ports 80 and 443 open
+  from the internet**, or at least from eduroam and the mobile networks: students'
+  phones open the team sheets' links. Not a machine on eduroam Wi-Fi: eduroam keeps
+  Wi-Fi devices from reaching each other.
+- **A certificate**: Caddy gets one from Let's Encrypt by itself if the name is reachable
+  from the internet. If it isn't (or IT prefers its own), ask IT for one (`cert.pem` and
+  `key.pem`, with the full chain).
+- **A backup disk**: a second disk or a network share mounted on the VM, for
+  `YARATS_BACKUP_DIR`. Ask whether IT also backs up the VM itself, and how long they
+  keep it (see *Data protection* below).
+- **SSH only from the campus network or VPN**, with keys, no passwords.
+
+## First setup
+
+On the VM, as a user in the `docker` group:
+
+```sh
+# Docker Engine with the compose plugin: https://docs.docker.com/engine/install/
+sudo apt install git
+git clone <the repository> /srv/yarats && cd /srv/yarats
+
+cp deploy/env.example .env        # then edit .env: YARATS_DOMAIN at least
+mkdir -p data backups             # or the paths you set in .env
+sudo chown 1000:1000 data backups # the containers' user
+
+deploy/update.sh                  # builds the image and starts everything
+
+# The first account: a site admin, who then creates courses in the site.
+docker compose run --rm --no-deps app yarats-web --data /data adduser you@uni.no --name "Your Name" --site-admin
+```
+
+Open `https://<YARATS_DOMAIN>/` and sign in. Then fill in `YARATS_REPO_URL` and
+`YARATS_CONTACT` in `.env` (shown to admins on *Keeping the site running*) and run
+`deploy/update.sh --no-pull` again.
+
+With a certificate from IT: put `cert.pem` and `key.pem` in `deploy/certs/` and set
+`YARATS_TLS=tls /certs/cert.pem /certs/key.pem` in `.env`.
+
+### Before real students' data goes in
+
+- [ ] **Squash the development migrations** into one: delete the files in
+  `yarats/web/migrations/versions/`, then `python -m yarats.web.migrations "initial"`
+  makes a single `0001_initial` from the models. Do it once, on a fresh database, before
+  the first real course; never after (existing databases need the history).
+- [ ] The firewall: only 22 (from campus), 80 and 443 open.
+- [ ] A backup has run (*Keeping the site running* shows it) and a restore has been
+  tried (*Restoring* below).
+- [ ] Two site admins, so one can be away.
+- [ ] The privacy questions in *Data protection* answered with the department.
+
+## Updating
+
+```sh
+cd /srv/yarats && deploy/update.sh
+```
+
+It pulls the code, backs up, builds the image (with the newest base image), restarts,
+and waits until the site answers. The database is migrated by the site when it starts
+(Alembic). A bad update is undone by checking out the previous commit
+(`git checkout <commit> && deploy/update.sh --no-pull`), and if a migration had already
+run, by restoring the backup the update made.
+
+Update at least once a semester, before teaching starts, and when a security fix
+comes out. Not during a class: the site is down for about half a minute.
+What to update in the code (Python packages, base image, KaTeX, ...) is listed in
+[agents/maintenance.md](agents/maintenance.md); a developer can follow it too.
+
+## Backups
+
+The `backup` container runs `yarats-web backup --to /backup` every
+`YARATS_BACKUP_MINUTES` (60). Each run:
+
+- copies the database with SQLite's online backup (safe while the site runs), checks
+  it (`integrity_check`) and stores it gzipped: `backups/db/yarats-<UTC time>.db.gz`;
+- mirrors the files into `backups/files/`: page images (`scans/`), scanned PDFs
+  (`uploads/`), question images (`images/`), built sheets (`builds/`) and the session
+  key. Files deleted in the site (an ended course) leave the mirror too;
+- thins out old database copies: all from the last 48 hours, one a day for 30 days,
+  one a week for 26 weeks;
+- writes the result to `data/backup_status.json`, which site admins see on *Keeping
+  the site running* (red when it failed or is more than a day old).
+
+The backup folder should be on another disk than the data. For a copy outside the
+building too, IT's backup of the VM or of the share covers it.
+
+A backup by hand: `docker compose exec backup yarats-web --data /data backup --to /backup`.
+
+## Restoring
+
+Try this once a year (on a test VM, from a copy of the backup folder), so you know it
+works when it's needed.
+
+```sh
+docker compose stop app backup
+docker compose run --rm --no-deps backup yarats-web --data /data restore --from /backup --files
+docker compose up -d
+```
+
+`--snapshot yarats-<time>.db.gz` picks an older copy (the names are in
+`backups/db/`); without `--files`, only the database is put back. What the restore
+replaces is kept in the data folder (`yarats.db.before-restore-<time>`,
+`before-restore-<time>/`); delete it once all is well.
+
+On a new server: set it up as in *First setup* (no `adduser`), copy the backup folder
+over, restore, start.
+
+## Watching it
+
+- `docker compose ps`: the three containers; `app` should say *healthy*.
+- `docker compose logs --tail 100 app` (or `backup`, `caddy`): errors, such as a sheet
+  build that failed or an upload that couldn't be read, are logged with their cause.
+  There is no access log, on purpose: the team links are credentials.
+- *Keeping the site running* (site admins): last backup, free disk, database size.
+- `df -h` and `docker system df`: old images are pruned by `update.sh`.
+
+## When something is wrong
+
+| Symptom | What to do |
+|---|---|
+| The site doesn't answer | `docker compose ps`; `docker compose up -d`; the log of `app` and `caddy`. Is the VM's disk full (`df -h`)? |
+| Certificate errors | `docker compose logs caddy`. Let's Encrypt needs ports 80 and 443 open from the internet; else use IT's certificate |
+| Backups failed | `docker compose logs backup`: usually the backup disk is full, not mounted, or not owned by uid 1000 |
+| An upload stays "reading" | Restart the app (`docker compose restart app`): reading resumes where it stopped |
+| Sheets don't build | The build's error is on the RAT's page; the LaTeX log is in `data/builds/<id>/` |
+| Everyone shares one rate limit (wrong codes, sign-in) | The app must see visitors' addresses: `FORWARDED_ALLOW_IPS` is set in compose.yaml; check that nothing else proxies in front of Caddy |
+
+## Data protection
+
+The site holds students' names, usernames, teams, answers and scores, and images of
+their sheets. With the department, decide and write down:
+
+- that the processing is registered (and under which purpose);
+- how long data is kept: ending a course (*Archive* or *Delete*) deletes its students'
+  data in the site a day later; the backups keep database copies for up to half a year,
+  so data is gone from them too after that;
+- who has access: site admins see everything; course admins and TAs their courses;
+  whoever can sign in to the VM can read the data and the backups.
+
+## Security in short
+
+- HTTPS only (HSTS); session cookies `Secure`, `HttpOnly`, `SameSite=Lax`; CSRF tokens on
+  every form and API call; argon2 password hashes; rate limits on sign-in and on team
+  codes.
+- Question text can't make LaTeX read or write files: formulas take only an allowlist of
+  commands (`yarats/math_commands.py`).
+- Containers: read-only, unprivileged, no capabilities, `no-new-privileges`, memory
+  limits. Only Caddy is reachable from outside.
+- Keep up: the OS's security updates (unattended-upgrades, or IT's patching), and the
+  site's dependencies by updating every semester.

@@ -2,7 +2,7 @@
 status badge.
 
     questions   write it; decide whether it has a tRAT           (the RAT is a draft)
-    finalize    the draft finalized: its sheets built, the students' and the teams'
+    finalize    the draft finalised: its sheets built, the students' and the teams'
                 (state "printed"); the questions are locked
     print       the PDF downloaded (and so printed); who downloaded it, and when
     class       the iRAT on paper, then the tRAT on the teams' phones
@@ -22,7 +22,7 @@ from .rats import RatView
 from .status import Status
 from .store import Store
 
-STEPS = (("questions", "Questions"), ("finalize", "Finalize"), ("print", "Print"), ("class", "In class"),
+STEPS = (("questions", "Questions"), ("finalize", "Finalise"), ("print", "Print"), ("class", "In class"),
          ("scan", "Scan"), ("review", "Review"), ("close", "Close"))
 
 

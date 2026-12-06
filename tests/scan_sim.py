@@ -16,7 +16,7 @@ def p(x, y):
 
 
 def render_page(pdf: Path, page: int, out_dir: Path | None = None) -> np.ndarray:
-    """One page (1-based) of a built sheets PDF, grayscale at DPI. `out_dir` is unused
+    """One page (1-based) of a built sheets PDF, greyscale at DPI. `out_dir` is unused
     (pages used to go through pdftoppm and a file)."""
     import pypdfium2 as pdfium
     doc = pdfium.PdfDocument(pdf)
@@ -70,7 +70,7 @@ def scanner_image(img, rng, angle=0.8, shift_mm=(1.5, -1.0), upside_down=False, 
 
 
 def scanner_pdf(pages, dpi=DPI, quality=80) -> bytes:
-    """Grayscale pages bound into one PDF of JPEG pages, as a scanner writes it."""
+    """Greyscale pages bound into one PDF of JPEG pages, as a scanner writes it."""
     import pypdfium2 as pdfium
     doc = pdfium.PdfDocument.new()
     for img in pages:

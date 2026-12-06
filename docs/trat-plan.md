@@ -198,7 +198,7 @@ phone shows. A server slower than a laptop scales these, but there is a lot of r
 
 And for 300 students in 75 teams of 4 (2026-12-06, the same laptop): 300 phones, one
 per team scratching every 4–10 s, all fetching the card every 3 s (about 120 requests
-a second), and the live view. 10 s in, at the same time, an admin finalizes a RAT for
+a second), and the live view. 10 s in, at the same time, an admin finalises a RAT for
 the 300 (300 iRAT sheets, 75 team sheets and 75 question-only sheets: 899 pages) and
 a TA uploads a scan of 300 filled-in sheets of another RAT (137 MB). The scan is read
 in 82 s (0.27 s a page, each page the right sheet), the build takes 123 s; 25 000

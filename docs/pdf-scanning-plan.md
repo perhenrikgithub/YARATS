@@ -135,7 +135,7 @@ row is flagged. It is rare enough that the TA work doesn't matter.
 A plain page, written with the real printer once we know it. What the reader needs,
 known now:
 
-- **300 dpi, grayscale, PDF.** Not black-and-white or "text" mode: those
+- **300 dpi, greyscale, PDF.** Not black-and-white or "text" mode: those
   threshold the image and erase faint pen marks.
 - **One-sided** if the printer allows it (back sides only slow things down; they
   are skipped either way). No "skip blank pages" setting needed.
@@ -143,7 +143,7 @@ known now:
 - One PDF per stack is fine; several uploads to the same RAT are fine.
 - To find out: how the file gets off the printer (scan to e-mail, to a USB stick,
   to a personal folder), the size limit of scan-to-e-mail (100 pages at 300 dpi
-  gray may be 20–40 MB), the steps on the printer's screen, and how many sheets
+  grey may be 20–40 MB), the steps on the printer's screen, and how many sheets
   the feeder takes.
 
 ## The RAT editor
@@ -219,13 +219,13 @@ until phase 3.
 | 1 | PDF upload and review | `yarats/scan/pdf.py`: pages → outcomes (sheet, no sheet, couldn't read, other RAT, duplicate), with a `yarats-scan-pdf` command that prints a summary; a scan simulator for tests; in the site: upload, background reading with progress, the sheet list with sections and progress bar, the review screen with keyboard, *Couldn't read* → pick student, *Mark as 0* / *Sheet missing*, the blank-sheet rule, scores CSV; the info page with what we know | A TA uploads a simulated class of 100 sheets and finishes it on a PC |
 | 2 | Accounts and RATs in the database | Logins and roles (architecture phase 1); several RATs, the roster from the Canvas group export (phase 2); keys and builds stored per RAT; review holds for two TAs at once | Two TAs work on the same RAT from their own logins |
 | 3 | RAT editor | Editor, KaTeX preview, one image per question (in the sheets too), Preview PDF, Build sheets, lock after build | A RAT is written, its sheets built, and (simulated) scans reviewed without touching a file |
-| 4 | Scanner calibration | Print test sheets, fill them with the pens from the earlier tests (including blank and faint sheets), scan them on a campus printer at 300 dpi gray; `tests/scans/` with expected readings; run the calibration; check the blank-sheet rule; fill in the info page | The reader's readings on real scanned pages are pinned by a test, like the pen photos in `tests/images` |
+| 4 | Scanner calibration | Print test sheets, fill them with the pens from the earlier tests (including blank and faint sheets), scan them on a campus printer at 300 dpi grey; `tests/scans/` with expected readings; run the calibration; check the blank-sheet rule; fill in the info page | The reader's readings on real scanned pages are pinned by a test, like the pen photos in `tests/images` |
 | 5 | Server | Docker Compose and the campus VM (architecture plan, "Running it") | The site runs on campus with real data |
 | later | | Markdown import; Canvas; tRAT | |
 
 Phase 4 was done on 2026-11-27: the testbed in `tests/scans` (14 sheets, four pens,
 faint to blacked-in, changed and double answers, four empty sheets, one missing)
-scanned at 300 dpi grayscale on a campus printer; the thresholds were lowered to
+scanned at 300 dpi greyscale on a campus printer; the thresholds were lowered to
 fit (empty bubbles read within +0.002), and every row reads as it should.
 Done before: phase 1 on 2026-11-21; phase 2 on 2026-11-22 (the database with migrations,
 several RATs, accounts and courses, the roster from Canvas, building sheets in the

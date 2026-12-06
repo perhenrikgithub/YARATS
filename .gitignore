@@ -14,3 +14,9 @@ tests/js/package-lock.json
 example_export_grades/
 .venv
 .venv.nosync/
+
+# Docker deployment (compose.yaml)
+.env
+backups/
+deploy/certs/*
+!deploy/certs/.gitkeep

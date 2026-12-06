@@ -1,0 +1,93 @@
+# YARATS on a server: the site behind Caddy (HTTPS), and backups every hour.
+#
+#   cp deploy/env.example .env      and fill it in (the domain, at least)
+#   deploy/update.sh                builds and starts everything (and later: updates)
+#
+# Sized for the recommended VM (2 vCPUs, 4 GB RAM; docs/deploy.md): the site used at most
+# about 450 MB with 300 students scratching while a scan was read and sheets were built.
+# Everything runs as an unprivileged user on a read-only file system; only /data (the
+# site's data) and /backup are written.
+
+name: yarats
+
+x-yarats: &yarats
+  build:
+    context: .
+    target: app
+    args:
+      YARATS_VERSION: ${YARATS_VERSION:-unknown}
+  image: yarats:latest
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=256m
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  environment:
+    TZ: ${YARATS_TIMEZONE:-Europe/Oslo}
+    TMPDIR: /data/tmp                    # uploads are spooled here, on disk (not in RAM)
+
+services:
+  app:
+    <<: *yarats
+    environment:
+      TZ: ${YARATS_TIMEZONE:-Europe/Oslo}
+      TMPDIR: /data/tmp
+      YARATS_PUBLIC_URL: https://${YARATS_DOMAIN:?set YARATS_DOMAIN in .env}
+      YARATS_HTTPS: "1"                  # session cookies only over HTTPS
+      FORWARDED_ALLOW_IPS: "*"           # only Caddy can reach the app: trust its X-Forwarded-For
+      YARATS_REPO_URL: ${YARATS_REPO_URL:-}
+      YARATS_CONTACT: ${YARATS_CONTACT:-}
+    volumes:
+      - ${YARATS_DATA:-./data}:/data
+    expose: ["8000"]
+    mem_limit: 2g
+    pids_limit: 512
+    logging: &logs
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
+
+  backup:
+    <<: *yarats
+    command: ["yarats-web", "--data", "/data", "backup", "--to", "/backup", "--every", "${YARATS_BACKUP_MINUTES:-60}"]
+    volumes:
+      - ${YARATS_DATA:-./data}:/data
+      - ${YARATS_BACKUP_DIR:-./backups}:/backup
+    healthcheck:
+      disable: true
+    mem_limit: 512m
+    depends_on:
+      app:
+        condition: service_healthy
+    logging: *logs
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      YARATS_DOMAIN: ${YARATS_DOMAIN}
+      YARATS_TLS: ${YARATS_TLS:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${YARATS_CERTS:-./deploy/certs}:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    mem_limit: 256m
+    depends_on:
+      app:
+        condition: service_healthy
+    logging: *logs
+
+volumes:
+  caddy_data:
+  caddy_config:
