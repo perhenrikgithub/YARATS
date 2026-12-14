@@ -7,7 +7,7 @@ class of 100): there is no cache to fall behind a change.
     closed    scores are final; scan images and uploaded PDFs are deleted
 
 A sheet id is unique across RATs (and courses), so a sheet always says which RAT
-it is.
+it is. Lists of RATs go by number (by_number): RAT 1, RAT 2, ..., those without one last.
 """
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from pathlib import Path
 from ..key import AnswerKey
 from ..layout import load_layout
 from ..ratfile import Rat, RatFileError, load_rat, parse_rat
+from ..ratmd import split_title
 from .media import Media
 from .sheets import Sheets
 from .store import Row, Store
@@ -64,8 +65,8 @@ class Rats:
         return RatView(row, rat, key, Sheets(rat, key, self.store, self.media))
 
     def all(self, course_id: str | None = None) -> list[RatView]:
-        """Every RAT (of one course), newest first."""
-        return [v for r in self.store.rats(course_id) if (v := self.get(r["id"]))]
+        """Every RAT (of one course), by number (by_number)."""
+        return sorted((v for r in self.store.rats(course_id) if (v := self.get(r["id"]))), key=by_number)
 
     def of_sheet(self, sheet_id: str) -> RatView | None:
         rat_id = self.store.rat_of_sheet(sheet_id)
@@ -154,6 +155,18 @@ class Rats:
         for upload_id in {p["upload_id"] for p in pages}:
             if not self.store.open_upload_rats(upload_id):
                 (self.uploads_dir / f"{upload_id}.pdf").unlink(missing_ok=True)
+
+
+def rat_number(view: RatView) -> int | None:
+    """The RAT's number: its own, or the one in its title ("RAT 3 · ..."), or None."""
+    return view.row["number"] or split_title(view.rat.title)[0]
+
+
+def by_number(view: RatView) -> tuple:
+    """Sort key: by number, those without one last (then by title; the same title:
+    newest first, as the store gives them)."""
+    n = rat_number(view)
+    return n is None, n or 0, view.rat.title
 
 
 def course_slug(code: str, semester: str) -> str:
