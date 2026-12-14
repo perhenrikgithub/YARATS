@@ -20,7 +20,7 @@ import random
 import secrets
 from dataclasses import dataclass
 
-from .build_sheets import render_sheet
+from .build_sheets import SHEET_DONE_TEX, render_sheet
 from .key import KeyQuestion, KeySheet
 from .latex_text import plain, to_latex
 from .layout import LETTERS
@@ -145,4 +145,5 @@ def render_cards(rat: Rat, cards: list[tuple[TeamCard, str, str, int]], where: s
         parts.append(render_sheet(rat, s))
     parts += [render_card(rat, card, url, code, where, extra) for card, url, code, extra in by_team.values()]
     return ("\\documentclass[11pt]{article}\n\\usepackage{yarats-trat}\n"
-            "\\begin{document}\n\n" + "\n\n".join(parts) + "\n\n\\end{document}\n")
+            "\\begin{document}\n\n" + "\n\n".join(p + "\n" + SHEET_DONE_TEX for p in parts)
+            + "\n\n\\end{document}\n")

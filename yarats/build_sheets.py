@@ -18,6 +18,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from . import LATEX_DIR
@@ -76,27 +77,47 @@ def render_sheet(rat: Rat, sheet: KeySheet) -> str:
     return "\n".join(lines)
 
 
+# After each sheet (or team sheet) of a document: pdflatex says so on its terminal, which
+# compile_pdf reads as it runs to report progress (the site's builds of 300 sheets take minutes).
+SHEET_DONE = "YARATS-SHEET-DONE"
+SHEET_DONE_TEX = f"\\typeout{{{SHEET_DONE}}}"
+
+
 def render_document(rat: Rat, sheets: list[KeySheet]) -> str:
-    body = "\n\n".join(render_sheet(rat, s) for s in sheets)
+    body = "\n\n".join(render_sheet(rat, s) + "\n" + SHEET_DONE_TEX for s in sheets)
     return ("\\documentclass[11pt]{article}\n\\usepackage{yarats-irat}\n"
             "\\begin{document}\n\n" + body + "\n\n\\end{document}\n")
 
 
-def compile_pdf(tex_path: Path, background: bool = False) -> Path:
+def compile_pdf(tex_path: Path, background: bool = False,
+                progress: Callable[[int], None] | None = None) -> Path:
     """pdflatex on `tex_path`. With `background` (the site's builds), at a low CPU
-    priority (`nice`), so that the site answers first when the CPU is busy."""
+    priority (`nice`), so that the site answers first when the CPU is busy. With
+    `progress`, it is called with the number of sheets done so far (SHEET_DONE) while
+    pdflatex runs; TeX shows them at the latest when it writes the next page."""
     exe = shutil.which("pdflatex")
     if not exe:
         raise RuntimeError("pdflatex not found. The .tex file was written but not compiled")
     env = dict(os.environ, TEXINPUTS=f"{LATEX_DIR}{os.pathsep}" + os.environ.get("TEXINPUTS", ""))
     nice = shutil.which("nice") if background else None
-    run = subprocess.run([*([nice, "-n", "10"] if nice else []),
-                          exe, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error",
-                          tex_path.name],
-                         cwd=tex_path.parent, env=env, capture_output=True, text=True)
+    cmd = [*([nice, "-n", "10"] if nice else []),
+           exe, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", tex_path.name]
+    if progress is None:
+        run = subprocess.run(cmd, cwd=tex_path.parent, env=env, capture_output=True, text=True)
+        returncode, stdout = run.returncode, run.stdout
+    else:
+        lines, done = [], 0
+        with subprocess.Popen(cmd, cwd=tex_path.parent, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, errors="replace") as proc:
+            for line in proc.stdout:
+                lines.append(line)
+                if SHEET_DONE in line:
+                    done += 1
+                    progress(done)
+        returncode, stdout = proc.returncode, "".join(lines)
     log = tex_path.with_suffix(".log")
-    if run.returncode != 0:
-        tail = "\n".join(run.stdout.splitlines()[-25:])
+    if returncode != 0:
+        tail = "\n".join(stdout.splitlines()[-25:])
         raise RuntimeError(f"pdflatex failed (see {log}):\n{tail}")
     warnings = [l for l in log.read_text(errors="replace").splitlines() if "yarats-irat Warning" in l]
     for w in warnings:

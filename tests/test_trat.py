@@ -121,10 +121,64 @@ def test_the_card_waits_for_the_tra_to_open_and_closes(site):
     assert out["result"] == "right" and out["card"]["points"] == 1
     assert staff.post(f"/rats/{rid}/trat/close").status_code == 200
     out = phone.get(f"/t/{token}/card").json()
+    assert len(out.pop("v")) == 16                                                  # the card's version
     assert out == {"team": "1", "title": site["rat"].title, "state": "closed", "points": 1, "max": 10}
     assert scratch(phone, token, 2, "A", 0)["result"] == "closed"
     assert [(a["field"], a["new"]) for a in site["c"].store.audit("rat", rid)][:2] == [
         ("trat_state", "closed"), ("trat_state", "open")]
+
+
+def test_a_poll_with_the_cards_version_says_same_until_something_changes(site):
+    """Most polls: the phone sends its card's version; unchanged, the answer is only
+    "same" (and the time left). Any change shows: another phone's scratch, a void, the
+    time limit, the scoring, closing, opening again."""
+    c, staff, rid = site["c"], site["staff"], site["rat"].id
+    phone, other, token = site["phone1"], site["phone2"], site["links"]["1"]["token"]
+    poll = lambda v: phone.get(f"/t/{token}/card", params={"v": v}).json()     # noqa: E731
+    v0 = phone.get(f"/t/{token}/card").json()["v"]
+    assert poll(v0) == {"v": v0, "same": True}                                    # waiting: nothing new
+    assert staff.post(f"/rats/{rid}/trat/open").status_code == 200
+    card = poll(v0)
+    assert "same" not in card and card["state"] == "open" and len(card["questions"]) == 10
+    v1 = card["v"]
+    assert poll(v1) == {"v": v1, "same": True}
+    assert poll("an-old-version")["v"] == v1 and "questions" in poll("an-old-version")
+    assert "questions" in phone.get(f"/t/{token}/card").json()                    # no version: the card
+
+    _, wrong = letters(site, "1", 1)
+    out = scratch(other, token, 1, wrong[0], 0)                                   # another phone scratches
+    assert out["result"] == "wrong" and out["card"]["v"] != v1
+    card = poll(v1)
+    assert card["v"] == out["card"]["v"] and card["questions"][0]["seen"] == 1
+    v2 = card["v"]
+    assert poll(v2)["same"] and site["links"]["2"]["token"] != token
+    scratch(other, site["links"]["2"]["token"], 1, "A", 0)                         # another team's card: same
+    assert poll(v2) == {"v": v2, "same": True}
+
+    sid = c.store.scratches(team_sheet_id=c.trat.lookup(token)["id"])[0]["id"]
+    c.store.void_scratch(sid, "a mis-tap", site["uid"])                           # a void
+    card = poll(v2)
+    assert card["v"] != v2 and card["questions"][0]["scratched"] == []
+    v3 = card["v"]
+
+    staff.post(f"/rats/{rid}/trat/timer", data={"minutes": "10"})                 # a time limit
+    card = poll(v3)
+    assert card["v"] != v3 and 590 <= card["left"] <= 600
+    v4 = card["v"]
+    same = poll(v4)
+    assert same["same"] and 590 <= same["left"] <= 600                            # "same" carries the time
+
+    data = json.loads(c.store.rat(rid)["data"])
+    data["questions"][0]["note"] = "a typo fixed"                                 # the RAT itself changed
+    c.store.save_rat_data(rid, data, site["rat"].title, None, site["uid"])
+    card = poll(v4)
+    assert card["v"] != v4 and "questions" in card
+    v5 = card["v"]
+
+    staff.post(f"/rats/{rid}/trat/close")
+    card = poll(v5)
+    assert card["state"] == "closed" and "same" not in card
+    assert poll(card["v"]) == {"v": card["v"], "same": True}                      # closed: no time left
 
 
 def test_two_phones_scratching_the_same_question(site):
@@ -391,6 +445,8 @@ def test_the_scores_have_a_total_per_rat_and_a_weighting(site):
 
     assert staff.post(f"/rats/{rid}/trat/cancel").status_code == 409         # completed: can't be cancelled
     assert "Cancel the tRAT" not in staff.get(f"/rats/{rid}").text
+    live = staff.get(f"/rats/{rid}/trat").text                               # done: back to the RAT
+    assert f'class="btn primary" href="/rats/{rid}#trat"' in live and "Cancel the tRAT" not in live
     ta = TestClient(site["app"])
     sign_in(ta, "ta@example.com", course=course)
     assert ta.post(settings, data={"trat": "10"}).status_code == 403                    # admins only

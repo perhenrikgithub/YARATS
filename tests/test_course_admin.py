@@ -79,6 +79,39 @@ def test_roster_from_canvas(site):
     assert ta.get("/courses/ttm4100-2027v/students").status_code == 403
 
 
+def test_a_build_shows_how_far_it_is(site, filled_rat, monkeypatch):
+    """While pdflatex runs, the RAT's page says how many sheets are done (Builds.progress,
+    fed by the line pdflatex writes after each sheet); once built, nothing is left of it."""
+    import yarats.web.builds as builds_module
+    c, app = site["admin"], site["app"]
+    store, builds = app.state.yarats.store, app.state.yarats.builds
+    _, token = roster(c, GROUPS.read_bytes())
+    c.post("/courses/ttm4100-2027v/students/apply", data={"token": token})
+    add_rat(app, filled_rat)
+    watcher = TestClient(app)                                   # looks at the page from the build's thread
+    sign_in(watcher, "boss@example.com", course="ttm4100-2027v", role="admin")
+    seen, pages, real = [], {}, builds_module.compile_pdf
+
+    def compile_and_look(tex, background=False, progress=None):
+        def step(done):
+            progress(done)
+            seen.append(builds.progress(store.builds("test-rat")[0]["id"]))
+            if done == 2:
+                pages[2] = watcher.get("/rats/test-rat").text
+        return real(tex, background=background, progress=step)
+
+    monkeypatch.setattr(builds_module, "compile_pdf", compile_and_look)
+    c.post("/rats/test-rat/build")
+    [build] = store.builds("test-rat")
+    assert builds.wait(build["id"]) == "done", store.build(build["id"])["error"]
+    total = seen[0]["total"]
+    assert total >= 4                                           # 4 students (and their teams' sheets)
+    assert [p["done"] for p in seen] == list(range(1, total + 1)) and seen[-1]["percent"] == 100
+    assert f"Building the sheets: <b>2 of {total}</b> done" in pages[2]
+    assert f'<progress max="{total}" value="2">' in pages[2]
+    assert builds.progress(build["id"]) is None and "Building the sheets" not in c.get("/rats/test-rat").text
+
+
 def test_build_sheets_in_the_site_and_scan_them(site, filled_rat):
     c, app = site["admin"], site["app"]
     store, builds = app.state.yarats.store, app.state.yarats.builds

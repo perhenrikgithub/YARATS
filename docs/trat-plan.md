@@ -73,7 +73,9 @@ locally but not used in class before the server exists.
     deciding to scratch again. The same letter sent twice (a double tap, a retry
     after a dropped connection) gets the stored result back, not an error.
   - Every answer from the server carries the whole card, and the card polls every
-    few seconds, so each phone shows the other phones' scratches.
+    few seconds, so each phone shows the other phones' scratches. A poll sends the
+    card's version (`v`); when nothing changed, the answer is only "same" and the
+    seconds left, and the server builds no card (2026-12-14, below).
   - Each scratch stores which phone made it (a random id in a cookie), so the live
     view and the log show how many phones used a card. A photo of the QR code used
     outside the team is the accepted risk; the link only works while the tRAT is open.
@@ -226,4 +228,40 @@ What it shows:
   with the requests: at most some tens of ms more. Moving it to its own process (at
   a low priority) would remove that; not needed at these numbers.
 
-The scripts (setup and run) were scratch work, not kept in the repository.
+The scripts (setup and run) were scratch work, not kept in the repository. For a test
+against a running site (the server, through Caddy), `tools/loadtest_trat.py` does the
+phones' part: a roster of fictional teams, then one phone per team from the sheets PDF's
+team codes (`--watchers N` more per team that only poll), a burst where every phone
+scratches at once, races, and a consistency check.
+
+On the campus server (2026-12-14: a VM with 2 vCPUs, the site behind Caddy, a laptop on
+campus running `loadtest_trat.py`), every run was correct: no failed request, every race
+lost by exactly one phone, every card as the phones were told. Times (median / 95th
+percentile / most, ms):
+
+| | 149 teams, a scratch every 4–10 s (70 requests/s) | 60 teams, a scratch every 20–60 s (26/s) |
+|---|---|---|
+| a card fetch | 99 / 385 / 1810 | 43 / 89 / 676 |
+| a scratch | 97 / 479 / 2747 | 48 / 92 / 141 |
+| all phones scratching at the same moment | 1603 / 2965 / 3165 | 977 / 1527 / 1545 |
+
+The site's process used one full core (50–115 % in `docker stats`) in the first run:
+one Python process is the limit, a request costs the server several times what it
+costs a laptop, and Caddy (TLS) used 10–14 %. Scratches made at the same moment wait for
+each other (one writer); in class, teams scratch seconds apart. So a class of 15–20
+teams (the spec) is well within it; a burst of 60 scratches at once is not.
+
+What a request costs, measured on a laptop VM (server CPU per request, `uvicorn`):
+the framework's own work about 0.6 ms; a full card fetch 2.75 ms (half of it parsing
+the RAT, a third building the card); a scratch 4 ms. So:
+- **"same" polls**: the phone sends its card's version (`Trat.version`: the tRAT's
+  state and times, the RAT's `revision`, the card's scratch count, last id and voids),
+  and an unchanged card is answered from those, without parsing the RAT or building
+  the card: 1.4 ms.
+- The phones' routes are tried first (they were last of ~90).
+- The phones' path parses a RAT without its text checks (`parse_rat(text_checks=False)`:
+  warnings only the editor shows), and a scratch reads the RAT's row again, not the
+  whole RAT.
+
+With 75 teams of 4 phones (300 phones, a scratch every 20–60 s, 125 requests/s, the
+same laptop VM): 2.9 → 2.0 ms of server CPU per request, and no scratch over 0.5 s.

@@ -68,7 +68,8 @@ yarats/
   deploy/                     Caddyfile, env.example (settings), update.sh, constraints.txt
                               (pinned Python packages)
   tools/                      math_commands.py (the formula allowlist, from KaTeX),
-                              screenshot.mjs (screenshots of a running site, headless Chrome)
+                              screenshot.mjs (screenshots of a running site, headless Chrome),
+                              loadtest_trat.py (simulated phones on a site's open tRAT)
 ```
 
 ## Quick start

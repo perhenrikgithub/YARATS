@@ -9,6 +9,8 @@ and the RAT counts as printed.
               added, the others stay as they are
 
 Files: data/builds/<build id>/sheets.tex and .pdf (the log too, when LaTeX fails).
+While pdflatex runs, `progress` says how many sheets (team sheets included) are done:
+it writes a line after each one (build_sheets.SHEET_DONE). 300 sheets take minutes.
 
     preview   one sample sheet ("Sample Student", the questions and options in the
               order written), and with a tRAT a sample team sheet after it (its
@@ -77,6 +79,15 @@ class Builds:
         folder.mkdir(parents=True, exist_ok=True)
         store.fail_unfinished_builds()
         self._threads: dict[int, threading.Thread] = {}
+        self._progress: dict[int, tuple[int, int]] = {}                 # running builds: (sheets done, of)
+
+    def progress(self, build_id: int) -> dict | None:
+        """How far a running build is: {"done", "total", "percent"} in sheets (team sheets
+        count as sheets), or None when it isn't running in this process."""
+        if build_id not in self._progress:
+            return None
+        done, total = self._progress[build_id]
+        return {"done": done, "total": total, "percent": int(100 * done / total) if total else 0}
 
     def students(self, rat_id: str, missing: bool = False) -> list[Student]:
         """Who would get a sheet: the course's active students (with `missing`, only
@@ -238,7 +249,12 @@ class Builds:
             tex.write_text(render_cards(view.rat, cards, where, sheets) if cards
                            else render_document(view.rat, sheets), encoding="utf-8")
             copy_images(view.rat, self.images / rat_id, out)
-            pdf = compile_pdf(tex, background=True)
+            total = len(sheets) + len(cards)                  # each team's sheet is one part too
+
+            def step(done: int) -> None:
+                self._progress[build_id] = (done, total)
+            step(0)
+            pdf = compile_pdf(tex, background=True, progress=step)
             self.rats.import_key(AnswerKey(rat_id, load_layout().version, sheets), build_id, add=missing)
             if rows or not missing:
                 self.store.save_team_sheets(rat_id, build_id, rows, add=missing)
@@ -246,6 +262,8 @@ class Builds:
         except Exception as e:                       # LaTeX errors, a key that can't be stored, ...
             log.exception("build %s of %s failed", build_id, rat_id)
             self.store.finish_build(build_id, "failed", error=str(e)[-2000:])
+        finally:
+            self._progress.pop(build_id, None)
 
 
 IRAT_END = r"\typeout{YARATS-IRAT-PAGES=\the\numexpr\value{page}-1\relax}"   # after the sheet's \clearpage

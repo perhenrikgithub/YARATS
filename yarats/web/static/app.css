@@ -207,6 +207,7 @@ code { font-size: .92em; background: var(--bg); padding: 1px 4px; border-radius:
 .busy::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px;
        border: 2px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.buildprogress progress { display: block; width: 100%; max-width: 420px; height: 10px; margin: 6px 0 4px; accent-color: var(--brand); }
 pre.log { white-space: pre-wrap; font-size: 12px; max-height: 200px; overflow: auto; background: var(--bg); padding: 8px; border-radius: 6px; }
 #sheets .actions form { margin: 0; }
 

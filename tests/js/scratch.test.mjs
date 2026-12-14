@@ -112,6 +112,29 @@ const toast = (w) => w.document.getElementById("toast").textContent;
   w.close();
 }
 
+// a poll sends the card's version; "same" keeps the card (a chosen letter stays chosen) and
+// only moves the time left; a new version brings the new card
+{
+  let reply = { v: "v1", same: true, left: 30 };
+  const { w, calls } = setup(open({ v: "v1", left: 90 }), async () => reply);
+  button(w, 2, "B").click();
+  w.document.dispatchEvent(new w.Event("visibilitychange"));        // poll now
+  await settle();
+  assert.equal(calls[0], "GET /t/TOKEN/card?v=v1");
+  assert.ok(button(w, 2, "B").classList.contains("armed"));         // not re-drawn
+  assert.equal(w.document.getElementById("timer").textContent, "00:30");
+  reply = open({ v: "v2", left: 30, questions: [q(1), q(2, { seen: 1, scratched: [{ letter: "D", right: false }] }),
+    q(3)] });
+  w.document.dispatchEvent(new w.Event("visibilitychange"));
+  await settle();
+  assert.ok(button(w, 2, "D").classList.contains("wrong"));         // the other phone's scratch
+  assert.ok(!button(w, 2, "B").classList.contains("armed"));        // so the choice is dropped
+  w.document.dispatchEvent(new w.Event("visibilitychange"));
+  await settle();
+  assert.equal(calls.at(-1), "GET /t/TOKEN/card?v=v2");
+  w.close();
+}
+
 // the last question found: the score is saved, the tab may be closed
 {
   const { w } = setup(open({ points: 2, questions: [q(1, { found: true, point: true, seen: 1 }),

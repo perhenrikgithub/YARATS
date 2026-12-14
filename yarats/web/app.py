@@ -167,7 +167,9 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
     app.add_exception_handler(StarletteHTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-    for r in (auth.router, pages.router, admin.router, editor.router, mdfiles.router, scores.router,
-              api.router, tratpages.router, scratch.router):
+    # The phones' routes first: in class they are most of the requests, and the routes are
+    # tried in this order (matching ~80 staff routes first cost a poll about a tenth of its time).
+    for r in (scratch.router, auth.router, pages.router, admin.router, editor.router, mdfiles.router,
+              scores.router, api.router, tratpages.router):
         app.include_router(r)
     return app

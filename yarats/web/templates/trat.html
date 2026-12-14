@@ -18,11 +18,17 @@
             onsubmit="return confirm('Close the tRAT? The teams can\'t scratch any more, and their scores count.')">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn primary" type="submit"><i class="fa-solid fa-stop" aria-hidden="true"></i>Close the tRAT</button></form>
+    {% elif state in ("closed", "cancelled") %}
+      <a class="btn primary" href="/rats/{{ view.id }}#trat"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>Continue</a>
+      {% if view.state == "printed" and cards %}
+      <form method="post" action="/rats/{{ view.id }}/trat/open"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn" type="submit"><i class="fa-solid fa-play" aria-hidden="true"></i>Open it again</button></form>
+      {% endif %}
     {% elif view.state == "printed" and cards %}
       <form method="post" action="/rats/{{ view.id }}/trat/open"><input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn primary" type="submit"><i class="fa-solid fa-play" aria-hidden="true"></i>{{ 'Open it again' if state in ('closed', 'cancelled') else 'Open the tRAT' }}</button></form>
+        <button class="btn primary" type="submit"><i class="fa-solid fa-play" aria-hidden="true"></i>Open the tRAT</button></form>
     {% endif %}
-    {% if cards and state != "cancelled" %}
+    {% if cards and state in (none, "open") and view.state == "printed" %}
       <form method="post" action="/rats/{{ view.id }}/trat/cancel"
             onsubmit="return confirm('Cancel the tRAT? It won\'t count: each student\'s iRAT score counts for the tRAT too. The teams\' cards close. Opening it again undoes this.')">
         <input type="hidden" name="csrf" value="{{ csrf }}">

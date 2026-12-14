@@ -97,7 +97,7 @@ yarats/                  library, no web: build_sheets, key, ratfile, ratmd, lat
   web/templates/         Jinja pages; _*.html are partials
 latex/                   yarats-irat.sty (sheet and scan block), yarats-trat.sty (team sheet)
 tests/                   pytest + tests/js (jsdom) + tests/scans (real printer scans)
-tools/                   math_commands.py (allowlist from KaTeX), screenshot.mjs
+tools/                   math_commands.py (allowlist from KaTeX), screenshot.mjs, loadtest_trat.py
 deploy/, compose.yaml, Dockerfile   production (docs/deploy.md)
 demo/                    a demo site and its story (demo/DEMO_README.md)
 ```
