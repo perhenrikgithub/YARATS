@@ -59,8 +59,8 @@ def course_page(request: Request, course_id: str):
     course, user = c.course(request, course_id)
     error = take_flash(request)                     # an upload that was refused
     rats = c.rats.all(course_id)
-    cards = []                                      # every RAT not closed: printed ones first, then drafts
-    for v in [v for v in rats if v.state == "printed"] + [v for v in rats if v.state == "draft"]:
+    cards = []                                      # every RAT not closed (drafts too), by number
+    for v in [v for v in rats if v.state in ("printed", "draft")]:
         states = v.sheets.states() if v.state == "printed" else []
         cards.append((v, stage(c.store, v, states), v.sheets.progress(states) if states else None))
     printed = [v for v in rats if v.state == "printed"]

@@ -44,6 +44,16 @@ def filled(doc, n=2):
             "date": "2027-02-10", "questions": qs}
 
 
+def test_the_course_page_lists_rats_by_number(site):
+    c = site["admin"]
+    ids = [new_rat(c) for _ in range(3)]                  # RAT 1, 2 and 3
+    for day, rat_id in enumerate(ids, 1):                 # RAT 3 the newest (the store's order)
+        site["store"].update_rat(rat_id, created=f"2026-01-0{day}T12:00:00")
+    page = c.get(f"/courses/{COURSE}").text
+    at = [page.index(f'href="/rats/{i}') for i in ids]
+    assert at == sorted(at)
+
+
 def test_a_new_draft_opens_in_the_editor(site):
     c, store = site["admin"], site["store"]
     rat_id = new_rat(c)

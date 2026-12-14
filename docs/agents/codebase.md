@@ -159,7 +159,7 @@ KaTeX 0.19.1 with mhchem and Font Awesome Free (solid) are vendored; update them
 
 ## Tests
 
-`python -m pytest -q` (~90 s locally, ~2 min in Docker). 193 tests + 3 jsdom suites
+`python -m pytest -q` (~90 s locally, ~2 min in Docker). 194 tests + 3 jsdom suites
 (100+ assertions). What covers what:
 
 | File | Covers |

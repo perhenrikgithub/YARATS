@@ -44,7 +44,7 @@ Start page ──► Upload scans ──► Reading pages (progress) ──► R
 - **Upload scans**: one or more PDFs, by drag and drop or a file picker. The
   RAT comes from the QR codes (sheet ids are unique across RATs), so the TA
   doesn't pick it. A PDF that holds sheets of two RATs is split between them.
-- The RATs, newest first, with their state: *Draft*, *Sheets printed*,
+- The RATs, by number (newest first until 2026-12-06), with their state: *Draft*, *Sheets printed*,
   *Scanning 83 / 97 finished*, *Done*.
 - A link to **How to scan on the campus printers** (below).
 

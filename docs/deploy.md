@@ -91,6 +91,28 @@ comes out. Not during a class: the site is down for about half a minute.
 What to update in the code (Python packages, base image, KaTeX, ...) is listed in
 [agents/maintenance.md](agents/maintenance.md); a developer can follow it too.
 
+## The certificate (open: renewal)
+
+On `rats.iik.ntnu.no` the certificate comes from NTNU IT (GÉANT TLS ECC 1, HARICA), not
+from Let's Encrypt: IT put `rats.iik.ntnu.no.pem` (the full chain) and
+`rats.iik.ntnu.no.key` in `/root/tls` on the VM on 2026-12-14. `.env` points Caddy there:
+
+```sh
+YARATS_CERTS=/root/tls
+YARATS_TLS=tls /certs/rats.iik.ntnu.no.pem /certs/rats.iik.ntnu.no.key
+```
+
+Caddy does not renew a certificate it was given. **This one expires 2027-07-01**
+(certificates now last about 200 days, so expect a renewal twice a year). Open:
+
+- [ ] Ask IT whether they renew into `/root/tls` by themselves, or must be asked, and
+  how long before expiry.
+- [ ] By 2027-06-01: the new certificate in `/root/tls`, then `docker compose restart caddy`
+  (Caddy reads the files only when it starts; a second's pause, not during a class).
+  Check the date the site now serves:
+  `echo | openssl s_client -connect rats.iik.ntnu.no:443 -servername rats.iik.ntnu.no 2>/dev/null | openssl x509 -noout -enddate`
+- [ ] Decide who does this after mid-2027, when the original author has left.
+
 ## Backups
 
 The `backup` container runs `yarats-web backup --to /backup` every
@@ -144,7 +166,7 @@ over, restore, start.
 | Symptom | What to do |
 |---|---|
 | The site doesn't answer | `docker compose ps`; `docker compose up -d`; the log of `app` and `caddy`. Is the VM's disk full (`df -h`)? |
-| Certificate errors | `docker compose logs caddy`. Let's Encrypt needs ports 80 and 443 open from the internet; else use IT's certificate |
+| Certificate errors | Expired? (*The certificate* above.) `docker compose logs caddy`. Let's Encrypt needs ports 80 and 443 open from the internet; else use IT's certificate |
 | Backups failed | `docker compose logs backup`: usually the backup disk is full, not mounted, or not owned by uid 1000 |
 | An upload stays "reading" | Restart the app (`docker compose restart app`): reading resumes where it stopped |
 | Sheets don't build | The build's error is on the RAT's page; the LaTeX log is in `data/builds/<id>/` |

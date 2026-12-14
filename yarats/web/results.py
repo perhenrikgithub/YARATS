@@ -34,8 +34,7 @@ def course_scores(c: Context, course_id: str) -> dict:
     roster = c.store.enrollments(course_id)
     course = c.store.course(course_id)
     weight, best = course["trat_weight"] / 100, course["best_rats"]
-    views = [v for v in c.rats.all(course_id) if v.state in ("printed", "closed")]
-    views.sort(key=lambda v: (v.row["number"] or split_title(v.rat.title)[0] or 0, v.rat.title))
+    views = [v for v in c.rats.all(course_id) if v.state in ("printed", "closed")]    # by number
     rats, cells, by_student = [], [], {}
     for v in views:
         number, topic = split_title(v.rat.title)

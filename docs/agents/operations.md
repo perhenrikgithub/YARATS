@@ -79,7 +79,7 @@ collapsed into `0013_initial`; the message says what to do) or from before migra
 existed; `PermissionError` on
 /data → `chown -R 1000:1000` the data folder, with permission). Disk full → below.
 
-**Certificate errors.** `docker compose logs caddy`. Let's Encrypt needs the domain to
+**Certificate errors.** First the expiry: IT's certificate (in `/root/tls`) is renewed by hand, see deploy.md's *The certificate*; after new files, `docker compose restart caddy` (ask first). `docker compose logs caddy`. Let's Encrypt needs the domain to
 reach this VM on 80 and 443 from the internet; IT's firewall may block it. Then use
 IT's certificate (`YARATS_TLS` in `.env`, files in `deploy/certs/`).
 
