@@ -70,7 +70,7 @@
 % yarats/layout.py reads exactly the \def's between the two scan-layout lines below,
 % and every one of them must be a field of its Layout class.
 % <scan-layout>
-\def\irat@layout{2}                      % layout version, printed in the footer
+\def\irat@layout{2}                      % layout version (in the sheet's key)
 \def\irat@mk{9}                          % marker size: 6 x 6 cells of 1.5 mm
 \def\irat@mkL{12}  \def\irat@mkR{92}     % marker left edges  (block x 12..101)
 \def\irat@mkT{34}  \def\irat@mkB{156}    % marker top edges   (block y 34..165)
@@ -190,7 +190,7 @@
   }
   % --- footer between the bottom markers
   \node[anchor=base,font=\fontsize{5.5}{6}\selectfont,text=black!50] at (56.5,162)
-     {YARATS iRAT \textperiodcentered\ layout v\irat@layout\ \textperiodcentered\ only this side is scanned};
+     {YARATS iRAT};
 \end{tikzpicture}}
 
 % ---------- sheet environment -------------------------------------------------

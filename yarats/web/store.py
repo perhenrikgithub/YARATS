@@ -761,6 +761,14 @@ class Store:
             q = q.where(SC.c.team_sheet_id.in_(select(TS.c.id).where(TS.c.rat_id == rat_id)))
         return self._all(q)
 
+    def scratch_counts(self, team_sheet_id: int) -> tuple[int, int, int]:
+        """(scratches, the last one's id, voided ones) on a card: any scratch or void
+        changes them (a void can't be undone). What a phone's card version is made of."""
+        with self.engine.connect() as c:
+            return tuple(c.execute(select(func.count(), func.coalesce(func.max(SC.c.id), 0),
+                                          func.count(SC.c.void_at))
+                                   .where(SC.c.team_sheet_id == team_sheet_id)).one())
+
     def scratch(self, team_sheet_id: int, position: int, letter: str, winning: set[str], seen: int,
                 device: str | None = None) -> str:
         """Make a scratch if it may be made, in one transaction. Returns "right" or

@@ -5,8 +5,14 @@ while the tRAT is open.
     GET  /t                      type the code printed under the QR code
     POST /t                      -> /t/<code>
     GET  /t/<link or code>       the scratchcard (scratch.html with scratch.js)
-    GET  /t/<...>/card           the card as JSON; the phone asks every few seconds
+    GET  /t/<...>/card?v=<v>     the card as JSON; the phone asks every few seconds,
+                                 sending the version (`v`) of the card it has: if
+                                 nothing changed, {"v", "same": true, "left"?} only
     POST /t/<...>/scratch        JSON {question, letter, seen} -> {result, card}
+
+Every card carries its version (`v`, Trat.version). Most polls find nothing new; those
+are answered from the RAT's row and three counts, without parsing the RAT or building
+the card, which is most of a poll's work (docs/trat-plan.md, the load tests).
 
 No session and no CSRF token here: the link is the credential, and a scratch must be
 sent as JSON, which a form on another site can't do. Each phone gets a random id in a
@@ -16,6 +22,7 @@ address (LOOKUPS).
 from __future__ import annotations
 
 import secrets
+from dataclasses import replace
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -47,19 +54,36 @@ def _address(request: Request) -> str:
     return request.client.host if request.client else "?"
 
 
-def _find(request: Request, credential: str):
-    """(team sheet, RAT view) for a link or code, or None (the miss is counted)."""
+def _team(request: Request, credential: str):
+    """(team sheet, RAT row) for a link or code, or None (the miss is counted). A tRAT
+    whose time is up is closed here (Trat.expire_row)."""
     c = ctx(request)
     if LOOKUPS.blocked(_address(request)):
         raise HTTPException(429, "Too many wrong codes from here. Wait a few minutes.")
     row = c.trat.lookup(credential)
-    view = c.rats.get(row["rat_id"], with_key=False) if row else None
-    if view is None:
+    rat = c.store.rat(row["rat_id"]) if row else None
+    if rat is None:
         LOOKUPS.fail(_address(request))
         return None
-    if c.trat.expire(view):                          # its time is up: closed now
-        view = c.rats.get(view.id, with_key=False)
-    return row, view
+    if c.trat.expire_row(rat):                       # its time is up: closed now
+        rat = c.store.rat(rat["id"])
+    return row, rat
+
+
+def _find(request: Request, credential: str):
+    """(team sheet, RAT view) for a link or code, or None (the miss is counted)."""
+    found = _team(request, credential)
+    if found is None:
+        return None
+    row, rat = found
+    view = ctx(request).rats.get(rat["id"], with_key=False)
+    return (row, view) if view else None
+
+
+def _public(c: Context, view, row) -> dict:
+    """The card as the phone sees it, with its version (read first: never newer than the card)."""
+    v = c.trat.version(view.row, row)
+    return {**c.trat.public(view, c.trat.card(view, row)), "v": v}
 
 
 @router.get("/t", response_class=HTMLResponse)
@@ -85,8 +109,7 @@ def card_page(request: Request, credential: str):
         return _page(c, "scratch_code.html", 404, code="",
                      error="This link doesn't open a team sheet. Scan the QR code again, or type the code.")
     row, view = found
-    card = c.trat.public(view, c.trat.card(view, row))
-    response = _page(c, "scratch.html", card=card, poll=POLL_SECONDS)
+    response = _page(c, "scratch.html", card=_public(c, view, row), poll=POLL_SECONDS)
     if not request.cookies.get(DEVICE):
         response.set_cookie(DEVICE, secrets.token_urlsafe(12), max_age=7 * 24 * 3600, httponly=True,
                             samesite="lax", path="/t")
@@ -96,13 +119,19 @@ def card_page(request: Request, credential: str):
 
 
 @router.get("/t/{credential}/card")
-def card_json(request: Request, credential: str):
+def card_json(request: Request, credential: str, v: str = ""):
+    """The card, or with `v` the version the phone has: "same" if nothing changed."""
     c = ctx(request)
-    found = _find(request, credential)
+    found = _team(request, credential)
     if found is None:
         raise HTTPException(404, "No such team sheet")
-    row, view = found
-    return JSONResponse(c.trat.public(view, c.trat.card(view, row)), headers={"Cache-Control": "no-store"})
+    row, rat = found
+    headers = {"Cache-Control": "no-store"}
+    if v:
+        now = c.trat.version(rat, row)
+        if now == v:
+            return JSONResponse({"v": now, "same": True, **c.trat.left(rat)}, headers=headers)
+    return JSONResponse(_public(c, c.rats.get(rat["id"], with_key=False), row), headers=headers)
 
 
 @router.post("/t/{credential}/scratch")
@@ -121,5 +150,5 @@ def scratch(request: Request, credential: str, body: ScratchIn):
                             device=request.cookies.get(DEVICE))
     if result == "invalid":
         raise HTTPException(422, "No such question or letter on this card")
-    view = c.rats.get(view.id, with_key=False)      # the tRAT may have been closed meanwhile
-    return {"result": result, "card": c.trat.public(view, c.trat.card(view, row))}
+    view = replace(view, row=c.store.rat(view.id) or view.row)   # closed meanwhile?
+    return {"result": result, "card": _public(c, view, row)}

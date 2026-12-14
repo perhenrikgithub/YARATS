@@ -7,7 +7,9 @@
 // refuses it and the phone shows the card as it is now. A scratch that gets no answer
 // (a dropped connection) is sent again, unchanged, until one comes; the server
 // recognises a repeat. The card is fetched every few seconds, so every phone on the
-// team shows the others' scratches. With a time limit, the card says how many seconds
+// team shows the others' scratches; the fetch sends the card's version (`v`), and when
+// nothing changed the server says only that ("same", and the seconds left), which is
+// most fetches and saves the server building the card. With a time limit, the card says how many seconds
 // are left (`left`); the phone counts down from it, and stays at 00:00 once it is
 // reached (the tRAT may close by itself then, or when the TA closes it).
 "use strict";
@@ -210,12 +212,18 @@
   async function poll() {
     if (pending || document.hidden) return;
     try {
-      const r = await fetch(base + "/card", { headers: { Accept: "application/json" }, cache: "no-store" });
+      const url = base + "/card" + (card.v ? "?v=" + encodeURIComponent(card.v) : "");
+      const r = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
       if (r.status === 404) { location.reload(); return; }
       if (!r.ok) throw new Error(String(r.status));
       const next = await r.json();
       network("");
       if (pending) return;
+      if (next.same && next.v === card.v) {   // nothing new on the card; the time left may have moved
+        card.left = next.left;
+        syncTimer();
+        return;
+      }
       const same = JSON.stringify({ ...next, left: undefined }) === JSON.stringify({ ...card, left: undefined });
       card.left = next.left;
       if (!same) {

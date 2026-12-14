@@ -33,7 +33,7 @@ def fronts(pdf: Path) -> list[int]:
     doc = pdfium.PdfDocument(pdf)
     try:
         return [i + 1 for i in range(len(doc))
-                if "only this side is scanned" in doc[i].get_textpage().get_text_range()]
+                if "YARATS iRAT" in doc[i].get_textpage().get_text_range()]
     finally:
         doc.close()
 

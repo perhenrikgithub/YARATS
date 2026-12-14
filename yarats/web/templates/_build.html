@@ -1,5 +1,6 @@
 {# The sheets card of a RAT: whether it has a tRAT (set in the editor), build, download (and who did), late joiners.
-   Needs view, builds, building, active, missing, answered, role, trat, downloads. #}
+   Needs view, builds, building, build_progress (Builds.progress, or None), active, missing, answered, role,
+   trat, downloads. #}
 <section id="sheets" class="card">
   <h2>Sheets</h2>
   {% set done = builds|selectattr("state", "equalto", "done")|list %}
@@ -19,8 +20,14 @@
   {% elif not view.row.has_trat %}
     <p class="meta">No Team RAT, only the students' Individual RAT sheets.</p>
   {% endif %}
-  {% if building %}
-    <p class="busy">Building the sheets… this page reloads by itself.</p>
+  {% if building %}{% set bp = build_progress %}
+    <div class="buildprogress">
+      <p class="busy">{% if bp and bp.done %}Building the sheets: <b>{{ bp.done }} of {{ bp.total }}</b> done
+        {%- elif bp %}Building {{ bp.total }} sheets{% else %}Building the sheets{% endif %}…
+        <span class="meta">This can take a few minutes for a large class; this page updates by itself, and
+          you may leave it.</span></p>
+      {% if bp %}<progress max="{{ bp.total }}" value="{{ bp.done }}">{{ bp.percent }} %</progress>{% endif %}
+    </div>
   {% endif %}
   {% for b in builds if b.state == "failed" %}{% if loop.first and not building %}
     <div class="error"><b>The last build failed.</b> <pre class="log">{{ b.error }}</pre></div>

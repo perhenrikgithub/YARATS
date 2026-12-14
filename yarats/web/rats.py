@@ -56,11 +56,12 @@ class Rats:
     # ---- reading -----------------------------------------------------------
     def get(self, rat_id: str, with_key: bool = True) -> RatView | None:
         """A RAT; without its answer key (no sheets) when `with_key` is False: the tRAT's
-        phones need only the questions, and ask every few seconds."""
+        phones need only the questions, and ask every few seconds (so neither are its
+        text's warnings checked)."""
         row = self.store.rat(rat_id)
         if row is None:
             return None
-        rat = parse_rat(json.loads(row["data"]))
+        rat = parse_rat(json.loads(row["data"]), text_checks=with_key)
         key = self.store.answer_key(rat_id) if with_key else AnswerKey(rat_id)
         return RatView(row, rat, key, Sheets(rat, key, self.store, self.media))
 

@@ -114,7 +114,11 @@ def _req(d: dict, key: str, where: str):
     return d[key]
 
 
-def parse_rat(data: dict, strict: bool = False) -> Rat:
+def parse_rat(data: dict, strict: bool = False, text_checks: bool = True) -> Rat:
+    """A RAT from its JSON document; RatFileError if it isn't one. `warnings` lists what
+    would print oddly (a lone $, a command a formula may not use, a draft question);
+    without `text_checks` those checks of the text are skipped (the tRAT's phones, which
+    ask every few seconds and show no text: about half the time of a parse)."""
     if data.get("format") != FORMAT:
         raise RatFileError(f"format must be '{FORMAT}', got {data.get('format')!r}")
     warnings: list[str] = []
@@ -139,7 +143,7 @@ def parse_rat(data: dict, strict: bool = False) -> Rat:
         question = Question(qid, q.get("stem", ""), opts, correct, q.get("tags", []), q.get("image"),
                             q.get("note") or "", accepted,
                             bool(q.get("counts", True)), q.get("scoring_reason") or "")
-        for text in [question.stem] + [o.text for o in opts]:
+        for text in ([question.stem] + [o.text for o in opts]) if text_checks else ():
             if unbalanced_dollars(text):
                 warnings.append(f"{where}: odd number of $ in {text!r}")
             if bad := bad_math(text):

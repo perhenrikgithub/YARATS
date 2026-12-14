@@ -41,7 +41,8 @@ the code, the code wins: fix this file in the same change.
    each active student's sheet (`build_sheets.plan_sheet`), team cards
    (`trat.plan_card`), renders LaTeX (`render_document` / `trat.render_cards`), runs
    pdflatex under `nice`, stores the key (`rats.import_key`) and team sheets. State
-   `printed`.
+   `printed`. While pdflatex runs, `Builds.progress` counts the sheets done (a
+   `\typeout` line after each sheet, `build_sheets.SHEET_DONE`), shown on the RAT page.
 3. **Print**: download (`downloads` row). The RAT page's timeline: `workflow.py`.
 4. **Class**: the iRAT on paper. The tRAT: a TA opens it (`tratpages.py`), teams scratch
    (`scratch.py` + `static/scratch.js` → `trat.Trat.scratch` → `Store.scratch`), the
@@ -67,8 +68,10 @@ the code, the code wins: fix this file in the same change.
   phones, ~120 requests/s, median 4 ms).
 - **The GIL is the limit, not the CPU**: Python work in any thread (reading a scan,
   rendering the live view's 75 cards: 60 ms) delays every request a little. Measured
-  effects and numbers: `docs/trat-plan.md` (load tests 2026-12-05/06). pdflatex is a
-  separate process (nice 10).
+  effects and numbers: `docs/trat-plan.md` (load tests 2026-12-05/06 on a laptop,
+  2026-12-14 on the server: one core is the ceiling there). The phones' polls send their
+  card's version and get "same" when nothing changed (`Trat.version`); keep that path
+  free of RAT parsing and card building. pdflatex is a separate process (nice 10).
 - **Times** are stored as UTC ISO strings (`db.now()`); templates show local time with
   the `localtime` filter, i.e. the server's time zone (`TZ` in compose.yaml).
 - **Restart-safe**: uploads marked "reading" resume from their page; a build cut off by

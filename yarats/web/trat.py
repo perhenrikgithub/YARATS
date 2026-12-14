@@ -133,11 +133,15 @@ class Trat:
         return self.store.team_sheet_by_hash(key) if key else None
 
     # ---- the time ----------------------------------------------------------------------
-    @staticmethod
-    def timer(view: RatView) -> dict | None:
+    @classmethod
+    def timer(cls, view: RatView) -> dict | None:
         """While the tRAT is open: seconds since it was opened (`elapsed`), the limit and
         the seconds left (None without a limit), and whether it closes by itself."""
-        row = view.row
+        return cls.timer_of(view.row)
+
+    @staticmethod
+    def timer_of(row: Row) -> dict | None:
+        """timer() from the RAT's row alone (the phones' polls don't parse the RAT)."""
         if row["trat_state"] != "open" or not row["trat_opened_at"]:
             return None
         elapsed = max(0, int((datetime.now(timezone.utc) - datetime.fromisoformat(row["trat_opened_at"]))
@@ -149,10 +153,30 @@ class Trat:
 
     def expire(self, view: RatView) -> bool:
         """Close the tRAT if its time is up and it closes by itself; True if it was closed now."""
-        t = self.timer(view)
+        return self.expire_row(view.row)
+
+    def expire_row(self, row: Row) -> bool:
+        """expire() from the RAT's row alone."""
+        t = self.timer_of(row)
         if t and t["autoclose"] and t["left"] == 0:
-            return self.store.close_trat_at_limit(view.id, view.row["trat_opened_at"])
+            return self.store.close_trat_at_limit(row["id"], row["trat_opened_at"])
         return False
+
+    def version(self, rat_row: Row, card_row: Row) -> str:
+        """A short fingerprint of everything a phone's card shows (public()) except the
+        seconds left: the tRAT's state and time settings, the card's scratches and voids,
+        and the RAT itself (its scoring and title: every save raises its `revision`). A
+        phone sends the version it has; if nothing changed, the answer is "same" and the
+        card isn't built (scratch.py). It is read before the card is built, so a card is
+        never older than its version."""
+        parts = (card_row["id"], rat_row["trat_state"], rat_row["trat_opened_at"], rat_row["trat_minutes"],
+                 rat_row["trat_autoclose"], rat_row["revision"], self.store.scratch_counts(card_row["id"]))
+        return hashlib.blake2s(repr(parts).encode(), digest_size=8).hexdigest()
+
+    def left(self, rat_row: Row) -> dict:
+        """The seconds left, as public() puts it in a card: only while open, with a limit."""
+        t = self.timer_of(rat_row) if rat_row["trat_state"] == "open" else None
+        return {"left": t["left"]} if t and t["limit"] is not None else {}
 
     def summary(self, view: RatView) -> dict:
         """For the RAT's page: whether it has a tRAT, its state, how many team sheets."""
@@ -169,9 +193,7 @@ class Trat:
                "points": card.grade.points, "max": card.grade.max_points}
         if state != "open":
             return out
-        t = self.timer(view)
-        if t and t["limit"] is not None:
-            out["left"] = t["left"]                         # seconds; the phone counts down from it
+        out.update(self.left(view.row))                     # seconds; the phone counts down from it
         questions = []
         for q, g in zip(card.card.questions, card.grade.rows):
             mine = [s for s in card.scratches if s["position"] == q.position]

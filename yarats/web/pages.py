@@ -191,6 +191,8 @@ def rat_page(request: Request, rat_id: str, reviewed: int = 0):
     steps = stage(c.store, view, states)
     return page(request, c, "sheets.html", view=view, rat=view.rat, progress=view.sheets.progress(states),
                 builds=builds, building=any(b["state"] == "building" for b in builds),
+                build_progress=next((c.builds.progress(b["id"]) for b in builds if b["state"] == "building"),
+                                    None),
                 trat=c.trat.summary(view), teams=c.builds.teams(view.id) if view.state != "draft" else [],
                 stage=steps, downloads=steps["downloads"],
                 discardable=view.state != "draft" and not c.store.rat_has_answers(view.id)
