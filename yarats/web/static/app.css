@@ -751,3 +751,33 @@ dialog.settings header + section { margin-top: 8px; }
 .edside .edtrat { margin-top: 12px; }
 .edtrat h3 { margin: 0 0 8px; }
 .edtrat .fine { margin: 6px 0 0; }
+
+/* ---------- a RAT's question results (results.html) ---------- */
+.resulttable { width: 100%; }
+.resulttable td.stem1 { max-width: 520px; overflow: hidden; text-overflow: ellipsis; }
+.qresults { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr)); gap: 14px; }
+.qresult { margin: 0; }
+.qresult.out { opacity: .7; }
+.qresult .head h2 { font-size: 18px; }
+.qresult .qtags { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.qresult .stem { margin: 8px 0 6px; }
+.qresult .qimage { display: block; max-width: 100%; max-height: 220px; margin: 6px 0; border-radius: 6px; }
+.optbars { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px;
+           grid-template-columns: 22px minmax(90px, 1fr) minmax(70px, 1.2fr) 74px; align-items: center; }
+.optbars li { display: contents; }
+.optbars .letter { color: var(--muted); }
+.optbars li.right .letter, .optbars li.right .otext { color: var(--ok); font-weight: 600; }
+.optbars .obar { height: 18px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+.optbars .obar span { display: block; height: 100%; background: #9aabc2; }
+.optbars li.right .obar span { background: var(--ok); }
+.optbars .onum { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.optbars .onum small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.flag { cursor: help; }
+.exportform h2 { display: flex; align-items: center; gap: 8px; }
+.exportform h2 i { color: var(--brand); font-size: 18px; }
+.exportform select { width: 100%; margin-top: 4px; }
+.exportform fieldset { border: 0; padding: 0; margin: 14px 0 0; }
+.card.exportform label.inline:not(.btn) { display: inline-flex; align-items: center; gap: 6px; margin: 6px 14px 0 0;
+                                          font-weight: 500; font-size: 15px; }
+.card.exportform label.qbox:not(.btn) { margin-right: 8px; }
+.exportform .checks { margin-top: 10px; }

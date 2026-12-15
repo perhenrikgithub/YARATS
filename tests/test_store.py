@@ -7,7 +7,7 @@ pytest.importorskip("sqlalchemy")
 
 from yarats.key import AnswerKey, KeyQuestion, KeySheet
 from yarats.ratfile import Student
-from yarats.web.db import DEV_HEAD, SQUASHED, OldDatabase
+from yarats.web.db import DEV_HEAD, MIGRATIONS, SQUASHED, OldDatabase
 from yarats.web.status import Status
 from yarats.web.store import Store
 
@@ -46,8 +46,18 @@ def test_database_from_before_alembic_is_refused(tmp_path):
 
 
 def _stamped(db, version):
-    """A database with today's schema, stamped as a development revision."""
-    Store(db)
+    """A database with the collapsed migration's schema (SQUASHED: what development's last
+    revision had), stamped as a development revision."""
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine
+    engine = create_engine(f"sqlite:///{db}")
+    cfg = Config()
+    cfg.set_main_option("script_location", str(MIGRATIONS))
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, SQUASHED)
+    engine.dispose()
     con = sqlite3.connect(db)
     con.execute("UPDATE alembic_version SET version_num = ?", (version,))
     con.execute("INSERT INTO courses (id, code, semester, name, institution, programme, created, icon) "
@@ -60,8 +70,11 @@ def test_a_database_at_the_last_development_revision_is_taken_over(tmp_path):
     db = tmp_path / "dev.db"
     _stamped(db, DEV_HEAD)                                    # 0012: the collapsed migration's schema
     assert Store(db).course("c1")["code"] == "C1"             # its data stays
-    version = sqlite3.connect(db).execute("SELECT version_num FROM alembic_version").fetchone()[0]
-    assert version == SQUASHED
+    con = sqlite3.connect(db)
+    version = con.execute("SELECT version_num FROM alembic_version").fetchone()[0]
+    newest = max(p.name[:4] for p in (MIGRATIONS / "versions").glob("[0-9][0-9][0-9][0-9]_*.py"))
+    assert version == newest > SQUASHED                       # taken over as 0013, then migrated on
+    assert "results" in [c[1] for c in con.execute("PRAGMA table_info(rats)")]   # 0014 ran
 
 
 def test_a_database_at_an_older_development_revision_is_refused(tmp_path):

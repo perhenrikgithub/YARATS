@@ -8,6 +8,7 @@ Routes (each imports services and views.py, never another router):
     editor.py   writing a RAT: new drafts, the editor, saving
     mdfiles.py  RATs as Markdown files: import and export
     scores.py   a course's scores, all RATs in one table and one CSV
+    statpages.py  a RAT's question results: how the class answered, and exports for the class
     api.py      JSON API for desk.js
     tratpages.py  the tRAT for the staff: team sheets, open and close, live view, fixes
     scratch.py  the scratchcard on a team's phone (/t: no account, the team's link)
@@ -15,6 +16,7 @@ Routes (each imports services and views.py, never another router):
 Services:
     ratdoc.py   a RAT's document: the editor's shape, problems, copies, scoring changes
     results.py  a course's scores across its RATs
+    stats.py    a RAT's question results (live, or kept when its course was archived)
     trat.py     the tRAT: team cards, scratches, each student's tRAT score
     rats.py     the RATs with their answer keys and sheet states
     uploads.py  uploaded PDFs, read page by page in the background
@@ -43,7 +45,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import admin, api, auth, editor, mdfiles, pages, scores, scratch, tratpages
+from . import admin, api, auth, editor, mdfiles, pages, scores, scratch, statpages, tratpages
 from .builds import Builds
 from .context import Context
 from .courses import Courses, local_time
@@ -170,6 +172,6 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
     # The phones' routes first: in class they are most of the requests, and the routes are
     # tried in this order (matching ~80 staff routes first cost a poll about a tenth of its time).
     for r in (scratch.router, auth.router, pages.router, admin.router, editor.router, mdfiles.router,
-              scores.router, api.router, tratpages.router):
+              scores.router, statpages.router, api.router, tratpages.router):
         app.include_router(r)
     return app

@@ -20,7 +20,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HOME=/tmp
 
 # pdflatex and the packages yarats-irat.sty and yarats-trat.sty load (tikz, qrcode, mathpazo,
-# mhchem, cancel, gensymb, enumitem, eso-pic, xstring, ...); libGL and GLib for OpenCV;
+# mhchem, cancel, gensymb, enumitem, eso-pic, xstring, ...), and for the results' exports
+# (yarats-results.sty) beamer, pgfplots and standalone; libGL and GLib for OpenCV;
 # tzdata, so that the site shows local times (TZ in compose.yaml).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \

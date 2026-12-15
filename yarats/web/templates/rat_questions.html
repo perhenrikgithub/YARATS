@@ -6,6 +6,8 @@
   <div><h1>{{ rat.title }}</h1>
     <p class="meta">{{ rat.irat_questions|length }} question{{ 's' if rat.irat_questions|length != 1 }}{% if rat.date %} · {{ rat.date }}{% endif %}
       · archived with the course, read-only</p></div>
+  {% if view.row.results %}<a class="btn" href="/rats/{{ view.id }}/results"><i class="fa-solid fa-chart-column"
+    aria-hidden="true"></i>Results</a>{% endif %}
 </div>
 <ol class="questions">
   {% for q, where in rat.all() %}

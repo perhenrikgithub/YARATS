@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Results{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ static('katex/katex.min.css') }}">{% endblock %}
+{% macro pct(v) %}{{ "–" if v is none else v ~ " %" }}{% endmacro %}
+{% macro flagbadge(f) %}<span class="badge {{ 'ok' if f.key == 'easy' else 'warn' }} tip flag" tabindex="0"
+  data-tip="{{ f.explanation }}" aria-label="{{ f.label }}: {{ f.explanation }}">{{ f.label }}</span>{% endmacro %}
+{% block content %}
+<div class="pagehead">
+  <div><h1>Results</h1>
+    <p class="meta">Individual RAT ·
+      {% if res.archived %}{% if res.kept %}{{ res.finished }} sheet{{ 's' if res.finished != 1 }}, kept when the course was archived{% else %}archived{% endif %}
+      {% else %}{{ res.finished }} of {{ res.sheets }} sheet{{ 's' if res.sheets != 1 }} finished{% endif %}</p></div>
+  {% if res.finished %}<a class="btn" href="#export"><i class="fa-solid fa-file-export" aria-hidden="true"></i>Export</a>{% endif %}
+</div>
+
+{% if not res.kept %}
+<div class="card muted">This RAT was archived before results were kept with it. There is nothing to show.</div>
+{% elif not res.finished %}
+<div class="card muted"><b>No finished sheets yet.</b>
+  <p class="meta">The results appear here as sheets are finished: read, reviewed and accepted, or entered by hand.</p></div>
+{% else %}
+<p class="fine">Each share is of the students who answered the question: blanks are left out.
+  {% if not res.archived and res.finished < res.sheets %}<b>So far:</b> sheets not finished yet aren't counted.{% endif %}
+  Letters follow the order the options were written in (A first), not the shuffled letters on each sheet.</p>
+
+<section>
+<div class="card scroll">
+<table class="scoretable resulttable" id="resulttable">
+  <thead><tr>{% for key, label in [("n", "Q"), ("stem", "Question"), ("answered", "Answered"), ("correct", "Correct"),
+                                    ("wrong", "Most chosen wrong"), ("flag", "Flag")] %}<th data-sort="{{ key }}"
+      {%- if key == "n" %} aria-sort="ascending"{% endif %}><button class="sortbtn" type="button">{{ label }}<i
+      class="fa-solid fa-sort" aria-hidden="true"></i></button></th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for q in res.questions %}{% set w = q.most_chosen_wrong %}
+  <tr class="{{ 'out' if not q.counts }}" data-n="{{ q.number }}" data-stem="{{ q.question.stem[:60] }}"
+      data-answered="{{ q.answered }}" data-correct="{{ '' if q.correct_share is none else q.correct_share }}"
+      data-wrong="{{ w.share if w else '' }}" data-flag="{{ q.flag.key if q.flag else '' }}">
+    <td><a href="#q{{ q.number }}">{{ q.number }}</a></td>
+    <td class="stem1"><a class="plain" href="#q{{ q.number }}"><span data-tex>{{ q.question.stem }}</span></a></td>
+    <td class="num">{{ q.answered }}</td>
+    <td class="num">{{ pct(q.correct_share) }}</td>
+    <td>{% if w %}{{ w.letter }} <small class="meta">({{ w.share }} %)</small>{% else %}–{% endif %}</td>
+    <td>{% if q.flag %}{{ flagbadge(q.flag) }}{% elif not q.counts %}<span class="badge muted">Doesn't count</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="fine">Flags: {% for f in flags %}<b>{{ f.label }}</b>, {{ f.explanation }}{{ "; " if not loop.last else "." }}{% endfor %}</p>
+</section>
+
+<section class="qresults">
+{% for q in res.questions %}
+<article class="card qresult{{ ' out' if not q.counts }}" id="q{{ q.number }}">
+  <div class="head"><h2>Question {{ q.number }}</h2>
+    <div class="qtags">{% for t in q.question.tags %}<span class="tag">{{ t }}</span>{% endfor %}
+      {% if q.flag %}{{ flagbadge(q.flag) }}{% elif not q.counts %}<span class="badge muted">Doesn't count</span>{% endif %}</div></div>
+  <p class="stem" data-tex>{{ q.question.stem }}</p>
+  {% if pictures[q.id] %}<img class="qimage" src="{{ pictures[q.id] }}" alt="The question's image">{% endif %}
+  <p class="meta">{{ q.answered }} answered{% if q.correct_share is not none %} · {{ q.correct_share }} % correct{% endif %}</p>
+  <ul class="optbars">
+  {% for o in q.options %}
+    <li class="{{ 'right' if o.correct }}">
+      <b class="letter">{{ o.letter }}</b>
+      <span class="otext"><span data-tex>{{ o.text }}</span>{% if o.correct %} <i class="fa-solid fa-circle-check"
+        aria-hidden="true"></i><span class="sr"> (correct)</span>{% endif %}</span>
+      <span class="obar" aria-hidden="true"><span style="width: {{ o.share or 0 }}%"></span></span>
+      <span class="onum">{{ pct(o.share) }} <small>{{ o.count }}</small></span>
+    </li>
+  {% endfor %}
+  </ul>
+</article>
+{% endfor %}
+</section>
+
+<section id="export" class="card exportform">
+  <h2><i class="fa-solid fa-file-export" aria-hidden="true"></i>Export for the class</h2>
+  <p class="meta">A file to show in class or hand out. It has no names: only the questions and how many chose each option.</p>
+  <form method="get" action="/rats/{{ rat.id }}/results/export">
+    <div class="formrow">
+      <label>File
+        <select name="format">{% for key, f in formats.items() %}<option value="{{ key }}">{{ f[0] }}</option>{% endfor %}</select></label>
+      <label>The correct answer
+        <select name="answer"><option value="reveal">On a second slide</option>
+          <option value="marked">Marked at once</option><option value="hidden">Not shown</option></select></label>
+      <label>Numbers on the bars
+        <select name="numbers"><option value="percent">Percent</option><option value="count">How many</option>
+          <option value="both">Both</option><option value="none">None, bars only</option></select></label>
+      <label>Slides
+        <select name="aspect"><option value="16:9">Wide (16:9)</option><option value="4:3">4:3</option></select></label>
+    </div>
+    <fieldset class="pickq">
+      <legend class="flabel">Questions</legend>
+      <label class="inline"><input type="radio" name="questions" value="all" checked> All</label>
+      <label class="inline"><input type="radio" name="questions" value="hard"> Hard only</label>
+      <label class="inline"><input type="radio" name="questions" value="easy"> Easy only</label>
+      <label class="inline"><input type="radio" name="questions" value="chosen"> These:</label>
+      {% for q in res.questions %}<label class="inline qbox"><input type="checkbox" name="q" value="{{ q.id }}"> {{ q.number }}</label>{% endfor %}
+    </fieldset>
+    <div class="checks">
+      <label class="inline"><input type="checkbox" name="chart_only" value="1"> Chart only, without the question's text</label>
+    </div>
+    <div class="actions end"><button class="btn primary" type="submit"><i class="fa-solid fa-file-arrow-down"
+      aria-hidden="true"></i>Download</button></div>
+    <p class="fine">PowerPoint has charts you can edit. PDF, LaTeX and images take a few seconds to make.</p>
+  </form>
+</section>
+
+<p class="fine"><i class="fa-solid fa-table" aria-hidden="true"></i>
+  <a href="/rats/{{ rat.id }}/results.csv" download>Every option's count and share (CSV)</a>
+  {% if not res.archived %}· <a href="/rats/{{ rat.id }}/answers.csv" download>Every student's answer to every question (CSV)</a>:
+  for the staff only, it has the students' names{% endif %}</p>
+{% endif %}
+{% endblock %}
+{% block script %}
+<script src="{{ static('katex/katex.min.js') }}"></script>
+<script src="{{ static('katex/contrib/mhchem.min.js') }}"></script>
+<script src="{{ static('editor.js') }}"></script>
+<script>renderMathIn(document); { const t = document.getElementById("resulttable"); if (t) initSort(t); }</script>
+{% endblock %}

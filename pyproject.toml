@@ -15,7 +15,8 @@ dependencies = []
 scan = ["opencv-contrib-python>=4.8", "numpy>=1.24", "pypdfium2>=4.30"]
 web = ["yarats[scan]", "fastapi>=0.110", "uvicorn[standard]>=0.27",
        "python-multipart>=0.0.9", "jinja2>=3.1", "sqlalchemy>=2.0", "alembic>=1.13",
-       "argon2-cffi>=23.1", "itsdangerous>=2.1"]
+       "argon2-cffi>=23.1", "itsdangerous>=2.1",
+       "python-pptx>=1.0"]   # results exported as PowerPoint (yarats/report/powerpoint.py)
 dev = ["yarats[web]", "pytest>=8", "httpx>=0.27", "ruff>=0.6"]
 
 [project.scripts]

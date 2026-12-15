@@ -53,6 +53,8 @@ class Sheets:
                 "states": r["states"] if r else None,
                 "auto": r["auto"] if r else None,
                 "final": r["final"] if r else None,
+                "question": g.question_id,
+                "option": g.option_id,                      # the option as written (decoded), or None
                 "source": r["source"] if r else None,
                 "reason": reason,
                 "reason_text": REASONS.get(reason, ""),

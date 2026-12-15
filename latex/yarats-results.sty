@@ -1,0 +1,71 @@
+% yarats-results.sty -- the look of YARATS's question results: the slides (Beamer) and
+% the figures, one bar chart per question (yarats/report/latex.py writes them).
+%
+% Change the colours and sizes here; the deck and every figure use them. The figures
+% (figures/q03-chart.tex and the like) are plain tikzpictures: \input them into any
+% document that loads this package.
+%
+%   \yaratsoption{A}{text}{<mark>}   an option in the list beside the chart
+%   \yaratsright                     the mark of a correct option (a green tick)
+%   yarats bars                      the chart's axis style (pgfplots)
+%   yarats bar, yarats bar correct   its bars, and the correct option's bar
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{yarats-results}[2026/12/14 YARATS question results]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{textcomp}
+% math: the same as on the sheets (yarats-irat.sty), what the editor's KaTeX preview knows
+\RequirePackage{amsmath,amssymb}
+\newcommand\yarats@plaince[1]{\ensuremath{\mathrm{#1}}}
+\IfFileExists{mhchem.sty}
+  {\RequirePackage[version=4]{mhchem}}
+  {\PackageWarningNoLine{yarats-results}{mhchem not installed: \string\ce{} prints as plain
+     upright text. Install it with: tlmgr install mhchem}%
+   \let\ce\yarats@plaince}
+\RequirePackage{cancel}
+\RequirePackage{gensymb}
+\RequirePackage{bm}
+\providecommand\R{\mathbb{R}}
+\providecommand\N{\mathbb{N}}
+\providecommand\Z{\mathbb{Z}}
+\DeclareUnicodeCharacter{00B0}{\textdegree}
+\DeclareUnicodeCharacter{2009}{\,}   % thin space
+\RequirePackage{graphicx}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.16}
+
+\definecolor{yaratsink}{HTML}{18202B}
+\definecolor{yaratsmuted}{HTML}{5D6673}
+\definecolor{yaratsbar}{HTML}{9AABC2}
+\definecolor{yaratscorrect}{HTML}{1D7A46}
+
+\newcommand\yaratsright{\textcolor{yaratscorrect}{\ensuremath{\checkmark}}}
+% an option: its letter, its text, and a mark after it (\yaratsright, or nothing)
+\newcommand\yaratsoption[3]{%
+  \par\noindent\hangindent=1.6em\hangafter=1
+  \makebox[1.6em][l]{\textbf{#1}}#2\,#3\par\smallskip}
+
+\pgfplotsset{
+  yarats bars/.style={
+    xbar, bar shift=0pt, bar width=0.55cm, scale only axis, width=#1,
+    xmin=0, xmax=118, enlarge y limits={abs=0.45cm}, y dir=reverse,
+    axis x line=none, axis y line*=left, y axis line style={draw=yaratsmuted},
+    ytick=data, major tick length=0pt,
+    yticklabel style={font=\bfseries, text=yaratsink, text width=2.2em, align=right},
+    clip=false},
+  yarats bars/.default=7cm,
+  yarats bar/.style={fill=yaratsbar, draw=none,
+    point meta=explicit symbolic, nodes near coords,
+    nodes near coords style={anchor=west, font=\small, text=yaratsink}},
+  yarats bar correct/.style={fill=yaratscorrect, draw=none},
+}
+
+\@ifclassloaded{beamer}{%
+  \setbeamertemplate{navigation symbols}{}
+  \setbeamercolor{frametitle}{fg=yaratsink}
+  \setbeamercolor{title}{fg=yaratsink}
+  \setbeamerfont{frametitle}{series=\bfseries}
+  \setbeamertemplate{footline}{\hfill\color{yaratsmuted}\tiny\insertframenumber\hspace{2mm}\vspace{2mm}}
+}{}
+\endinput
