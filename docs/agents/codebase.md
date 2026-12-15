@@ -209,8 +209,9 @@ Tests make their own sites in `tmp_path` (`create_app(tmp_path / "data")`); copy
   by LaTeX as squares (`qrpath`); LaTeX's `qrcode` package (byte mode only) took 1.3 s a
   sheet at that size. The team sheets still use `qrcode` (a short link, ~0.1 s). A build
   is ~0.4 s per student (300 students: ~2 min on a laptop).
-- A RAT with `delete_at` set works as before until the timer deletes it (scans are read,
-  the tRAT opens); only build and *Back to draft* are refused. If anything of it was
+- A RAT with `delete_at` set works as before until the timer deletes it (every download,
+  scans are read, the tRAT opens; its banner links the downloads); only build and *Back to
+  draft* are refused. If anything of it was
   scanned, marked or scratched by then, the timer keeps it instead (and logs that).
 - A Y2 QR's blob is case-sensitive base32: split it off (`parse_qr`) before anything
   upper-cases or `normalise`s the text. `scan.read.qr_text` gives the text as read.

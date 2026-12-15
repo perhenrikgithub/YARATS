@@ -166,6 +166,11 @@ def test_a_printed_rat_is_deleted_a_day_after_asking_unless_kept(site):
     page = c.get(f"/rats/{rat_id}").text
     assert "will be deleted" in page and "Keep the RAT" in page and 'data-dialog="delete-rat"' not in page
     assert "Deleted " in c.get(f"/courses/{COURSE}").text                # the course page's badge
+    assert "Download what you need before" in page and f"/builds/{build}/sheets.pdf" in page
+    for url in (f"/builds/{build}/sheets.pdf", f"/rats/{rat_id}/export.csv", f"/rats/{rat_id}/results.csv",
+                f"/rats/{rat_id}/answers.csv", f"/rats/{rat_id}/markdown", f"/courses/{COURSE}/rats.zip",
+                f"/courses/{COURSE}/scores.csv", f"/rats/{rat_id}/results", f"/rats/{rat_id}/edit"):
+        assert c.get(url).status_code == 200, url                        # everything can still be downloaded
     assert c.post(f"/rats/{rat_id}/build").status_code == 409
     assert c.post(f"/rats/{rat_id}/unlock").status_code == 409
     assert c.post(f"/rats/{rat_id}/delete").status_code == 409
