@@ -25,7 +25,7 @@ the code, the code wins: fix this file in the same change.
 | flagged / review | a row the reader isn't sure of goes to a TA (`answers.auto = "review"`, `reason`); the review screen is `desk.js` |
 | confirmed | a sheet is finished: clean or blank as read, or accepted by a TA |
 | no sheet | a student without a scanned sheet, given 0 ("absent") or a score by hand (`no_sheet`) |
-| RAT states | `draft` (editing) → `printed` (sheets built: the questions are locked, only typos and scoring change) → `closed` (scores final, images deleted) → `archived` (course archived: questions only) |
+| RAT states | `draft` (editing) → `printed` (sheets built: the questions are locked, only typos and scoring change) → `closed` (scores final, images deleted) → `archived` (course archived: questions only, and the counts per option kept in `rats.results`) |
 | team sheet | per team: the tRAT's questions with that team's option order, a QR code with the team's link (`/t/<token>`) and a short code to type at `/t`; plus question-only copies (`extra_sheets`: ceil(n/2) − 1) |
 | live view | `/rats/<id>/trat`: every team's card, polled every 3 s |
 | scores | computed, never stored (except hand-set ones): `results.py`; downloaded as CSV for Canvas (`/courses/<id>/scores.csv`), uploaded by hand |
@@ -54,9 +54,12 @@ the code, the code wins: fix this file in the same change.
    states and sections: `sheets.py`, `status.py`.
 7. **Scores**: `results.py` (iRAT, tRAT, weighted total, best n), `scores.py` (table,
    CSV). Scoring adjustments after the fact: `ratdoc.rescore` (`accepted` options, a
-   question that doesn't count).
+   question that doesn't count). How the class answered each question: `/rats/<id>/results`
+   (`statpages.py`, `web/stats.py` → `yarats/stats.py`), exported for the class by
+   `yarats/report` (PowerPoint, Beamer, PNG, CSV/JSON; docs/results-plan.md).
 8. **Close**: images and uploads deleted (`media.py`). End of semester: the course is
-   archived or deleted a day after asking (`courses.py`, a timer every 10 min).
+   archived or deleted a day after asking (`courses.py`, a timer every 10 min);
+   archiving first keeps each RAT's question results (`stats.snapshot`, no names).
 
 ## Processes, threads, time
 
@@ -109,6 +112,8 @@ The library (`yarats/`, no web, no database):
 | `grading.py` | answers → points, with adjustments (`accepted`, `counts`) |
 | `trat.py` | team cards (`plan_card`), card grading (first scratch), team sheet LaTeX (`render_card(s)`) |
 | `canvas.py` | Canvas CSVs in (gradebook, groups) and out |
+| `stats.py` | how the class answered each iRAT question: `tally` (counts per option id), `question_stats` (shares of those who answered, whole percents; `FLAGS`: easy > 90 %, hard < 50 %, with their hover text) |
+| `report/` | the results as files (no names ever): `model` (Options, Report, pick), `tables` (CSV, JSON), `latex` (Beamer deck and handout, a pgfplots chart per question, the sources zip; `latex/yarats-results.sty`), `images` (PNG via pypdfium2), `powerpoint` (python-pptx, native charts; formulas as LaTeX pictures) |
 | `scan/` | the reader: `fit` (4 ArUco markers → homography → flat, evened image), `measure` (bubble darkness vs the sheet's empty level), `rules` (thresholds, row classification, review reasons), `read`, `pdf` (one outcome per page), `images` (overlay, crops), `calibrate` (report on tests/scans) |
 
 The site (`yarats/web/`):
@@ -129,11 +134,12 @@ The site (`yarats/web/`):
 | `uploads.py` | the upload worker; `take` turns a page into scans/answers; `assign` for unreadable pages |
 | `trat.py` | the tRAT in the site: cards, scratching, timer/expire, students' tRAT scores |
 | `results.py` | the scores table (weights, best n, readiness) |
+| `stats.py` | a RAT's question results: live from finished sheets (`Sheets` rows' decoded `option`), or from the snapshot in `rats.results` once archived; `answer_matrix` (staff CSV) |
 | `courses.py` | course icons, ending (archive/delete after a day), the home page's cards, `local_time`; roster previews (`pending_roster`, `sweep_rosters` on the same timer) |
 | `media.py` | image files on disk |
 | `backup.py` | snapshot (SQLite online backup), mirror, prune, status, restore |
 | `views.py` | `page()`, `back()`, `flash()`/`take_flash()` (a message for the next page, in the session), `csv_download()` (every CSV the site gives: cells a spreadsheet would run get a `'`), `public_url()`, the home page |
-| routes | `auth`, `pages` (home, course, uploads, RAT, review, help), `admin` (staff, roster, build, courses, accounts), `editor`, `mdfiles`, `scores`, `api` (desk.js), `tratpages` (staff tRAT), `scratch` (`/t`, no account) |
+| routes | `auth`, `pages` (home, course, uploads, RAT, review, help), `admin` (staff, roster, build, courses, accounts), `editor`, `mdfiles`, `scores`, `statpages` (question results, exports), `api` (desk.js), `tratpages` (staff tRAT), `scratch` (`/t`, no account) |
 
 Front end (`yarats/web/static/`): plain JavaScript, no build step, no framework.
 `desk.js` (review screen, keyboard), `editor.js` (RAT editor: state in a class,
@@ -162,7 +168,7 @@ KaTeX 0.19.1 with mhchem and Font Awesome Free (solid) are vendored; update them
 
 ## Tests
 
-`python -m pytest -q` (~90 s locally, ~2 min in Docker). 194 tests + 3 jsdom suites
+`python -m pytest -q` (~90 s locally, ~2 min in Docker). 211 tests + 3 jsdom suites
 (100+ assertions). What covers what:
 
 | File | Covers |
@@ -175,6 +181,7 @@ KaTeX 0.19.1 with mhchem and Font Awesome Free (solid) are vendored; update them
 | `test_editor.py` | the editor API, problems, previews (LaTeX errors mapped to questions), copies, rescoring, the allowlist end to end |
 | `test_ratmd.py`, `test_legacy.py` | Markdown and legacy formats, import/export in the site |
 | `test_trat*.py` | team sheets, scratching (races, stale, void), opening/closing, timer, scores |
+| `test_stats.py`, `test_results.py` | question results: blanks left out, flags at their boundaries, the page's hover text, no names in exports, every export format, the snapshot kept on archiving |
 | `test_auth.py`, `test_accounts.py`, `test_course_admin.py` | sign-in, CSRF, roles, 404 for outsiders, password links, staff, courses ending |
 | `test_security.py` | sessions ending (sign-out, new password, 12 h), sign-in counted before its check and limited, GETs from other sites, CSV cells, roster previews swept, huge PDF pages |
 | `test_canvas.py`, `test_store.py` | Canvas CSVs; store details |
@@ -214,3 +221,7 @@ Tests make their own sites in `tmp_path` (`create_app(tmp_path / "data")`); copy
   when `auth.same_origin(request)`; a link on another site can still open the page.
 - `login` is `async` on purpose (waiting for an argon2 slot holds no thread); everything
   slow in it runs in `run_in_threadpool`. Don't make it a plain `def` again.
+- The results' exports (`/rats/<id>/results/export`) run pdflatex inside the request (a few
+  seconds, `nice`): fine for a lecturer now and then. Don't call them from anything the
+  phones or the review screen wait on, and keep python-pptx imported inside the functions
+  that use it (the site starts without loading it).

@@ -26,7 +26,9 @@ Tables
                   scratch), "closed" or "cancelled" (the iRAT counts for it); `in_scores`
                   false: left out of the scores' download by hand; `trat_minutes`: the
                   tRAT's time limit, counted from `trat_opened_at`, and
-                  `trat_autoclose`: it closes by itself then
+                  `trat_autoclose`: it closes by itself then; `results`: once the
+                  course is archived, how many chose each option of each iRAT question
+                  (web/stats.py snapshot), kept when the sheets and answers go
     builds        each time a RAT's sheets were built: layout, PDF file (the students'
                   sheets, then the team sheets), state
     downloads     who downloaded a build's PDF, and when (a RAT counts as printed once
@@ -191,6 +193,7 @@ class Rat(Base):
     updated_by = Column(Integer, ForeignKey("users.id"))
     scores_changed = Column(String)                       # a question's scoring was adjusted at
     exported = Column(String)                             # the scores CSV was last downloaded at
+    results = Column(Text)                                # archived: how the class answered (JSON, stats.py)
 
 
 class RatChange(Base):

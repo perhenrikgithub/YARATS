@@ -87,6 +87,11 @@
       <ol class="steps">
         {% call step("Scores to Canvas", ["ta", "admin"]) %}On the course page, <b>Scores</b> has every RAT in one
           table and can be downloaded as a CSV.{% endcall %}
+        {% call step("How the class answered", ["ta", "admin"]) %}<b>Results</b> on the RAT's page shows, for each
+          iRAT question, the share of the students who chose each option (of those who answered it: blanks are left
+          out), counted over the finished sheets. <i>Easy</i> marks a question more than 90 % answered correctly,
+          <i>Hard</i> one less than 50 %. <b>Export</b> makes a file for the class: PowerPoint, PDF slides or a
+          handout, LaTeX, images or data. It has no names.{% endcall %}
         {% call step("If a question was unclear", ["admin"]) %}You can change the scoring by clicking <b>Questions
           and scoring</b> on the RAT's page. You can change the scoring to accept more options as correct or drop
           the question. Every score is recomputed, so download the CSV again. This can be done if a question was
@@ -100,7 +105,8 @@
     <h3 class="scopehead"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>For each course, at the end</h3>
     <ol class="steps">
       {% call step("Archive", ["admin"]) %}The cogwheel on the course page, <i>Archive</i>. The questions are kept
-        for later courses, and the students' data is deleted a day later. Its TAs lose access.{% endcall %}
+        for later courses, with how the class answered them (no names), and the students' data is deleted a day
+        later. Its TAs lose access.{% endcall %}
     </ol>
   </div>
 </section>

@@ -147,12 +147,16 @@ class Store:
         c.execute(delete(ST).where(ST.c.id.in_(students), ST.c.id.not_in(select(EN.c.student_id)),
                                    ST.c.id.not_in(select(SH.c.student_id))))
 
-    def archive_course(self, course_id: str) -> None:
+    def archive_course(self, course_id: str, results: dict[str, dict] | None = None) -> None:
         """Keep the course and its RATs (questions, options), read-only; remove
         everything about its students (_clear_course). Its admins keep their role (to
         look at it and copy its RATs); its TAs lose theirs, and an account left without
-        a course is deleted (_drop_staff)."""
+        a course is deleted (_drop_staff). `results`: per RAT id, how the class answered
+        its questions (web/stats.py snapshot: counts, no names), kept in the RAT."""
         with self._write() as c:
+            for rat_id, snap in (results or {}).items():
+                c.execute(update(RA).where(RA.c.id == rat_id, RA.c.course_id == course_id)
+                          .values(results=json.dumps(snap, ensure_ascii=False)))
             self._clear_course(c, course_id)
             self._audit(c, "course", course_id, None, None, "archived", None)
             c.execute(update(RA).where(RA.c.course_id == course_id).values(state="archived"))

@@ -18,7 +18,7 @@ are how you get to know it. Keep them true (rule 10).
 | A new feature or a change in behaviour | [docs/agents/feature-workflow.md](docs/agents/feature-workflow.md), then [docs/agents/conventions.md](docs/agents/conventions.md) |
 | Routine updates (dependencies, base image, KaTeX, yearly checks) | [docs/agents/maintenance.md](docs/agents/maintenance.md) |
 | The production server (deploy, logs, backups, incidents) | [docs/agents/operations.md](docs/agents/operations.md) and [docs/deploy.md](docs/deploy.md) |
-| Why something is the way it is | the plans in `docs/` (each starts with a status): `architecture-plan.md`, `pdf-scanning-plan.md`, `rat-editor-plan.md`, `trat-plan.md`; formats in `rat-file-format.md`, `sheet-layout.md`, `canvas.md`, `scanning.md` |
+| Why something is the way it is | the plans in `docs/` (each starts with a status): `architecture-plan.md`, `pdf-scanning-plan.md`, `rat-editor-plan.md`, `trat-plan.md`, `results-plan.md`; formats in `rat-file-format.md`, `sheet-layout.md`, `canvas.md`, `scanning.md` |
 
 ## Commands
 
@@ -54,7 +54,7 @@ node tools/screenshot.mjs ...                   # screenshots of a running site 
 5. **The printed sheet** (`latex/yarats-irat.sty`, its `% <scan-layout>` block) is
    read by `yarats/layout.py`. Changing the scan block's geometry needs a new layout
    number and an entry in `layout.LEGACY`, so sheets already printed still scan.
-6. **Architecture.** Routes (auth, pages, admin, editor, mdfiles, scores, api,
+6. **Architecture.** Routes (auth, pages, admin, editor, mdfiles, scores, statpages, api,
    tratpages, scratch) import services and `views.py`, never each other. Every write
    goes through `store.py`, which logs it (audit, changes, rat_changes) with the user.
 7. **Security.**
@@ -87,15 +87,17 @@ node tools/screenshot.mjs ...                   # screenshots of a running site 
 
 ```
 yarats/                  library, no web: build_sheets, key, ratfile, ratmd, latex_text,
-                         math_commands, layout, sheet_ids, grading, trat, canvas, legacy
+                         math_commands, layout, sheet_ids, grading, trat, canvas, legacy, stats
+  report/                question results as files: latex (Beamer, pgfplots), images, powerpoint
   scan/                  the reader: fit (markers), measure, rules, read, pdf, images, calibrate
   web/                   the site: app (assembly), routes (see rule 6), services: ratdoc,
-                         rats, sheets, status, workflow, results, trat, builds, uploads,
+                         rats, sheets, status, workflow, results, stats, trat, builds, uploads,
                          courses, backup, store (all SQL), db (models, migrations), media
   web/static/            desk.js (review), editor.js (RAT editor), scratch.js (phone),
                          app.css, KaTeX and Font Awesome (vendored)
   web/templates/         Jinja pages; _*.html are partials
-latex/                   yarats-irat.sty (sheet and scan block), yarats-trat.sty (team sheet)
+latex/                   yarats-irat.sty (sheet and scan block), yarats-trat.sty (team sheet),
+                         yarats-results.sty (results' slides and charts)
 tests/                   pytest + tests/js (jsdom) + tests/scans (real printer scans)
 tools/                   math_commands.py (allowlist from KaTeX), screenshot.mjs, loadtest_trat.py
 deploy/, compose.yaml, Dockerfile   production (docs/deploy.md)

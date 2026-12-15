@@ -147,6 +147,11 @@ def plain(s: str) -> str:
     return s
 
 
+def has_math(s: str) -> bool:
+    """Whether the text has a formula ($...$, \\(...\\), $$...$$ or \\[...\\])."""
+    return bool(_MATH.search(s or ""))
+
+
 def unbalanced_dollars(s: str) -> bool:
     """True if the text has an odd number of unescaped $ (a likely typo)."""
     return len(re.findall(r"(?<!\\)\$", s)) % 2 == 1

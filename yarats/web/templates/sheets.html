@@ -14,7 +14,9 @@
 {% include "_build.html" %}
 {% else %}
 <div class="pagehead"><h1>{{ rat.title }}</h1>
-  <a class="btn" href="/rats/{{ view.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>{{ 'Questions and scoring' if role == 'admin' else 'The questions' }}</a></div>
+  <div class="headactions">
+  <a class="btn" href="/rats/{{ view.id }}/results"><i class="fa-solid fa-chart-column" aria-hidden="true"></i>Results</a>
+  <a class="btn" href="/rats/{{ view.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>{{ 'Questions and scoring' if role == 'admin' else 'The questions' }}</a></div></div>
 {% include "_steps.html" %}
 {% if scoring.stale_csv %}<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
   The scores changed {{ scoring.changed|localtime }}, after they were downloaded for Canvas.</b>

@@ -6,8 +6,9 @@ later, so a mistake can be undone (*Keep the course*) by a site admin or the
 course's admin. Until then everyone on the course sees what will happen when.
 
     archive   the normal end of a semester (the course's admins, site admins).
-              Its RATs stay, read-only, to be copied into a later course;
-              everything about its students goes: roster, sheets, scans,
+              Its RATs stay, read-only, to be copied into a later course,
+              with how the class answered each question (counts, no names:
+              stats.snapshot); everything about its students goes: roster, sheets, scans,
               answers, scores, uploads, built PDFs. Its admins keep their role;
               its TAs come off it (an account left without a course is deleted).
     delete    everything goes (site admins), also an archived course.
@@ -31,6 +32,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .media import Media
+from .stats import snapshot
 from .status import Status
 from .store import Row, Store
 from .workflow import stage
@@ -106,8 +108,9 @@ class Courses:
             if reading or building:
                 continue                                    # busy: next round
             files = self.store.course_files(cid)
-            if action == "archive":
-                self.store.archive_course(cid)                  # its RATs, and their images, stay
+            if action == "archive":                         # its RATs, their images and results stay
+                self.store.archive_course(cid, {v.id: snapshot(v) for v in self.rats.all(cid)
+                                                 if v.state in ("printed", "closed")})
             else:
                 rat_ids = [r["id"] for r in self.store.rats(cid)]
                 self.store.delete_course(cid)
