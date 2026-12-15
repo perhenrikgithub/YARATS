@@ -45,7 +45,8 @@
     <ol class="steps">
       {% call step("The course", ["admin"]) %}<b>Create a course</b> on the <a href="/">Courses</a> page. It then
         has its own course page{% if course_url != "/" %} (<a href="{{ course_url }}">yours</a>){% endif %}, where
-        everything below is done.{% endcall %}
+        everything below is done. Until the course has a roster and a RAT, a checklist at the top of the page, <b>Set
+        up the course</b>, leads its admins through the next steps.{% endcall %}
       {% call step("Students and teams", ["admin"]) %}Upload the group roster from Canvas. Upload it again if the
         teams or roster change.{% endcall %}
       {% call step("Staff", ["admin"]) %}Add the TAs under <i>Staff</i>. A link for setting a password is created

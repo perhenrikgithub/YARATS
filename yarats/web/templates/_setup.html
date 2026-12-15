@@ -1,0 +1,18 @@
+{# Setting up a new course (courses.Courses.setup), at the top of its page for its admins
+   until it has a roster and a RAT. Needs course, setup. #}
+{% set links = {"roster": "/courses/" ~ course.id ~ "/students", "staff": "/courses/" ~ course.id ~ "/staff",
+                "rat": "#rats"} %}
+<section class="card setup" aria-labelledby="setup-head">
+  <h2 id="setup-head"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>Set up the course</h2>
+  <p class="meta">Before the first RAT: the roster from Canvas, so every student gets a sheet, and any TAs who
+    help in class. This goes away once the course has a roster and a RAT.</p>
+  <ol class="steps-bar setup-steps" aria-label="Setting up the course">
+  {% for s in setup %}
+    <li class="{{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>
+      <a href="{{ links[s.key] }}">
+        <span class="dot" aria-hidden="true">{% if s.done %}<i class="fa-solid fa-check"></i>{% else %}{{ loop.index }}{% endif %}</span>
+        <span class="st"><b>{{ s.title }}</b><small>{{ s.detail }}</small></span></a>
+    </li>
+  {% endfor %}
+  </ol>
+</section>

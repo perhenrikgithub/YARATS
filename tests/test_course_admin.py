@@ -79,6 +79,35 @@ def test_roster_from_canvas(site):
     assert ta.get("/courses/ttm4100-2027v/students").status_code == 403
 
 
+def test_a_new_course_leads_its_admin_through_setting_it_up(site, filled_rat):
+    c, app = site["admin"], site["app"]
+    page = c.get("/courses/ttm4100-2027v").text
+    assert "Set up the course" in page
+    assert 'href="/courses/ttm4100-2027v/students"' in page and "Add the roster" in page
+    assert "Add TAs" in page and "Optional" in page and "Make the first RAT" in page
+    assert 'aria-current="step"' in page.split("Add the roster")[0].rsplit("<li", 1)[1]   # the roster first
+    assert "No roster yet" in c.get("/").text                                  # and on the home page
+
+    ta = TestClient(app)
+    sign_in(ta, "ta@example.com", course="ttm4100-2027v")
+    assert "Set up the course" not in ta.get("/courses/ttm4100-2027v").text   # admins only
+
+    r, token = roster(c, GROUPS.read_bytes())
+    c.post("/courses/ttm4100-2027v/students/apply", data={"token": token})
+    page = c.get("/courses/ttm4100-2027v").text
+    assert "Set up the course" in page and "4 students in 2 teams" in page and "1 TA" in page
+    assert "No roster yet" not in c.get("/").text
+    add_rat(app, filled_rat)                                                    # a RAT: set up, the card goes
+    assert "Set up the course" not in c.get("/courses/ttm4100-2027v").text
+
+
+def test_a_course_admin_lands_on_the_course_they_create(site):
+    r = site["admin"].post("/admin/courses", data={"code": "TTM4200", "semester": "2027V"},
+                           follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/courses/ttm4200-2027v"
+    assert "Set up the course" in site["admin"].get(r.headers["location"]).text
+
+
 def test_a_build_shows_how_far_it_is(site, filled_rat, monkeypatch):
     """While pdflatex runs, the RAT's page says how many sheets are done (Builds.progress,
     fed by the line pdflatex writes after each sheet); once built, nothing is left of it."""

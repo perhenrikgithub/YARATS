@@ -67,9 +67,10 @@ def course_page(request: Request, course_id: str):
         cards.append((v, stage(c.store, v, states), v.sheets.progress(states) if states else None))
     printed = [v for v in rats if v.state == "printed"]
     scores = course_scores(c, course_id) if not course["archived_at"] else None
+    role = role_in(c.store, user, course_id)
+    setup = c.courses.setup(course_id) if role == "admin" and not course["archived_at"] else None
     return page(request, c, "course.html", course=course, cards=cards, printed=printed, error=error,
-                scores=scores,
-                role=role_in(c.store, user, course_id),
+                scores=scores, setup=setup, role=role,
                 drafts=[v for v in rats if v.state == "draft"],
                 closed=[v for v in rats if v.state == "closed"],
                 archived=[v for v in rats if v.state == "archived"],

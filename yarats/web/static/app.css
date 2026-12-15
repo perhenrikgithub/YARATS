@@ -657,6 +657,13 @@ dialog.settings section.danger .actions .btn { flex: 0 0 auto; }
 .steps-bar li.todo a { opacity: .75; }
 @media (max-width: 1000px) { .steps-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .steps-bar .dot { flex-basis: 20px; height: 20px; } .steps-bar li a { padding: 8px; gap: 6px; }
+/* setting up a new course (courses.Courses.setup): the same bar, three steps, on its page */
+.card.setup h2 { display: flex; align-items: center; gap: 8px; margin-top: 0; }
+.card.setup h2 i { color: var(--brand); font-size: 18px; }
+.steps-bar.setup-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0 0; }
+.steps-bar.setup-steps li a { padding: 10px 12px; }
+@media (max-width: 640px) { .steps-bar.setup-steps { grid-template-columns: 1fr; } }
+.setupnote a { position: relative; z-index: 1; font-weight: 600; }   /* above the card's link */
 .downloaded { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--warn); background: var(--warn-bg); padding: 6px 10px;
   border-radius: 8px; }
 .tratsetting { display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
