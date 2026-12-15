@@ -124,7 +124,11 @@ def test_the_page_on_keeping_the_site_running(tmp_path, monkeypatch):
     backup.run(data, tmp_path / "backup")
     assert "OK" in site_admin.get("/help/site").text
     home = site_admin.get("/").text                                             # the home page's card
+    assert "Needs a look" in home and "Download the recovery key" in home       # backups fine, key not yet
+    assert site_admin.post("/admin/recovery-key").status_code == 200
+    home = site_admin.get("/").text
     assert "sitecard" in home and "Needs a look" not in home and "abc1234" in home
+    assert "recovery key downloaded" in home
     assert "sitecard" not in admin.get("/").text and "sitecard" not in ta.get("/").text
     old = backup.last_status(data)
     old["at"] = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
