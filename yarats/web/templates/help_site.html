@@ -28,13 +28,13 @@
     {% elif r.last %}<span class="badge warn">Download again</span> A new key was made {{ r.created|localtime }}, after
       the last download.
     {% else %}<span class="badge warn">Not downloaded</span> Download it and keep it off the server.{% endif %}
+    <a href="#recovery">What the recovery key is for</a>
     <form method="post" action="/admin/recovery-key">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button class="btn small" type="submit"><i class="fa-solid fa-key" aria-hidden="true"></i>Download the recovery key</button>
     </form></td></tr>
 </table>
-<p class="fine">A failed or old backup, or a disk with less than 5 GB free, is something to tell the developer about
-  the same week. <a href="#recovery">What the recovery key is for</a>.</p>
+
 {% endif %}
 
 <h2>Who does what</h2>
@@ -66,6 +66,19 @@
     the right size.</li>
 </ul>
 
+<h2 id="recovery">The recovery key</h2>
+<p>If the server and all its backups are lost, the iRAT scores can still be worked out from the paper sheets. Each
+  sheet's QR code holds that sheet's answer key, locked with the site's <b>recovery key</b>. Scan the sheets at
+  300 dpi, then a developer runs
+  <code>python -m yarats.recover --keys recovery-key.json scans/*.pdf</code>: it writes a spreadsheet with each
+  student's score and answers, and a list of the pages to score by hand. Scoring changes made in the site after
+  the sheets were built are not in the QR codes. The tRAT can't be worked out this way: the teams' scratches were
+  only on the server.</p>
+<p><b>Site admins: download the recovery key</b> (in the status at the top of this page) and keep it off the
+  server, in a password manager or on a USB stick in a locked drawer. Download it again when the status asks.
+  Without it the QR codes can't be read; anyone who has it can read the answers in printed sheets, so treat it
+  like a password. Sheets built before December 2026 don't have their key in the QR.</p>
+
 <h2>If something goes wrong</h2>
 <details><summary>The site doesn't open</summary>
   <p>Check with IT that the server is running. If it is, the developer restarts the site. Nothing is lost: what was
@@ -76,17 +89,9 @@
 <details><summary>A backup failed</summary>
   <p>Usually the backup disk is full or not connected. Tell the developer the same week: until it is fixed, a broken
     disk would lose everything since the last good backup.</p></details>
-<details id="recovery"><summary>The server and its backups are lost</summary>
-  <p>The iRAT scores can still be worked out from the paper sheets. Each sheet's QR code holds that sheet's answer
-    key, locked with the site's <b>recovery key</b>. Scan the sheets at 300 dpi, then a developer runs
-    <code>python -m yarats.recover --keys recovery-key.json scans/*.pdf</code>: it writes a spreadsheet with each
-    student's score and answers, and a list of the pages to score by hand. Scoring changes made in the site after
-    the sheets were built are not in the QR codes. The tRAT can't be worked out this way: the teams' scratches were
-    only on the server.</p>
-  <p><b>Site admins: download the recovery key</b> (in the status at the top of this page) and keep it off the
-    server, in a password manager or on a USB stick in a locked drawer. Download it again when the status asks.
-    Without it the QR codes can't be read; anyone who has it can read the answers in printed sheets, so treat it
-    like a password. Sheets built before December 2026 don't have their key in the QR.</p></details>
+<details><summary>The server and its backups are lost</summary>
+  <p>The iRAT scores can still be worked out from the paper sheets: see <a href="#recovery">the recovery key</a>
+    above.</p></details>
 <details><summary>Nobody knows how the site is set up</summary>
   <p>Everything is described in the code's repository: <code>README.md</code> for developers, and
     <code>docs/deploy.md</code> for setting the site up on a new server and putting a backup back.</p></details>
