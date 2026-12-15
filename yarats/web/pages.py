@@ -10,7 +10,8 @@
     /help/markdown            drafting RATs in a text editor: the Markdown syntax (admins:
                               those who write RATs); /help/markdown/template.md
     /help/site                keeping the site running (admins; site admins also see its
-                              status: version, last backup, disk, the recovery key)
+                              status: version, last backup, disk, the recovery key, and reach it
+                              from the header's Site tab)
 
 Forms post here for uploads, Give 0 (one, or all) / Mark manually (a sheet that never came in),
 assigning a page nobody could identify, and closing a RAT (admins and TAs, once its
@@ -21,8 +22,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -30,7 +29,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from ..qrkey import keyring
 from ..ratmd import template
 from .auth import csrf_protect, require_course, require_user, role_in, same_origin
-from .backup import last_status as last_backup
+from .backup import site_status
 from .context import Context, ctx
 from .db import now
 from .ratdoc import confirm_words, in_use, rat_problems
@@ -159,14 +158,7 @@ def help_site(request: Request):
     c = _writer(request)
     status = None
     if require_user(request)["site_admin"]:
-        disk = shutil.disk_usage(c.data)
-        db = c.data / "yarats.db"
-        backup = last_backup(c.data)
-        status = {"version": os.environ.get("YARATS_VERSION") or "not set (a copy run by hand)",
-                  "backup": backup, "free": disk.free, "total": disk.total,
-                  "backup_hours": (datetime.now(timezone.utc) - datetime.fromisoformat(backup["at"]))
-                  .total_seconds() / 3600 if backup else None,
-                  "db": db.stat().st_size if db.exists() else 0, "recovery": _recovery(c)}
+        status = site_status(c.data) | {"recovery": _recovery(c)}
     return page(request, c, "help_site.html", state=status,
                 repo=os.environ.get("YARATS_REPO_URL", ""), contact=os.environ.get("YARATS_CONTACT", ""))
 

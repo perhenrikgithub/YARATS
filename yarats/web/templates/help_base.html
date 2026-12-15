@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% set active = "help" %}
+{% extends "base.html" %}{% set active = "site" if request.url.path == "/help/site" and user.site_admin else "help" %}
 {# The help pages: the list of articles beside the one shown (block help). #}
 {% block content %}
 <div class="helpgrid">

@@ -13,6 +13,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from .auth import can_create, require_user
+from .backup import site_status
 from .context import Context, ctx
 from .courses import DEFAULT_ICON, ICONS
 
@@ -67,15 +68,17 @@ def csv_download(rows, filename: str) -> Response:
 
 def home_page(request: Request, status: int = 200, **values) -> HTMLResponse:
     """The home page: a card per course with what is left to do in its RATs, and
-    (site admins and course admins) the form for creating a course, open when `values` has `form`."""
+    (site admins and course admins) the form for creating a course, open when `values` has `form`;
+    site admins also get a card with the site's status (backup.site_status)."""
     c = ctx(request)
     user = require_user(request)
     roles = c.store.roles(user["id"])
     courses = [co for co in c.store.courses() if user["site_admin"] or co["id"] in roles]
     cards = [c.courses.card(co) for co in courses]
+    site = site_status(c.data) if user["site_admin"] else None
     return c.templates.TemplateResponse(request, "home.html", {
         "cards": [k for k in cards if not k["course"]["archived_at"]],
         "archived": [k for k in cards if k["course"]["archived_at"]], "roles": roles, "active": "courses",
-        "icons": ICONS, "default_icon": DEFAULT_ICON,
+        "site": site, "icons": ICONS, "default_icon": DEFAULT_ICON,
         "can_create": can_create(c.store, user), "form": None, "error": "", "note": "", "link": "",
         **values}, status_code=status)
