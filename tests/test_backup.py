@@ -114,11 +114,19 @@ def test_the_page_on_keeping_the_site_running(tmp_path, monkeypatch):
     assert "Keeping the site running" not in ta.get("/help").text
     page = admin.get("/help/site").text
     assert "Every semester" in page and "git.example.no" in page and "abc1234" not in page   # no status
+    assert 'href="/help/site"' not in admin.get("/").text                      # header link: site admins
+    assert "No backup yet. Tell the developer" in site_admin.get("/").text
     page = site_admin.get("/help/site").text
     assert "abc1234" in page and "None yet" in page
+    assert 'href="/help/site" class="sitetab on"' in page                      # its header tab is lit
+    assert 'href="/help/site" class="sitetab"' in site_admin.get("/").text
     backup.run(data, tmp_path / "backup")
     assert "OK" in site_admin.get("/help/site").text
+    home = site_admin.get("/").text                                             # the home page's card
+    assert "sitecard" in home and "Needs a look" not in home and "abc1234" in home
+    assert "sitecard" not in admin.get("/").text and "sitecard" not in ta.get("/").text
     old = backup.last_status(data)
     old["at"] = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
     (data / backup.STATUS).write_text(__import__("json").dumps(old))
     assert "Too old" in site_admin.get("/help/site").text
+    assert "Backups have stopped" in site_admin.get("/").text

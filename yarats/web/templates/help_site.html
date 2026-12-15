@@ -15,12 +15,12 @@
   <tr><th>Last backup</th><td>
     {% if not b %}<span class="badge warn">None yet</span> Backups are not set up on this server.
     {% elif not b.ok %}<span class="badge warn">Failed</span> {{ b.at|localtime }}: {{ b.error }}
-    {% elif state.backup_hours > 26 %}<span class="badge warn">Too old</span> {{ b.at|localtime }}: backups
+    {% elif state.backup_hours > state.stale_hours %}<span class="badge warn">Too old</span> {{ b.at|localtime }}: backups
       have stopped.
     {% else %}<span class="badge ok">OK</span> {{ b.at|localtime }} ({{ b.snapshots }} copies of the database kept)
     {% endif %}</td></tr>
   <tr><th>Disk</th><td>{% set gb = 1000 ** 3 %}{{ '%.1f'|format(state.free / gb) }} GB free of
-    {{ '%.1f'|format(state.total / gb) }} GB{% if state.free < 5 * gb %} <span class="badge warn">Low</span>{% endif %}</td></tr>
+    {{ '%.1f'|format(state.total / gb) }} GB{% if state.low_disk %} <span class="badge warn">Low</span>{% endif %}</td></tr>
   <tr><th>Database</th><td>{{ '%.1f'|format(state.db / 1000 ** 2) }} MB</td></tr>
 </table>
 <p class="fine">A failed or old backup, or a disk with less than 5 GB free, is something to tell the developer about
@@ -29,7 +29,7 @@
 
 <h2>Who does what</h2>
 <table>
-  <tr><th>Site admins</th><td>Give course admins their accounts, check the status at the top of this page (only site admins see it) now and then, and go through
+  <tr><th>Site admins</th><td>Give course admins their accounts, check the status at the top of this page (only site admins see it, and in brief on their home page) now and then, and go through
     the lists below. Ideally two people, so that one can be away.</td></tr>
   <tr><th>IT</th><td>The server itself: its operating system, network, firewall and address.</td></tr>
   <tr><th>A developer</th><td>Updates to the site and changes to what it does. This doesn't need to be the person who

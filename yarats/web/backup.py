@@ -16,7 +16,8 @@ A backup is two things in the backup folder:
 Old snapshots are thinned out (prune): every one from the last 48 hours, then the
 newest of each day for 30 days, then the newest of each week for 26 weeks. Each run
 writes backup_status.json in the data folder (when, whether it went well, which
-snapshot), which the site's page on keeping it running shows to site admins.
+snapshot), which the site's page on keeping it running shows to site admins
+(site_status, also in brief on their home page).
 
 With --every N the backup runs every N minutes until stopped (the Docker Compose
 service `backup` does this). Restore puts a snapshot back (the newest unless
@@ -28,6 +29,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import shutil
 import sqlite3
 import time
@@ -180,6 +182,34 @@ def last_status(data: Path) -> dict | None:
         return json.loads((data / STATUS).read_text())
     except (OSError, ValueError):
         return None
+
+
+LOW_DISK = 5 * 1000 ** 3              # bytes free below which the disk is called low
+STALE_HOURS = 26                      # a last backup older than this means backups stopped
+
+
+def site_status(data: Path) -> dict:
+    """What site admins see of the site's health (on /help/site, and in brief on the home
+    page): version, last backup and its age, disk, database size, and `problems`, a short
+    phrase for each thing to tell the developer about (empty when all is well)."""
+    disk = shutil.disk_usage(data)
+    db = data / "yarats.db"
+    backup = last_status(data)
+    hours = ((_now() - datetime.fromisoformat(backup["at"])).total_seconds() / 3600
+             if backup else None)
+    problems = []
+    if not backup:
+        problems.append("no backup yet")
+    elif not backup.get("ok"):
+        problems.append("the last backup failed")
+    elif hours > STALE_HOURS:
+        problems.append("backups have stopped")
+    if disk.free < LOW_DISK:
+        problems.append("the disk is nearly full")
+    return {"version": os.environ.get("YARATS_VERSION") or "not set (a copy run by hand)",
+            "backup": backup, "backup_hours": hours, "free": disk.free, "total": disk.total,
+            "low_disk": disk.free < LOW_DISK, "stale_hours": STALE_HOURS,
+            "db": db.stat().st_size if db.exists() else 0, "problems": problems}
 
 
 def loop(data: Path, dest: Path, minutes: float) -> None:

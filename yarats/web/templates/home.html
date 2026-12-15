@@ -22,6 +22,21 @@
   endif %}
 </div>{% endif %}
 
+{% if site %}{% set b = site.backup %}
+<section class="card sitecard{{ ' warn' if site.problems }}" aria-labelledby="sitecard-h">
+  <span class="ctile small" aria-hidden="true"><i class="fa-solid fa-server"></i></span>
+  <div class="grow">
+    <h2 id="sitecard-h">The site
+      {% if site.problems %}<span class="badge warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>Needs a look</span>
+      {% else %}<span class="badge ok"><i class="fa-solid fa-check" aria-hidden="true"></i>OK</span>{% endif %}</h2>
+    {% if site.problems %}<p>{{ (site.problems|join(', '))|capitalize }}. Tell the developer this week.</p>{% endif %}
+    <p class="meta">{% if b %}Last backup {{ b.at|localtime }}{% else %}No backups{% endif %}
+      · {{ '%.1f'|format(site.free / 1000 ** 3) }} GB free · version <code>{{ site.version }}</code></p>
+  </div>
+  <a class="btn" href="/help/site"><i class="fa-solid fa-book" aria-hidden="true"></i>Keeping the site running</a>
+</section>
+{% endif %}
+
 {% if can_create %}
 {% set f = form or {} %}
 <form class="card newcourse" id="newcourse" method="post" action="/admin/courses" {{ '' if form else 'hidden' }}>
