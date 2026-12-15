@@ -135,7 +135,7 @@ The site (`yarats/web/`):
 | `trat.py` | the tRAT in the site: cards, scratching, timer/expire, students' tRAT scores |
 | `results.py` | the scores table (weights, best n, readiness) |
 | `stats.py` | a RAT's question results: live from finished sheets (`Sheets` rows' decoded `option`), or from the snapshot in `rats.results` once archived; `answer_matrix` (staff CSV) |
-| `courses.py` | course icons, ending (archive/delete after a day), the home page's cards, `local_time`; roster previews (`pending_roster`, `sweep_rosters` on the same timer) |
+| `courses.py` | course icons, ending (archive/delete after a day), the home page's cards, the new course's setup checklist (`setup`), `local_time`; roster previews (`pending_roster`, `sweep_rosters` on the same timer) |
 | `media.py` | image files on disk |
 | `backup.py` | snapshot (SQLite online backup), mirror, prune, status, restore |
 | `views.py` | `page()`, `back()`, `flash()`/`take_flash()` (a message for the next page, in the session), `csv_download()` (every CSV the site gives: cells a spreadsheet would run get a `'`), `public_url()`, the home page |

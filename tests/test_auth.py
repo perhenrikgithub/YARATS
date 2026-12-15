@@ -219,7 +219,7 @@ def test_course_admins_create_and_archive_but_not_delete(site):
     assert 'action="/admin/courses"' in home and "admin_email" not in home and "You become its admin" in home
     r = admin.post("/admin/courses", data={"code": "TTM4200", "semester": "2027V",
                                           "admin_email": "someone@example.com"})
-    assert "You are its admin" in r.text
+    assert "Set up the course" in r.text                                # on the new course's page
     assert store.roles(me)["ttm4200-2027v"] == "admin" and store.user_by_email("someone@example.com") is None
     assert admin.post("/courses/ttm4200-2027v/archive", follow_redirects=False).status_code == 303
     assert admin.post("/courses/test/delete").status_code in (403, 404)

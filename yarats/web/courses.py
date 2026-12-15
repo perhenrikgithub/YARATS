@@ -1,5 +1,6 @@
 """Courses: their icons, how a course ends (archived or deleted, a day after
-asking), and what the home page says about each.
+asking), what the home page says about each, and the checklist that leads a new
+course's admins through setting it up (Courses.setup).
 
 A course ends in one of two ways, both asked for and then carried out END_AFTER
 later, so a mistake can be undone (*Keep the course*) by a site admin or the
@@ -155,6 +156,32 @@ class Courses:
         return {"course": course, "icon": icon_of(course), "rats": rats, "students": students,
                 "closed": sum(v.state == "closed" for v in views), "all_rats": len(views),
                 "ending": ending(course)}
+
+    def setup(self, course_id: str) -> list[dict] | None:
+        """The steps of setting up a new course, for its admins' course page: the roster
+        (needed for sheets), TAs (optional) and the first RAT. None once the course has a
+        roster and a RAT: it is set up, and TAs can still be added under Staff."""
+        students = [e for e in self.store.enrollments(course_id).values() if e["active"]]
+        tas = sum(1 for s in self.store.staff(course_id) if s["role"] == "ta")
+        rats = len(self.rats.all(course_id))
+        if students and rats:
+            return None
+        teams = len({e["team"] for e in students if e["team"]})
+        steps = [
+            {"key": "roster", "title": "Add the roster", "done": bool(students),
+             "detail": (f"{len(students)} student{'s' if len(students) != 1 else ''} in {teams} "
+                        f"team{'s' if teams != 1 else ''}") if students
+             else "Required. The students and their teams, from Canvas."},
+            {"key": "staff", "title": "Add TAs", "done": bool(tas),
+             "detail": f"{tas} TA{'s' if tas != 1 else ''}" if tas
+             else "Optional. They print, scan and review sheets."},
+            {"key": "rat", "title": "Make the first RAT", "done": bool(rats),
+             "detail": "Write it in the editor, copy it or import it."},
+        ]
+        current = next((s for s in steps if not s["done"] and s["key"] != "staff"), None)
+        for s in steps:
+            s["state"] = "done" if s["done"] else "current" if s is current else "todo"
+        return steps
 
 
 def ending(course: Row) -> dict | None:

@@ -291,6 +291,12 @@ writing JSON files.
   *Keeping the site running* for admins (status for site admins: version, last backup,
   disk), and context for AI coding agents (`AGENTS.md`, `docs/agents/`), with the
   workflows in the README.
+- **Setting up a new course** (2026-12-15): a course admin who creates a course goes
+  straight to its page; there, until the course has a roster and a RAT, its admins see
+  *Set up the course*, three steps with links: add the roster (needed for sheets), add
+  TAs (optional, never the current step) and make the first RAT. Computed from the
+  data (`courses.Courses.setup`), so nothing is stored and nothing needs dismissing. A
+  course card on the home page with no roster says so, with a link for its admins.
 - **A security review and its fixes** (2026-12-06): sign-in limited to four argon2
   checks at once (each takes 64 MiB) and counted before the check; sessions end on
   signing out and on a new password (on every device: `users.session_gen`) and 12

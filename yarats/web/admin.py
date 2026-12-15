@@ -7,7 +7,8 @@
                               confirm (teams change, new students join, others leave)
     /rats/<id>/build          build the RAT's sheets (all, or only students without one)
     /admin/courses            create a course (the form is on the home page): a course admin
-                              becomes its admin; a site admin may name its first admin
+                              becomes its admin and goes to its page, where a checklist leads
+                              them through setting it up; a site admin may name its first admin
     /courses/<id>/archive     archive a course a day from now (its admins): RATs kept,
                               students' data deleted, its TAs taken off it
     /courses/<id>/delete      delete a course a day from now (site admins); /keep undoes either
@@ -271,21 +272,25 @@ def create_course(request: Request, code: str = Form(""), semester: str = Form("
         return home_page(request, 409, form=form, error=f"{code} {semester} exists already.")
     c.store.add_course(cid, code, semester, name.strip(), icon=icon if icon in ICONS else DEFAULT_ICON,
                        user=me["id"])
-    link, note = "", f"{code} {semester} is created."
-    email = admin_email.strip().lower() if me["site_admin"] else me["email"]
-    if not me["site_admin"]:
+    if not me["site_admin"]:                        # its admin: straight to the course, to set it up
         c.store.set_role(cid, me["id"], "admin", by=me["id"])
-        note += " You are its admin."
-    elif email:
+        return RedirectResponse(f"/courses/{cid}", status_code=303)
+    link, note = "", f"{code} {semester} is created."
+    email = admin_email.strip().lower()
+    if email:
         person = c.store.user_by_email(email)
         if person is None:
             uid = c.store.add_user(email, tidy_name(admin_name) or email, by=me["id"])
             link = str(request.base_url).rstrip("/") + new_invite(c.store, uid, me["id"])
-            note += f" Send {tidy_name(admin_name) or email} this link to set a password (valid 7 days):"
+            note += f" {tidy_name(admin_name) or email} is its admin."
         else:
             uid = person["id"]
             note += f" {person['name']} is its admin."
         c.store.set_role(cid, uid, "admin", by=me["id"])
+    note = note.rstrip(":") + (" Its page leads them through adding the roster and the TAs." if email else
+                               " Its page leads you through adding the roster and the TAs.")
+    if link:
+        note += " Send them this link to set a password (valid 7 days):"
     return home_page(request, link=link, note=note)
 
 

@@ -83,6 +83,8 @@
     </header>
     {% if card.ending %}<p class="doomnote {{ card.ending.action }}"><i class="fa-solid fa-{{ 'box-archive' if card.ending.action == 'archive' else 'trash-can' }}"
         aria-hidden="true"></i>Will be {{ card.ending.verb }} {{ card.ending.when }}</p>{% endif %}
+    {% if not card.students %}<p class="meta norats setupnote">No roster yet.{% if roles.get(co.id, 'admin') == 'admin' %}
+      <a href="/courses/{{ co.id }}/students">Add the roster</a> to set up the course.{% endif %}</p>{% endif %}
     {% if card.rats %}
     <ul class="ratlines">
       {% for r in card.rats[:3] %}
@@ -101,7 +103,7 @@
       {% endfor %}
       {% if card.rats|length > 3 %}<li class="more">and {{ card.rats|length - 3 }} more</li>{% endif %}
     </ul>
-    {% else %}
+    {% elif card.students %}
     <p class="meta norats">No open RATs.</p>
     {% endif %}
     <footer class="meta">
