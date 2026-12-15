@@ -13,6 +13,8 @@ lists, `rat.irat.questions` and `rat.trat.questions` (null when it is the iRAT's
     rescore / impact     adjusting a question's scoring after the sheets are built
     log_fixes            the change log of text fixed after the sheets are built
     images_dir           data/images/<rat id>/, the questions' images
+    in_use / confirm_words / confirmed   whether a RAT's built sheets can still be thrown
+                         away, and what an admin types to confirm it once they were downloaded
 
 No routes here (editor.py and mdfiles.py are the routes). Errors are DocError, which
 the routes turn into 422 or 409.
@@ -255,6 +257,26 @@ def other_numbers(c: Context, course_id: str, rat_id: str) -> dict[int, str]:
             if n:
                 out[n] = r["title"]
     return out
+
+
+def in_use(c: Context, rat_id: str) -> bool:
+    """A sheet of the RAT is scanned, marked by hand or scratched: its built sheets stay."""
+    return (c.store.rat_has_answers(rat_id) or bool(c.store.no_sheet(rat_id))
+            or c.store.has_scratches(rat_id))
+
+
+def confirm_words(row: Row) -> str:
+    """What an admin types to confirm throwing away a RAT's downloaded sheets: "RAT 4"
+    (or its title, without a number)."""
+    number = row["number"] or split_title(row["title"])[0]
+    return f"RAT {number}" if number else row["title"]
+
+
+def confirmed(row: Row, typed: str) -> bool:
+    """Whether `typed` is confirm_words, give or take case and spaces."""
+    def tidy(t: str) -> str:
+        return " ".join(t.split()).casefold()
+    return bool(typed.strip()) and tidy(typed) == tidy(confirm_words(row))
 
 
 def rat_problems(c: Context, rat_id: str) -> list[dict]:

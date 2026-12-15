@@ -1,5 +1,9 @@
 # Making RATs in the site: plan
 
+> **2026-12-15:** a RAT with built sheets can be deleted too, a day after asking
+> (courses.py; *Keep the RAT* undoes it), and once its sheets were downloaded, deleting
+> it or going back to draft asks for its number to be typed.
+>
 > **Status 2026-11-27: done**, all eight steps below. Changed on the way: images
 > always fill the column (no sizes), questions can't be moved (every sheet is
 > shuffled anyway), and Markdown import came with its own syntax rather than the

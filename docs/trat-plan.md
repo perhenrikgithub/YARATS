@@ -169,7 +169,10 @@ Other than planned:
   its PDF is downloaded; the page says who downloaded it, and when (removed with the
   course's data when it is archived).
 - **Undoing a build**: until a sheet is scanned, marked or scratched, a RAT can go back
-  to draft or be deleted from its page, closed or not.
+  to draft or be deleted from its page, closed or not. Since 2026-12-15 deleting it
+  happens a day after asking (*Keep the RAT* undoes it; scanning meanwhile keeps it),
+  and once its PDF was downloaded both ask for "RAT 4" to be typed (courses.py,
+  editor.py).
 - **Scores**: a column is in the CSV once it is ready (every iRAT sheet finished; the
   tRAT closed or cancelled) and not left out by hand; the table greys out the others
   with why.

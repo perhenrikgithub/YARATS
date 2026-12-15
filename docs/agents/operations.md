@@ -107,6 +107,11 @@ address, `FORWARDED_ALLOW_IPS` (compose.yaml) isn't in effect, or another proxy 
 front of Caddy. Fix the proxy chain, then restart the app (limits are in memory and
 clear on restart).
 
+**The database and the backups are both gone.** The iRAT scores can still be had from
+the paper sheets: deploy.md's *the recovery key* (`python -m yarats.recover`, with the
+site admins' copy of `qr_keys.json`). Rotating the key (`yarats-web qr-key --rotate`)
+only with the human's say-so; tell them to download the recovery key again after.
+
 **A site admin is locked out.** `docker compose run --rm --no-deps app yarats-web --data /data
 adduser <their email>` sets a new password (asked for interactively), for an existing
 account too. Only with the human's say-so, for the person in question.

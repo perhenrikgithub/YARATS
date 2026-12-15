@@ -18,6 +18,21 @@
   <a class="btn" href="/rats/{{ view.id }}/results"><i class="fa-solid fa-chart-column" aria-hidden="true"></i>Results</a>
   <a class="btn" href="/rats/{{ view.id }}/edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>{{ 'Questions and scoring' if role == 'admin' else 'The questions' }}</a></div></div>
 {% include "_steps.html" %}
+{% if notice %}<div class="card ok">{{ notice }}</div>{% endif %}
+{% if view.row.delete_at %}<div class="card error deleting">
+  <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+  <div><b>{{ rat.title }} will be deleted {{ view.row.delete_at|localtime }}.</b>
+    <p class="meta">Its questions and its built sheets{{ ' and team sheets' if trat.has }} go then, and printed sheets
+      can't be scanned after that. If a sheet is scanned or the tRAT is used before then, the RAT is kept.</p>
+    {% set pdf = builds|selectattr("state", "equalto", "done")|first %}
+    <p class="meta">Download what you need before {{ view.row.delete_at|localtime }}:
+      {% if pdf %}<a href="/builds/{{ pdf.id }}/sheets.pdf" download>the sheets (PDF)</a>, {% endif %}<a
+      href="/rats/{{ rat.id }}/export.csv" download>this RAT's scores (CSV)</a>, <a
+      href="/rats/{{ rat.id }}/markdown" download>its questions (Markdown)</a> or <a
+      href="/courses/{{ course.id }}/scores">the course's scores</a>.</p></div>
+  {% if role == "admin" %}<form method="post" action="/rats/{{ rat.id }}/keep"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn" type="submit"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>Keep the RAT</button></form>{% endif %}
+</div>{% endif %}
 {% if scoring.stale_csv %}<div class="card alert"><b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
   The scores changed {{ scoring.changed|localtime }}, after they were downloaded for Canvas.</b>
   <p class="meta">Download them again: <a href="/courses/{{ course.id }}/scores">the course's scores</a>.</p></div>{% endif %}
@@ -167,18 +182,13 @@
       scan images are deleted. Keep the paper sheets until the semester is over.</p>
   </div>
   {% endif %}
-  {% if role == "admin" and discardable %}
+  {% if role == "admin" and discardable and not view.row.delete_at %}
   <div class="foot undo">
     <p class="meta">Nothing of this RAT is scanned, marked or scratched yet, so it can still go back:</p>
-    <form method="post" action="/rats/{{ rat.id }}/unlock"
-          onsubmit="return confirm('Back to draft? The built sheets are thrown away: printed ones stop working. You can change the questions and build again.')">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="btn small" type="submit"><i class="fa-solid fa-unlock" aria-hidden="true"></i>Back to draft</button></form>
-    <form method="post" action="/rats/{{ rat.id }}/delete"
-          onsubmit="return confirm('Delete this RAT? Its questions, its built sheets{{ ' and team sheets' if trat.has }} and who downloaded them are deleted, and printed sheets stop working. This is forever: it can\'t be undone.') && confirm('Are you sure? The RAT is deleted forever.')">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="btn small danger" type="submit"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete this RAT</button></form>
+    <button class="btn small" type="button" data-dialog="unlock-rat"><i class="fa-solid fa-unlock" aria-hidden="true"></i>Back to draft</button>
+    <button class="btn small danger" type="button" data-dialog="delete-rat"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete this RAT</button>
   </div>
+  {% include "_discard_rat.html" %}
   {% endif %}
 </section>
 {% endif %}

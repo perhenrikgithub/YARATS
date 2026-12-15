@@ -28,7 +28,9 @@ Tables
                   tRAT's time limit, counted from `trat_opened_at`, and
                   `trat_autoclose`: it closes by itself then; `results`: once the
                   course is archived, how many chose each option of each iRAT question
-                  (web/stats.py snapshot), kept when the sheets and answers go
+                  (web/stats.py snapshot), kept when the sheets and answers go; `delete_at`:
+                  an admin asked for the RAT (built sheets) to be deleted, which happens
+                  then, a day after asking, unless kept (courses.py)
     builds        each time a RAT's sheets were built: layout, PDF file (the students'
                   sheets, then the team sheets), state
     downloads     who downloaded a build's PDF, and when (a RAT counts as printed once
@@ -194,6 +196,7 @@ class Rat(Base):
     scores_changed = Column(String)                       # a question's scoring was adjusted at
     exported = Column(String)                             # the scores CSV was last downloaded at
     results = Column(Text)                                # archived: how the class answered (JSON, stats.py)
+    delete_at = Column(String)                            # to be deleted then (UTC), unless kept
 
 
 class RatChange(Base):

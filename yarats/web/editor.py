@@ -19,11 +19,16 @@
                                   (more options give the point, or it doesn't count),
                                   with a reason; dry_run says what it would change
     POST /rats/<id>/unlock        back to draft: throw the built sheets away (nothing
-                                  scanned, marked or scratched yet), also of a closed RAT
+                                  scanned, marked or scratched yet), also of a closed RAT.
+                                  Once the sheets were downloaded, `confirm` must be the
+                                  RAT's "RAT 4" (they may be printed and handed out)
     POST /api/rats/<id>/images    upload an image (PNG or JPG; a PDF becomes a PNG) for a question
     GET  /rats/<id>/images/<name> an image, for the course's staff
-    POST /rats/<id>/delete        delete a RAT: a draft, or one whose sheets nobody has
-                                  answered (its sheets are thrown away first)
+    POST /rats/<id>/delete        delete a RAT: a draft at once; one whose sheets nobody has
+                                  answered a day from now (courses.py: then its sheets are
+                                  thrown away). Once they were downloaded, `confirm` must be
+                                  the RAT's "RAT 4", as for unlock
+    POST /rats/<id>/keep          undo that, before the day is over
 
 A RAT stays one `yarats/rat-v1` document in rats.data; the editor works on a
 simpler shape that is turned into that document on every save (ratdoc.py: the shape,
@@ -44,6 +49,7 @@ from ..ratfile import MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS
 from ..ratmd import title_of
 from .auth import csrf_protect, require_user, role_in
 from .context import Context, ctx
+from .courses import local_time
 from .db import now
 from .ratdoc import (
     IMAGE,
@@ -51,6 +57,8 @@ from .ratdoc import (
     DocError,
     RatIn,
     apply,
+    confirm_words,
+    confirmed,
     copy_sources,
     create_draft,
     describe,
@@ -59,6 +67,7 @@ from .ratdoc import (
     image_url,
     images_dir,
     impact,
+    in_use,
     log_fixes,
     other_numbers,
     pdf_to_png,
@@ -67,7 +76,7 @@ from .ratdoc import (
     shape,
 )
 from .store import Row
-from .views import public_url
+from .views import back, flash, public_url
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 
@@ -232,13 +241,24 @@ def scoring(request: Request, rat_id: str, body: ScoringIn):
     return {"ok": True, "impact": effect, "doc": _full_doc(c, request, c.store.rat(rat_id))}
 
 
+def _check_downloaded(c: Context, row: Row, typed: str) -> None:
+    """Sheets that were downloaded may be printed and handed out: throwing them away
+    needs the RAT's name typed (confirm_words), else 422."""
+    if c.store.downloads(row["id"]) and not confirmed(row, typed):
+        raise HTTPException(422, f"The sheets were downloaded, so they may be printed and handed out. Type "
+                                 f"{confirm_words(row)} to confirm that printed sheets are to be thrown away")
+
+
 @router.post("/rats/{rat_id}/unlock")
-def unlock(request: Request, rat_id: str):
+def unlock(request: Request, rat_id: str, confirm: str = Form("")):
     """Throw away built sheets nobody has answered, to change the questions again."""
     c = ctx(request)
     view = c.rat_for(request, rat_id, need="admin")
     if view.state not in ("printed", "closed"):
         raise HTTPException(409, "Only a RAT with built sheets can go back to draft")
+    if view.row["delete_at"]:
+        raise HTTPException(409, "This RAT is to be deleted: keep it first")
+    _check_downloaded(c, view.row, confirm)
     try:
         build_ids = c.store.discard_sheets(rat_id)
     except ValueError:
@@ -308,21 +328,34 @@ def preview_pdf(request: Request, rat_id: str):
 
 
 @router.post("/rats/{rat_id}/delete")
-def delete_rat(request: Request, rat_id: str):
-    """Delete a draft, or a RAT whose built sheets nobody has answered, marked or
-    scratched (they are thrown away first)."""
+def delete_rat(request: Request, rat_id: str, confirm: str = Form("")):
+    """Delete a draft now; a RAT whose built sheets nobody has answered, marked or
+    scratched a day from now (courses.Courses.delete_rat_later): until then printed
+    sheets still scan, and *Keep the RAT* undoes it."""
     c = ctx(request)
     view = c.rat_for(request, rat_id, need="admin")
+    user = require_user(request)
     if view.state not in ("draft", "printed", "closed"):
         raise HTTPException(409, "This RAT can't be deleted")
-    builds = []
-    if view.state != "draft":
-        try:
-            builds = c.store.discard_sheets(rat_id)
-        except ValueError:
-            raise HTTPException(409, "Sheets of this RAT are scanned, marked or scratched, "
-                                     "so it stays") from None
-    for build_id in builds + c.store.delete_rat(rat_id, require_user(request)["id"]):
-        shutil.rmtree(c.builds.folder / str(build_id), ignore_errors=True)
-    shutil.rmtree(images_dir(c, rat_id), ignore_errors=True)
-    return RedirectResponse(f"/courses/{view.course_id}", status_code=303)
+    if view.row["delete_at"]:
+        raise HTTPException(409, "This RAT is to be deleted already")
+    if view.state == "draft":
+        c.courses.delete_rat(rat_id, user["id"])
+        return RedirectResponse(f"/courses/{view.course_id}", status_code=303)
+    if in_use(c, rat_id):
+        raise HTTPException(409, "Sheets of this RAT are scanned, marked or scratched, so it stays")
+    _check_downloaded(c, view.row, confirm)
+    at = c.courses.delete_rat_later(rat_id, user["id"])
+    flash(request, f"{view.rat.title} will be deleted {local_time(at)}. Until then, Keep the RAT undoes it.")
+    return back(f"/rats/{rat_id}")
+
+
+@router.post("/rats/{rat_id}/keep")
+def keep_rat(request: Request, rat_id: str):
+    """Undo deleting a RAT whose day isn't over."""
+    c = ctx(request)
+    view = c.rat_for(request, rat_id, need="admin")
+    if view.row["delete_at"]:
+        c.courses.keep_rat(rat_id, require_user(request)["id"])
+        flash(request, f"{view.rat.title} is kept.")
+    return back(f"/rats/{rat_id}")

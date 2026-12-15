@@ -79,6 +79,11 @@ class Store:
                     old, new = ("(set)" if old else None), "(changed)"
                 self._audit(c, what, key, f, old, new, user)
 
+    def note(self, what: str, key: str, new: str, user: int | None = None) -> None:
+        """Log something done that changes no table (the recovery key downloaded)."""
+        with self._write() as c:
+            self._audit(c, what, key, None, None, new, user)
+
     def audit(self, what: str | None = None, key: str | None = None) -> list[Row]:
         """The audit log, newest first, with who made each change (`name`)."""
         q = select(AU, US.c.name).outerjoin(US, US.c.id == AU.c.user_id).order_by(AU.c.id.desc())
@@ -423,19 +428,29 @@ class Store:
             c.execute(update(RA).where(RA.c.id == rat_id).values(state="draft", trat_state=None))
             return builds
 
-    def delete_rat(self, rat_id: str, user: int | None = None) -> list[int]:
-        """Remove a RAT that has no sheets (a draft) and its builds; returns the build ids."""
+    def delete_rat(self, rat_id: str, user: int | None = None, note: str = "deleted (a draft)") -> list[int]:
+        """Remove a RAT that has no sheets (a draft, or one whose sheets were just
+        discarded) and its builds; returns the build ids. `note` is what the audit log says."""
         with self._write() as c:
             if c.execute(select(SH.c.sheet_id).where(SH.c.rat_id == rat_id).limit(1)).first():
                 raise ValueError(f"RAT {rat_id} has sheets")
             title = c.execute(select(RA.c.title).where(RA.c.id == rat_id)).scalar()
-            self._audit(c, "rat", rat_id, None, title, "deleted (a draft)", user)
+            self._audit(c, "rat", rat_id, None, title, note, user)
             builds = [r[0] for r in c.execute(select(BU.c.id).where(BU.c.rat_id == rat_id))]
             c.execute(delete(DL).where(DL.c.build_id.in_(builds)))
             c.execute(delete(BU).where(BU.c.rat_id == rat_id))
             c.execute(delete(RC).where(RC.c.rat_id == rat_id))
             c.execute(delete(RA).where(RA.c.id == rat_id))
             return builds
+
+    def set_rat_delete(self, rat_id: str, at: str | None, user: int | None = None) -> None:
+        """Ask for a RAT to be deleted at `at` (UTC, ISO), or (None) keep it; logged."""
+        with self._write() as c:
+            self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id, {"delete_at": at}, user)
+
+    def rats_due(self) -> list[Row]:
+        """RATs whose deletion time has come."""
+        return self._all(select(RA).where(RA.c.delete_at.is_not(None), RA.c.delete_at <= now()))
 
     def set_rat_state(self, rat_id: str, state: str, user: int | None = None) -> None:
         with self._write() as c:

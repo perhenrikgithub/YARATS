@@ -9,8 +9,9 @@ A backup is two things in the backup folder:
                                  while the site runs), checked (integrity_check), gzipped
     files/                       a mirror of the files: scans/ (the page images), uploads/
                                  (the scanned PDFs), images/ (the questions' images),
-                                 builds/ (the printed sheets; not the previews) and
-                                 secret_key. Files that are gone from the data folder
+                                 builds/ (the printed sheets; not the previews),
+                                 secret_key and qr_keys.json (the keys of the sheets'
+                                 QR codes: qrkey.py). Files that are gone from the data folder
                                  (a course was ended) go from the mirror too.
 
 Old snapshots are thinned out (prune): every one from the last 48 hours, then the
@@ -35,6 +36,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 FOLDERS = ("scans", "uploads", "images", "builds")
+KEYS = ("secret_key", "qr_keys.json")              # single files at the top of the data folder
 SKIP = {("builds", "preview")}                    # the editor's sample sheets: made again on request
 STATUS = "backup_status.json"
 STAMP = "%Y%m%d-%H%M%S"
@@ -110,9 +112,9 @@ def prune(dest: Path, now: datetime | None = None, hours: int = 48, days: int = 
 def _wanted(data: Path) -> dict[Path, Path]:
     """Relative path -> source, for every file that is backed up."""
     out: dict[Path, Path] = {}
-    key = data / "secret_key"
-    if key.is_file():
-        out[Path("secret_key")] = key
+    for name in KEYS:
+        if (data / name).is_file():
+            out[Path(name)] = data / name
     for name in FOLDERS:
         top = data / name
         if not top.is_dir():
@@ -229,7 +231,7 @@ def restore(data: Path, source: Path, name: str | None = None, files: bool = Fal
         if not mirror_dir.is_dir():
             raise FileNotFoundError(f"no files in {mirror_dir}")
         aside = data / f"before-restore-{stamp}"
-        for name_ in [*FOLDERS, "secret_key"]:
+        for name_ in [*FOLDERS, *KEYS]:
             here = data / name_
             if here.exists():
                 aside.mkdir(exist_ok=True)

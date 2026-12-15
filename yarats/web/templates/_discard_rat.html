@@ -1,0 +1,49 @@
+{# The RAT page's "Back to draft" and "Delete this RAT" dialogs (opened by data-dialog="unlock-rat" /
+   "delete-rat"), for a RAT whose built sheets nobody has scanned, marked or scratched. Once the sheets were
+   downloaded they may be printed and handed out: then the admin types confirm_words (e.g. "RAT 4"), which
+   the server checks too (editor.py). Needs rat, view, trat, downloads, confirm_words. #}
+{% macro printed_warning(id, after) %}
+{% if downloads %}{% set last = downloads[0] %}
+<div class="card alert">
+  <b><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>The sheets were downloaded{% if downloads|length > 1 %}
+    {{ downloads|length }} times{% endif %}: last by {{ last.name or 'someone' }} {{ last.at|localtime }}.</b>
+  <p class="meta">They may be printed, or handed out already. {{ after }} Throw the printed sheets away.</p>
+  <label class="field" for="{{ id }}-confirm">Type <b>{{ confirm_words }}</b> to confirm that the printed sheets
+    are to be thrown away</label>
+  <input id="{{ id }}-confirm" name="confirm" required autocomplete="off" spellcheck="false">
+</div>
+{% endif %}
+{% endmacro %}
+
+<dialog id="unlock-rat" class="confirm" aria-labelledby="unlock-rat-title">
+  <form method="post" action="/rats/{{ rat.id }}/unlock">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h2 id="unlock-rat-title"><i class="fa-solid fa-unlock" aria-hidden="true"></i>Back to draft?</h2>
+    <p>The {{ view.key.sheets|length }} built sheet{{ 's' if view.key.sheets|length != 1 }}{{ ' and the team sheets' if trat.has }}
+      are thrown away, with their sheet ids. You can change the questions, then build and print new sheets.</p>
+    {{ printed_warning("unlock-rat", "Once they are thrown away, they can't be scanned: their QR codes belong to no sheet any more.") }}
+    <p><b>This happens at once.</b></p>
+    <div class="actions end">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn primary" type="submit"><i class="fa-solid fa-unlock" aria-hidden="true"></i>Back to draft</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="delete-rat" class="confirm" aria-labelledby="delete-rat-title">
+  <form method="post" action="/rats/{{ rat.id }}/delete">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h2 id="delete-rat-title"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>Delete
+      {{ rat.title }}?</h2>
+    <p>Its questions, its {{ view.key.sheets|length }} built sheet{{ 's' if view.key.sheets|length != 1 }}{{ ', the team sheets' if trat.has }}
+      and who downloaded them are deleted.</p>
+    {{ printed_warning("delete-rat", "Once the RAT is deleted, they can't be scanned.") }}
+    <p><b>Nothing is deleted right away.</b> The RAT goes in 24 hours. Until then its sheets still scan, and
+      <i>Keep the RAT</i> on this page undoes it.</p>
+    <div class="actions end">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn bad" type="submit"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Delete in 24
+        hours</button>
+    </div>
+  </form>
+</dialog>

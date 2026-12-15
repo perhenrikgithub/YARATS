@@ -35,19 +35,20 @@ def test_a_backup_while_the_site_runs(tmp_path):
     app, data = _site(tmp_path)
     dest = tmp_path / "backup"
     s = backup.run(data, dest, T0)
-    assert s["ok"] and s["snapshot"] == "yarats-20270301-120000.db.gz" and s["files"]["copied"] == 5
+    assert s["ok"] and s["snapshot"] == "yarats-20270301-120000.db.gz" and s["files"]["copied"] == 6
     assert backup.last_status(data)["snapshot"] == s["snapshot"]
     raw = tmp_path / "copy.db"
     raw.write_bytes(gzip.decompress((dest / "db" / s["snapshot"]).read_bytes()))
     names = sqlite3.connect(raw).execute("select name from students").fetchall()
     assert names == [("Kari Nordmann",)]                                        # the data is in it
     files = sorted(str(p.relative_to(dest / "files")) for p in (dest / "files").rglob("*") if p.is_file())
-    assert files == ["builds/3/sheets.pdf", "images/r1/fig.png", "scans/a.jpg", "secret_key", "uploads/1.pdf"]
+    assert files == ["builds/3/sheets.pdf", "images/r1/fig.png", "qr_keys.json", "scans/a.jpg", "secret_key",
+                     "uploads/1.pdf"]                          # qr_keys.json: the keys of the sheets' QRs
 
     (data / "scans" / "a.jpg").unlink()                                          # a course was ended
     (data / "scans" / "b.jpg").write_bytes(b"new")
     s = backup.run(data, dest, T0 + timedelta(hours=1))
-    assert s["files"] == {"copied": 1, "removed": 1, "files": 5}
+    assert s["files"] == {"copied": 1, "removed": 1, "files": 6}
     assert not (dest / "files" / "scans" / "a.jpg").exists() and (dest / "files" / "scans" / "b.jpg").exists()
 
 

@@ -117,7 +117,8 @@ def test_rights_and_locks(site):
 
     gone = new_rat(c)
     assert c.post(f"/rats/{gone}/delete", follow_redirects=False).status_code == 303
-    assert store.rat(gone) is None
+    assert store.rat(gone) is None                                       # a draft goes at once
+    assert store.audit("rat", gone)[0]["new"] == "deleted (a draft)"
 
 
 @pytest.mark.skipif(not shutil.which("pdflatex"), reason="pdflatex not installed")
@@ -141,7 +142,71 @@ def test_written_in_the_editor_then_built(site):
     more = filled(built, 4)                                           # a question more: not on the sheets
     assert c.put(f"/api/rats/{rat_id}", json=more).status_code == 409
     assert c.post(f"/rats/{rat_id}/delete", follow_redirects=False).status_code == 303   # nothing scanned yet
-    assert store.rat(rat_id) is None and store.builds(rat_id) == []
+    assert store.rat(rat_id)["delete_at"]                             # deleted a day from now
+
+
+@pytest.mark.skipif(not shutil.which("pdflatex"), reason="pdflatex not installed")
+def test_a_printed_rat_is_deleted_a_day_after_asking_unless_kept(site):
+    c, store, app = site["admin"], site["store"], site["app"]
+    courses = app.state.yarats.courses
+    store.save_students(COURSE, [Student("s1", "Kari Nordmann", "kari", "1"),
+                                 Student("s2", "Ola Ås", "ola", "2")])
+    rat_id = new_rat(c)
+    c.put(f"/api/rats/{rat_id}", json=filled(c.get(f"/api/rats/{rat_id}").json(), 2))
+    c.post(f"/rats/{rat_id}/build")
+    build = store.builds(rat_id)[0]["id"]
+    assert app.state.yarats.builds.wait(build) == "done"
+    folder = app.state.yarats.builds.folder / str(build)
+    page = c.get(f"/rats/{rat_id}").text
+    assert 'data-dialog="delete-rat"' in page and "Delete in 24" in page and "Type <b>" not in page
+
+    r = c.post(f"/rats/{rat_id}/delete", follow_redirects=False)        # not downloaded: no word to type
+    assert r.status_code == 303 and r.headers["location"] == f"/rats/{rat_id}"
+    assert store.rat(rat_id)["delete_at"] and folder.is_dir()            # nothing gone yet
+    page = c.get(f"/rats/{rat_id}").text
+    assert "will be deleted" in page and "Keep the RAT" in page and 'data-dialog="delete-rat"' not in page
+    assert "Deleted " in c.get(f"/courses/{COURSE}").text                # the course page's badge
+    assert "Download what you need before" in page and f"/builds/{build}/sheets.pdf" in page
+    for url in (f"/builds/{build}/sheets.pdf", f"/rats/{rat_id}/export.csv", f"/rats/{rat_id}/results.csv",
+                f"/rats/{rat_id}/answers.csv", f"/rats/{rat_id}/markdown", f"/courses/{COURSE}/rats.zip",
+                f"/courses/{COURSE}/scores.csv", f"/rats/{rat_id}/results", f"/rats/{rat_id}/edit"):
+        assert c.get(url).status_code == 200, url                        # everything can still be downloaded
+    assert c.post(f"/rats/{rat_id}/build").status_code == 409
+    assert c.post(f"/rats/{rat_id}/unlock").status_code == 409
+    assert c.post(f"/rats/{rat_id}/delete").status_code == 409
+    ta = TestClient(app)
+    sign_in(ta, "ta@example.com", course=COURSE)
+    assert ta.post(f"/rats/{rat_id}/keep").status_code == 403            # admins only
+    assert "Keep the RAT" not in ta.get(f"/rats/{rat_id}").text
+    c.post(f"/rats/{rat_id}/keep")
+    assert store.rat(rat_id)["delete_at"] is None
+    assert [(a["field"], a["new"] is None) for a in store.audit("rat", rat_id)][:2] == [
+        ("delete_at", True), ("delete_at", False)]                       # asked, then kept: logged
+
+    # downloaded: the sheets may be printed, so the admin types "RAT 1" to throw them away
+    assert c.get(f"/builds/{build}/sheets.pdf").status_code == 200
+    page = c.get(f"/rats/{rat_id}").text
+    assert "Type <b>RAT 1</b>" in page and "The sheets were downloaded" in page
+    for typed in ("", "RAT 2"):
+        r = c.post(f"/rats/{rat_id}/unlock", data={"confirm": typed})
+        assert r.status_code == 422 and "Type RAT 1" in r.text
+        assert c.post(f"/rats/{rat_id}/delete", data={"confirm": typed}).status_code == 422
+    assert store.rat(rat_id)["state"] == "printed" and not store.rat(rat_id)["delete_at"]
+    r = c.post(f"/rats/{rat_id}/delete", data={"confirm": " rat  1 "}, follow_redirects=False)
+    assert r.status_code == 303
+
+    # a day later the timer deletes it, unless a sheet was scanned or marked meanwhile
+    sheet = app.state.yarats.rats.get(rat_id).key.sheets[0].sheet_id
+    store.set_no_sheet(sheet, "absent", 0)
+    store.set_rat_delete(rat_id, "2000-01-01T00:00:00+00:00")
+    assert courses.run_due_rats() == [] and store.rat(rat_id)["delete_at"] is None
+    assert store.audit("rat", rat_id)[0]["new"].startswith("kept: its sheets were scanned")
+    store.clear_no_sheet(sheet)
+    store.set_rat_delete(rat_id, "2000-01-01T00:00:00+00:00")
+    assert courses.run_due_rats() == [rat_id]
+    assert store.rat(rat_id) is None and store.builds(rat_id) == [] and not folder.exists()
+    assert store.audit("rat", rat_id)[0]["new"] == ("deleted a day after asking: its 2 built sheets "
+                                                    "thrown away")
 
 
 @pytest.mark.parametrize("text, latex", [

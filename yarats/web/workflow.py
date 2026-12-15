@@ -75,6 +75,9 @@ def stage(store: Store, view: RatView, states: list[dict] | None = None) -> dict
 
 
 def _headline(current: str | None, view: RatView, building: bool, trat: str | None) -> tuple[str, str, str]:
+    if view.row["delete_at"]:
+        from .courses import local_time  # courses imports this module
+        return f"Deleted {local_time(view.row['delete_at'])}", "warn", "trash-can"
     if current == "questions":
         return "Draft", "muted", "pen"
     if current == "finalize":

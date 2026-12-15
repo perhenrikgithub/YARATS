@@ -12,6 +12,8 @@
                               students' data deleted, its TAs taken off it
     /courses/<id>/delete      delete a course a day from now (site admins); /keep undoes either
     /admin/accounts           every account and its roles (site admins), read-only
+    /admin/recovery-key       (POST) download the recovery key: the keys of the sheets' QR
+                              codes (qrkey.py), to keep off the server (site admins; logged)
 
 An account exists while it works on a course: taken off its last one (removed from
 the staff, or the course archived or deleted), it is deleted, since there is nothing
@@ -35,8 +37,9 @@ import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
+from ..qrkey import KEYRING, keyring
 from ..ratfile import RatFileError, Student, load_roster
 from .auth import (
     ROLES,
@@ -51,6 +54,7 @@ from .auth import (
 )
 from .context import ctx
 from .courses import DEFAULT_ICON, ICONS, pending_roster
+from .db import now
 from .ratdoc import rat_problems
 from .rats import course_slug
 from .sheets import surname_key
@@ -244,6 +248,19 @@ def accounts_page(request: Request):
         "users": users, "roles": roles, "active": "accounts"})
 
 
+@router.post("/admin/recovery-key")
+def recovery_key(request: Request):
+    """The keyring that reads the answer keys in the sheets' QR codes (qrkey.py), as a file
+    to keep off the server. A POST, so another site can't make a browser fetch it; logged."""
+    me = require_site_admin(request)
+    c = ctx(request)
+    ring = keyring(c.data)
+    c.store.note("recovery_key", KEYRING, f"downloaded (keys 1-{ring.newest})", me["id"])
+    return Response(json.dumps(ring.to_dict(), indent=2), media_type="application/json", headers={
+        "Content-Disposition": f'attachment; filename="yarats-recovery-key-{now()[:10]}.json"',
+        "Cache-Control": "no-store"})
+
+
 # ---- courses (admins create and archive; site admins delete) ------------------------
 @router.get("/admin/courses")
 def courses_page(request: Request):
@@ -326,6 +343,8 @@ def build_sheets(request: Request, rat_id: str, missing: int = Form(0)):
     """Build the RAT's sheets: all (no answers yet), or only students without one."""
     c = ctx(request)
     view = c.rat_for(request, rat_id, need="admin")
+    if view.row["delete_at"]:
+        raise HTTPException(409, "This RAT is to be deleted: keep it first")
     if view.state == "draft" and rat_problems(c, view.id):
         raise HTTPException(409, "The RAT has problems to fix first: see its editor")
     try:
