@@ -58,7 +58,9 @@ the code, the code wins: fix this file in the same change.
    question that doesn't count). How the class answered each question: `/rats/<id>/results`
    (`statpages.py`, `web/stats.py` → `yarats/stats.py`), exported for the class by
    `yarats/report` (PowerPoint, Beamer, PNG, CSV/JSON; docs/results-plan.md).
-8. **Close**: images and uploads deleted (`media.py`). End of semester: the course is
+8. **Close**: images and uploads deleted (`media.py`). (Deleting a RAT instead: only
+   while nothing is scanned, marked or scratched, a day after asking; after a download
+   the admin types "RAT 4"; `courses.delete_rat_later`, `editor.py`.) End of semester: the course is
    archived or deleted a day after asking (`courses.py`, a timer every 10 min);
    archiving first keeps each RAT's question results (`stats.snapshot`, no names).
 
@@ -140,7 +142,7 @@ The site (`yarats/web/`):
 | `trat.py` | the tRAT in the site: cards, scratching, timer/expire, students' tRAT scores |
 | `results.py` | the scores table (weights, best n, readiness) |
 | `stats.py` | a RAT's question results: live from finished sheets (`Sheets` rows' decoded `option`), or from the snapshot in `rats.results` once archived; `answer_matrix` (staff CSV) |
-| `courses.py` | course icons, ending (archive/delete after a day), the home page's cards, `local_time`; roster previews (`pending_roster`, `sweep_rosters` on the same timer) |
+| `courses.py` | course icons, ending (archive/delete after a day), deleting a RAT with built sheets a day after asking (`delete_rat_later`, `keep_rat`, `run_due_rats`; a draft at once: `delete_rat`), the home page's cards, `local_time`; roster previews (`pending_roster`, `sweep_rosters` on the same timer) |
 | `media.py` | image files on disk |
 | `backup.py` | snapshot (SQLite online backup), mirror, prune, status, restore |
 | `views.py` | `page()`, `back()`, `flash()`/`take_flash()` (a message for the next page, in the session), `csv_download()` (every CSV the site gives: cells a spreadsheet would run get a `'`), `public_url()`, the home page |
@@ -183,7 +185,7 @@ KaTeX 0.19.1 with mhchem and Font Awesome Free (solid) are vendored; update them
 | `test_scan_roundtrip.py`, `test_pdf_scan.py` | build → fill in → render → read, single images and PDFs (`scan_sim.py` simulates a scanner: blur, noise, skew, rotation) |
 | `test_printer_scans.py`, `test_golden.py` | **real** printer scans of 15 hand-filled sheets (4 pens incl. pencil; strong, faint, ticks, doubles, changed answers): each row must read as `tests/scans/expected.json` says; `golden.json` pins every reading. Instructions to remake: `tests/scans/INSTRUCTIONS.md` |
 | `test_web_pdf.py` | uploading PDFs in the site, review, unreadable pages, duplicates |
-| `test_editor.py` | the editor API, problems, previews (LaTeX errors mapped to questions), copies, rescoring, the allowlist end to end |
+| `test_editor.py` | the editor API, problems, previews (LaTeX errors mapped to questions), copies, rescoring, the allowlist end to end, deleting a RAT (a day later, kept, typed confirmation after a download) |
 | `test_ratmd.py`, `test_legacy.py` | Markdown and legacy formats, import/export in the site |
 | `test_trat*.py` | team sheets, scratching (races, stale, void), opening/closing, timer, scores |
 | `test_stats.py`, `test_results.py` | question results: blanks left out, flags at their boundaries, the page's hover text, no names in exports, every export format, the snapshot kept on archiving |
@@ -207,6 +209,9 @@ Tests make their own sites in `tmp_path` (`create_app(tmp_path / "data")`); copy
   by LaTeX as squares (`qrpath`); LaTeX's `qrcode` package (byte mode only) took 1.3 s a
   sheet at that size. The team sheets still use `qrcode` (a short link, ~0.1 s). A build
   is ~0.4 s per student (300 students: ~2 min on a laptop).
+- A RAT with `delete_at` set works as before until the timer deletes it (scans are read,
+  the tRAT opens); only build and *Back to draft* are refused. If anything of it was
+  scanned, marked or scratched by then, the timer keeps it instead (and logs that).
 - A Y2 QR's blob is case-sensitive base32: split it off (`parse_qr`) before anything
   upper-cases or `normalise`s the text. `scan.read.qr_text` gives the text as read.
 - Losing `qr_keys.json` loses nothing in the site (the database has every key), only the

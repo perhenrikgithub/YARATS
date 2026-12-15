@@ -33,7 +33,7 @@ from .auth import csrf_protect, require_course, require_user, role_in, same_orig
 from .backup import last_status as last_backup
 from .context import Context, ctx
 from .db import now
-from .ratdoc import rat_problems
+from .ratdoc import confirm_words, in_use, rat_problems
 from .rats import RatView
 from .results import course_scores
 from .status import Section, Status
@@ -207,8 +207,9 @@ def rat_page(request: Request, rat_id: str, reviewed: int = 0):
                                     None),
                 trat=c.trat.summary(view), teams=c.builds.teams(view.id) if view.state != "draft" else [],
                 stage=steps, downloads=steps["downloads"],
-                discardable=view.state != "draft" and not c.store.rat_has_answers(view.id)
-                and not c.store.no_sheet(view.id) and not c.store.has_scratches(view.id),
+                discardable=view.state != "draft" and not in_use(c, view.id),
+                confirm_words=confirm_words(view.row),
+                notice=take_flash(request),
                 active=len(c.builds.students(view.id)),
                 missing=len(c.builds.students(view.id, missing=True)) if view.state == "printed" else 0,
                 answered=c.store.rat_has_answers(view.id),

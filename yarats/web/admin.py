@@ -343,6 +343,8 @@ def build_sheets(request: Request, rat_id: str, missing: int = Form(0)):
     """Build the RAT's sheets: all (no answers yet), or only students without one."""
     c = ctx(request)
     view = c.rat_for(request, rat_id, need="admin")
+    if view.row["delete_at"]:
+        raise HTTPException(409, "This RAT is to be deleted: keep it first")
     if view.state == "draft" and rat_problems(c, view.id):
         raise HTTPException(409, "The RAT has problems to fix first: see its editor")
     try:

@@ -62,7 +62,10 @@
         {% call step("2. Finalise", ["admin"]) %}Fix the problems the editor lists, look at <b>Preview sheet</b>, then
           <b>Build sheets</b>. This ends the draft and locks the questions. It creates the PDF. Each student gets a
           personal sheet with the questions shuffled, and with a tRAT, each team a team sheet with a QR code. Until
-          a sheet is scanned or the tRAT is started, <b>Back to draft</b> gets you back to the draft.{% endcall %}
+          a sheet is scanned or the tRAT is started, <b>Back to draft</b> gets you back to the draft, and
+          <b>Delete this RAT</b> deletes it a day later (until then <b>Keep the RAT</b> undoes it). Once the PDF has
+          been downloaded, both ask you to type the RAT's number: printed sheets stop working and must be thrown
+          away.{% endcall %}
         {% call step("3. Print", ["ta", "admin"]) %}Download the PDF and print it two-sided in black and
           white.{% endcall %}
         {% call step("4. In class", ["ta", "admin"]) %}Have the RAT in class. If you are doing a Team RAT, it needs to

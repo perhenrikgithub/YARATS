@@ -1,5 +1,6 @@
 """Courses: their icons, how a course ends (archived or deleted, a day after
-asking), and what the home page says about each.
+asking), deleting a RAT (also a day after asking), and what the home page says
+about each.
 
 A course ends in one of two ways, both asked for and then carried out END_AFTER
 later, so a mistake can be undone (*Keep the course*) by a site admin or the
@@ -17,6 +18,13 @@ A background timer carries them out (store.archive_course / delete_course) and
 removes the files: scan images, uploaded PDFs and built sheets (and, deleting, the
 questions' images). A course with an
 upload still being read or sheets still being built waits for the next round.
+
+A RAT whose sheets were built is deleted the same way: an admin asks
+(`delete_rat_later`), the RAT page says when and offers *Keep the RAT*, and the timer
+deletes it END_AFTER later (`delete_rat`: its sheets, builds, team sheets and images).
+Its printed sheets stop scanning only then, so a mistake costs nothing for a day.
+If sheets were scanned, marked or scratched meanwhile, it is kept instead (logged).
+A draft (no sheets were ever built) is deleted at once.
 
 The same timer deletes roster previews (data/tmp/roster-<token>.json: a roster
 uploaded but not yet confirmed, students' names in it) after ROSTER_HOURS, so a
@@ -97,6 +105,55 @@ class Courses:
     def keep(self, course_id: str, user: int | None = None) -> None:
         self.store.update_course(course_id, user, end_action=None, end_at=None)
 
+    # ---- deleting a RAT ----------------------------------------------------------------
+    def delete_rat_later(self, rat_id: str, user: int | None = None) -> str:
+        """Ask for a RAT to be deleted END_AFTER from now; returns when (UTC, ISO)."""
+        at = (datetime.now(timezone.utc) + END_AFTER).isoformat(timespec="seconds")
+        self.store.set_rat_delete(rat_id, at, user)
+        return at
+
+    def keep_rat(self, rat_id: str, user: int | None = None) -> None:
+        self.store.set_rat_delete(rat_id, None, user)
+
+    def delete_rat(self, rat_id: str, user: int | None = None) -> bool:
+        """Delete a RAT now: its built sheets (only if none is scanned, marked or
+        scratched: else it is kept, and False), builds, team sheets, its question
+        images and preview. The audit log says which it was: a draft, or how many
+        built sheets went with it."""
+        row = self.store.rat(rat_id)
+        if row is None:
+            return False
+        sheets = len(self.store.answer_key(rat_id).sheets)
+        builds = []
+        if row["state"] != "draft":
+            try:
+                builds = self.store.discard_sheets(rat_id)
+            except ValueError:
+                self.store.set_rat_delete(rat_id, None, None)
+                self.store.note("rat", rat_id, "kept: its sheets were scanned, marked or scratched "
+                                               "before it was to be deleted")
+                return False
+        asked = " a day after asking:" if row["delete_at"] else ":"
+        note = (f"deleted{asked} its {sheets} built sheet{'s' if sheets != 1 else ''} thrown away"
+                if sheets else "deleted (a draft)")
+        for build_id in builds + self.store.delete_rat(rat_id, user, note):
+            shutil.rmtree(self.builds_dir / str(build_id), ignore_errors=True)
+        shutil.rmtree(self.builds_dir.parent / "images" / rat_id, ignore_errors=True)
+        (self.builds_dir / "preview" / f"{rat_id}.pdf").unlink(missing_ok=True)
+        return True
+
+    def run_due_rats(self) -> list[str]:
+        """Delete the RATs whose time has come (not while their sheets are being built);
+        returns their ids."""
+        done = []
+        for row in self.store.rats_due():
+            if any(b["state"] == "building" for b in self.store.builds(row["id"])):
+                continue                                    # next round
+            if self.delete_rat(row["id"]):
+                log.info("RAT %s deleted", row["id"])
+                done.append(row["id"])
+        return done
+
     def run_due(self) -> list[tuple[str, str]]:
         """Archive or delete the courses whose time has come; returns (id, action)."""
         done = []
@@ -129,12 +186,16 @@ class Courses:
         return done
 
     def start_timer(self) -> None:
-        """Run what is due now (courses to end, old roster previews), then every
+        """Run what is due now (courses to end, RATs to delete, old roster previews), then every
         END_EVERY seconds (in a daemon thread)."""
         try:
             self.run_due()
         except Exception:                                   # keep the timer going
             log.exception("archiving or deleting courses failed")
+        try:
+            self.run_due_rats()
+        except Exception:
+            log.exception("deleting RATs failed")
         try:
             sweep_rosters(self.uploads_dir.parent)
         except OSError:

@@ -91,8 +91,8 @@ questions and stop *Build sheets*. A question can have one image (PNG or JPG, pr
 wide as the column), between its text and its options. *Preview sheet* builds one sample sheet with
 the real LaTeX (the questions in the order written) and says how long a sheet is;
 a RAT may run over one A4 sheet (each student's sheet then starts on a new A4
-sheet, and only the first page is scanned). A draft can be deleted. TAs see the
-editor read-only.
+sheet, and only the first page is scanned). A draft can be deleted (at once). TAs see
+the editor read-only.
 
 **After the sheets are built** the editor still takes text, notes and images (a
 typo; printed sheets keep the old text), but nothing can be added, removed or
