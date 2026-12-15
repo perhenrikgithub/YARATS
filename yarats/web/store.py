@@ -79,6 +79,11 @@ class Store:
                     old, new = ("(set)" if old else None), "(changed)"
                 self._audit(c, what, key, f, old, new, user)
 
+    def note(self, what: str, key: str, new: str, user: int | None = None) -> None:
+        """Log something done that changes no table (the recovery key downloaded)."""
+        with self._write() as c:
+            self._audit(c, what, key, None, None, new, user)
+
     def audit(self, what: str | None = None, key: str | None = None) -> list[Row]:
         """The audit log, newest first, with who made each change (`name`)."""
         q = select(AU, US.c.name).outerjoin(US, US.c.id == AU.c.user_id).order_by(AU.c.id.desc())

@@ -121,8 +121,9 @@ The `backup` container runs `yarats-web backup --to /backup` every
 - copies the database with SQLite's online backup (safe while the site runs), checks
   it (`integrity_check`) and stores it gzipped: `backups/db/yarats-<UTC time>.db.gz`;
 - mirrors the files into `backups/files/`: page images (`scans/`), scanned PDFs
-  (`uploads/`), question images (`images/`), built sheets (`builds/`) and the session
-  key. Files deleted in the site (an ended course) leave the mirror too;
+  (`uploads/`), question images (`images/`), built sheets (`builds/`), the session
+  key and the recovery key (`qr_keys.json`). Files deleted in the site (an ended
+  course) leave the mirror too;
 - thins out old database copies: all from the last 48 hours, one a day for 30 days,
   one a week for 26 weeks;
 - writes the result to `data/backup_status.json`, which site admins see on *Keeping
@@ -151,6 +152,30 @@ replaces is kept in the data folder (`yarats.db.before-restore-<time>`,
 
 On a new server: set it up as in *First setup* (no `adduser`), copy the backup folder
 over, restore, start.
+
+## If the server and the backups are both lost: the recovery key
+
+Each iRAT sheet's QR code holds that sheet's answer key (the RAT, the student's
+username, the order of its questions and options, which options give the point),
+encrypted with a key in `data/qr_keys.json` (yarats/qrkey.py). With that file, the
+paper sheets (or their scans) can be scored without the site:
+
+```sh
+pip install -e ".[scan]"                             # on any computer with Python 3.10+
+python -m yarats.recover --keys yarats-recovery-key-2026-12-15.json scans/*.pdf --out scores.csv
+```
+
+`scores.csv` has a row per sheet (course, RAT, username, score, the rows a TA should
+look at, each answer); `scores-unreadable.csv` the pages to score by hand. Scan at
+300 dpi. Scoring changes made in the site after the sheets were built are not in the
+QR codes; the tRAT can't be recovered this way.
+
+Site admins download the file on *Keeping the site running* (the status says when it
+was last downloaded) and keep it off the server: a password manager, or a USB stick in
+a locked drawer. It is also in the backups. To change the key (say, a copy was lost):
+`docker compose exec app yarats-web --data /data qr-key --rotate`; sheets built from
+then on use the new key, older ones keep working, and the site asks the site admins to
+download the file again.
 
 ## Watching it
 
@@ -182,7 +207,10 @@ their sheets. With the department, decide and write down:
   data in the site a day later; the backups keep database copies for up to half a year,
   so data is gone from them too after that;
 - who has access: site admins see everything; course admins and TAs their courses;
-  whoever can sign in to the VM can read the data and the backups.
+  whoever can sign in to the VM can read the data and the backups;
+- that each printed iRAT sheet's QR code holds the student's username and the sheet's
+  answer key, encrypted: only someone with the recovery key (site admins' copy, the
+  server, the backups) can read them.
 
 ## Security in short
 

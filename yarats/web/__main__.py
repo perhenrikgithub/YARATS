@@ -4,12 +4,16 @@
     python -m yarats.web adduser EMAIL --name "Full Name" [--site-admin] [--course ID --role admin|ta]
     python -m yarats.web backup --to BACKUP_FOLDER [--every MINUTES]
     python -m yarats.web restore --from BACKUP_FOLDER [--snapshot NAME] [--files]
+    python -m yarats.web qr-key [--rotate]
 
 serve: with --rat and --key, that RAT and the answer key of its printed sheets are
 added (once) to the course the RAT file names. adduser: creates an account, or
 changes an existing one, and asks for its password here. The first account must
 be made this way, as a site admin, who then creates courses in the site. backup and
-restore: see backup.py (a snapshot of the database and a mirror of the files).
+restore: see backup.py (a snapshot of the database and a mirror of the files). qr-key:
+the keys that lock the answer keys in the sheets' QR codes (qrkey.py, data/qr_keys.json);
+--rotate adds a new one, used for sheets built from then on (the old ones stay, for the
+sheets printed with them). Site admins then download the recovery key again.
 
 Behind a reverse proxy (Caddy in compose.yaml), set FORWARDED_ALLOW_IPS to the proxy's
 address (or * when only the proxy can reach the site): uvicorn then takes each
@@ -115,9 +119,24 @@ def restore(a) -> None:
           + (f"; kept what it replaced: {', '.join(out['kept'])}" if out["kept"] else ""))
 
 
+def qr_key(a) -> None:
+    from ..qrkey import KEYRING, keyring
+    data = Path(a.data)
+    ring = keyring(data)
+    if a.rotate:
+        number = ring.add_key()
+        ring.save(data / KEYRING)
+        print(f"key {number} added: sheets built from now on use it. Download the recovery key again "
+              "(/help/site) and keep it off the server.")
+    for k in sorted(ring.keys):
+        print(f"key {k}: made {ring.created(k) or '(unknown)'}" + ("  (newest: used for new sheets)"
+                                                                   if k == ring.newest else ""))
+
+
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
-    if not {"serve", "adduser", "backup", "restore", "-h", "--help"} & set(argv):      # no command: serve
+    commands = {"serve", "adduser", "backup", "restore", "qr-key", "-h", "--help"}
+    if not commands & set(argv):                                   # no command: serve
         argv = ["serve", *argv]
     p = argparse.ArgumentParser(prog="yarats-web", description="YARATS website")
     p.add_argument("--data", default="data",
@@ -146,8 +165,11 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--from", dest="source", required=True, help="the backup folder")
     r.add_argument("--snapshot", help="which (a file name in its db/ folder; default: the newest)")
     r.add_argument("--files", action="store_true", help="the files too (scans, uploads, images, builds)")
+    k = sub.add_parser("qr-key", help="the keys of the sheets' QR codes; --rotate adds a new one")
+    k.add_argument("--data", default=argparse.SUPPRESS)
+    k.add_argument("--rotate", action="store_true", help="add a key, used for sheets built from now on")
     a = p.parse_args(argv)
-    {"serve": serve, "adduser": adduser, "backup": backup, "restore": restore}[a.command](a)
+    {"serve": serve, "adduser": adduser, "backup": backup, "restore": restore, "qr-key": qr_key}[a.command](a)
 
 
 if __name__ == "__main__":

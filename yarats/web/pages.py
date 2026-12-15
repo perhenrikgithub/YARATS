@@ -10,7 +10,7 @@
     /help/markdown            drafting RATs in a text editor: the Markdown syntax (admins:
                               those who write RATs); /help/markdown/template.md
     /help/site                keeping the site running (admins; site admins also see its
-                              status: version, last backup, disk)
+                              status: version, last backup, disk, the recovery key)
 
 Forms post here for uploads, Give 0 (one, or all) / Mark manually (a sheet that never came in),
 assigning a page nobody could identify, and closing a RAT (admins and TAs, once its
@@ -20,12 +20,14 @@ course's staff. Staff and RATs are managed in admin.py.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
+from ..qrkey import keyring
 from ..ratmd import template
 from .auth import csrf_protect, require_course, require_user, role_in, same_origin
 from .backup import last_status as last_backup
@@ -163,9 +165,19 @@ def help_site(request: Request):
                   "backup": backup, "free": disk.free, "total": disk.total,
                   "backup_hours": (datetime.now(timezone.utc) - datetime.fromisoformat(backup["at"]))
                   .total_seconds() / 3600 if backup else None,
-                  "db": db.stat().st_size if db.exists() else 0}
+                  "db": db.stat().st_size if db.exists() else 0, "recovery": _recovery(c)}
     return page(request, c, "help_site.html", state=status,
                 repo=os.environ.get("YARATS_REPO_URL", ""), contact=os.environ.get("YARATS_CONTACT", ""))
+
+
+def _recovery(c: Context) -> dict:
+    """The recovery key (qrkey.py): its newest key, and when it was last downloaded
+    (the log says up to which key: "downloaded (keys 1-2)")."""
+    ring = keyring(c.data)
+    last = next(iter(c.store.audit("recovery_key")), None)
+    upto = re.search(r"keys 1-(\d+)", last["new"] or "") if last else None
+    return {"keys": len(ring.keys), "created": ring.created(ring.newest), "last": last,
+            "current": bool(upto and int(upto.group(1)) >= ring.newest)}
 
 
 @router.get("/help/markdown/template.md")

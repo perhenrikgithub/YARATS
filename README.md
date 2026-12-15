@@ -21,6 +21,8 @@ yarats/
   yarats/key.py               the answer key: what was printed on each sheet
   yarats/latex_text.py        question text -> LaTeX, keeping $...$ math
   yarats/sheet_ids.py         random sheet ids with a check character
+  yarats/qrkey.py             each sheet's answer key in its QR code, encrypted; the recovery key
+  yarats/recover.py           iRAT scores from scanned sheets without the site (python -m yarats.recover)
   yarats/layout.py            scan block geometry, read from the .sty (and older layouts)
   yarats/build_sheets.py      build sheets PDF + answer key
   yarats/scan/                reader for a scanned sheet (fit, measure, rules, read, pdf: a

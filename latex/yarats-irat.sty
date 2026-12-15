@@ -21,6 +21,9 @@
 %       team      = {Fjord},
 %       sheetid   = {7K3F-9QX2-M},          % printed beside the QR
 %       qrdata    = {Y1:7K3F9QX2M},         % encoded in the QR (default: sheetid)
+%       qrpath    = {(0,0)rectangle(7,1.05)...}, qrmodules = {53},   % or the QR made
+%                                           % elsewhere: its dark modules as a TikZ path
+%                                           % (1 unit per module), drawn in the QR box
 %       optioncounts = {4,4,4,4,4,4,4,4,4,4} % bubbles per printed row, max 20 rows
 %     ]
 %     \begin{iratquestion}{Which process moves glucose into red blood cells?}
@@ -106,6 +109,8 @@
   team/.store in=\irat@team,             team={},
   sheetid/.store in=\irat@sheetid,       sheetid={},
   qrdata/.store in=\irat@qrdata,         qrdata={},
+  qrpath/.store in=\irat@qrpath,         qrpath={},
+  qrmodules/.store in=\irat@qrn,         qrmodules=21,
   optioncounts/.store in=\irat@optcounts, optioncounts={},
   questions/.store in=\irat@nqdefault,   questions=10,
   defaultoptions/.store in=\irat@defopt, defaultoptions=4,
@@ -159,8 +164,15 @@
   \irat@aruco{\irat@mkR}{\irat@mkB}{\irat@arucoBR}
   \irat@aruco{\irat@mkL}{\irat@mkB}{\irat@arucoBL}
   % --- ID strip: QR, sheet id, legend (each rule with a small example row)
-  \node[anchor=north west] at (\irat@qrX,\irat@qrY)
-     {\qrcode[height=\irat@qrSize mm,level=Q,nolink]{\irat@qrdata}};
+  \ifx\irat@qrpath\empty
+    \node[anchor=north west] at (\irat@qrX,\irat@qrY)
+       {\qrcode[height=\irat@qrSize mm,level=Q,nolink]{\irat@qrdata}};
+  \else                                  % made by YARATS (sheet QR "Y2", yarats/qrkey.py)
+    \pgfmathsetmacro\irat@qrscale{\irat@qrSize/\irat@qrn}%
+    \begin{scope}[shift={(\irat@qrX,\irat@qrY)},scale=\irat@qrscale]
+      \fill[black] \irat@qrpath;
+    \end{scope}
+  \fi
   \node[anchor=base,font=\fontsize{7}{8}\selectfont\ttfamily] at (\irat@qrX+\irat@qrSize/2,\irat@qrY+\irat@qrSize+3.2) {\irat@sheetid};
   \node[anchor=base west,font=\fontsize{7}{8}\selectfont,text=black!75] at (38,49.5) {Fill one bubble per question};
   \irat@legendrow{48.7}{0}
@@ -232,7 +244,9 @@
     \noexpand\def\noexpand\irat@name{\unexpanded\expandafter{\irat@name}}%
     \noexpand\def\noexpand\irat@team{\unexpanded\expandafter{\irat@team}}%
     \noexpand\def\noexpand\irat@sheetid{\unexpanded\expandafter{\irat@sheetid}}%
-    \noexpand\def\noexpand\irat@qrdata{\unexpanded\expandafter{\irat@qrdata}}}%
+    \noexpand\def\noexpand\irat@qrdata{\unexpanded\expandafter{\irat@qrdata}}%
+    \noexpand\def\noexpand\irat@qrpath{\unexpanded\expandafter{\irat@qrpath}}%
+    \noexpand\def\noexpand\irat@qrn{\unexpanded\expandafter{\irat@qrn}}}%
   \AddToShipoutPictureFG*{\AtPageUpperLeft{\irat@drawargs\irat@drawfront}}%
   \irat@startpage=\value{page}%
   \setcounter{iratq}{0}%

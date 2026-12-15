@@ -29,6 +29,7 @@ python -m pytest -q                             # everything, ~90 s (Python, jsd
 ruff check yarats tests tools                   # lint; no formatter (aligned comments are kept)
 docker build --target test -t yarats-test . && docker run --rm yarats-test   # the suite in the production image
 python tools/math_commands.py --check           # the formula allowlist matches the bundled KaTeX
+python -m yarats.recover --keys qr_keys.json scans/*.pdf   # iRAT scores from scans, no database
 yarats-web --data <scratch folder> --port 8012  # run the site (adduser first; see README)
 python -m demo.make_demo                        # a full demo site in out/demo (minutes)
 node tools/screenshot.mjs ...                   # screenshots of a running site (see its header)

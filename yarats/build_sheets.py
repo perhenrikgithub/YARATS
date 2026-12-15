@@ -8,6 +8,9 @@ Writes
     out/<rat id>_key.json     per sheet: sheet id, student, seed, question order (pi)
                               and option order (sigma) -- everything needed to decode
                               a scan back to canonical questions and options
+
+With --keys qr_keys.json each sheet's QR holds its answer key too, encrypted ("Y2",
+qrkey.py; needs the scan extra: OpenCV makes the code, cryptography seals it).
 """
 from __future__ import annotations
 
@@ -39,8 +42,10 @@ def copy_images(rat: Rat, source: Path, target: Path) -> None:
 
 
 def plan_sheet(rat: Rat, student: Student, sheet_id: str | None = None,
-               seed: int | None = None) -> KeySheet:
-    """Draw pi and sigma for one student. Same seed -> same sheet."""
+               seed: int | None = None, seal: Callable[[KeySheet], str] | None = None) -> KeySheet:
+    """Draw pi and sigma for one student. Same seed -> same sheet. With `seal` (a
+    sheet -> its encrypted record, see qrkey.py), the QR holds the sheet's answer key
+    too ("Y2"); without, only its id ("Y1")."""
     sheet_id = sheet_id or new_sheet_id()
     seed = seed if seed is not None else secrets.randbits(64)
     rng = random.Random(seed)
@@ -51,7 +56,20 @@ def plan_sheet(rat: Rat, student: Student, sheet_id: str | None = None,
         opts = [o.id for o in rat.questions[qid].options]
         rng.shuffle(opts)                                   # sigma: letter -> option id
         questions.append(KeyQuestion(pos, qid, opts))
-    return KeySheet(sheet_id, qr_payload(sheet_id), student, seed, questions)
+    sheet = KeySheet(sheet_id, qr_payload(sheet_id), student, seed, questions)
+    if seal is not None:
+        from .qrkey import qr_text
+        sheet.qr = qr_text(sheet.sheet_id, seal(sheet))
+    return sheet
+
+
+def sealer(rat: Rat, ring, course_code: str, semester: str, number: int | None,
+           layout: str | None = None) -> Callable[[KeySheet], str]:
+    """`seal` for plan_sheet: each sheet's record, encrypted with the keyring's newest key."""
+    from .qrkey import record_for, seal
+    layout = layout or load_layout().version
+    return lambda sheet: seal(record_for(rat, sheet, layout, course_code, semester, number),
+                              sheet.sheet_id, ring)
 
 
 def render_sheet(rat: Rat, sheet: KeySheet) -> str:
@@ -62,7 +80,7 @@ def render_sheet(rat: Rat, sheet: KeySheet) -> str:
         f"  rat={{{to_latex(rat.title)}}}, date={{{to_latex(rat.date or '')}}},",
         f"  name={{{to_latex(st.name)}}},",              # only name and team are printed
         f"  team={{{to_latex(st.team or '')}}},",
-        f"  sheetid={{{display(sheet.sheet_id)}}}, qrdata={{{sheet.qr}}},",
+        f"  sheetid={{{display(sheet.sheet_id)}}}, qrdata={{{sheet.qr}}},{qr_drawn(sheet.qr)}",
         f"  optioncounts={{{counts}}}]",
     ]
     for q in sheet.questions:
@@ -75,6 +93,15 @@ def render_sheet(rat: Rat, sheet: KeySheet) -> str:
         lines.append(r"  \end{iratquestion}")
     lines.append(r"\end{iratsheet}")
     return "\n".join(lines)
+
+
+def qr_drawn(qr: str) -> str:
+    """For a "Y2" QR: the code made here and drawn by LaTeX as squares (qrkey.py says why)."""
+    if not qr.startswith("Y2:"):
+        return ""
+    from .qrkey import qr_modules, tikz_path
+    modules = qr_modules(qr)
+    return f"\n  qrmodules={len(modules)}, qrpath={{{tikz_path(modules)}}},"
 
 
 # After each sheet (or team sheet) of a document: pdflatex says so on its terminal, which
@@ -126,12 +153,19 @@ def compile_pdf(tex_path: Path, background: bool = False,
 
 
 def build(rat_path: str | Path, roster_path: str | Path, out_dir: str | Path,
-          strict: bool = False, compile: bool = True) -> dict:
+          strict: bool = False, compile: bool = True, keys: str | Path | None = None) -> dict:
+    """With `keys` (a recovery key file, qrkey.py), the QRs hold each sheet's answer key."""
     rat = load_rat(rat_path, strict=strict)
     for w in rat.warnings:
         print("warning:", w, file=sys.stderr)
     students = sorted(load_roster(roster_path), key=lambda s: (s.team_sort_key, s.name))
-    sheets = [plan_sheet(rat, s) for s in students]
+    seal = None
+    if keys:
+        from .qrkey import Keyring
+        from .ratmd import split_title
+        seal = sealer(rat, Keyring.load(keys), rat.course.get("code", ""), rat.course.get("semester", ""),
+                      split_title(rat.title)[0])
+    sheets = [plan_sheet(rat, s, seal=seal) for s in students]
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -153,8 +187,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-o", "--out", default="out", help="output folder (default: out)")
     p.add_argument("--strict", action="store_true", help="refuse questions that are not filled in")
     p.add_argument("--no-pdf", action="store_true", help="write .tex and key only")
+    p.add_argument("--keys", help="recovery key file (qr_keys.json): put each sheet's answer key in its QR")
     a = p.parse_args(argv)
-    r = build(a.rat, a.roster, a.out, strict=a.strict, compile=not a.no_pdf)
+    r = build(a.rat, a.roster, a.out, strict=a.strict, compile=not a.no_pdf, keys=a.keys)
     for k in ("pdf", "tex", "key"):
         if r[k]:
             print(f"{k}: {r[k]}")

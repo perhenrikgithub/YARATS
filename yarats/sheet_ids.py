@@ -2,6 +2,9 @@
 
 Printed as  7K3F-9QX2-M  and encoded in the QR as  Y1:7K3F9QX2M  ("Y1" = version 1
 of this ID format; it is not the sheet layout, which the answer key records).
+Sheets built since 2026-12 have  Y2:7K3F9QX2M.<blob>: the same id, then the sheet's
+answer key, encrypted (qrkey.py), for scoring sheets without the database. Everything
+here reads both; `parse_qr` splits off the blob.
 Crockford base32 avoids I, L, O and U, so a TA typing an ID by hand
 can't confuse 1/I/L or 0/O, and the check character catches a mistyped one.
 The ID is random: it carries no personal data.
@@ -13,6 +16,7 @@ import secrets
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CHECK_ALPHABET = ALPHABET + "*~$=U"          # Crockford mod-37 check symbols
 QR_PREFIX = "Y1:"
+QR_PREFIX_KEY = "Y2:"                         # the id, ".", and the encrypted answer key
 
 
 def _check(body: str) -> str:
@@ -32,9 +36,19 @@ def new_sheet_id() -> str:
             return body + check
 
 
+def parse_qr(text: str) -> tuple[str, str | None]:
+    """(sheet id as written, blob or None) from a QR's text: Y1:<id> or Y2:<id>.<blob>."""
+    text = text.strip()
+    if text.upper().startswith(QR_PREFIX_KEY) and "." in text:
+        sid, blob = text[len(QR_PREFIX_KEY):].split(".", 1)
+        return sid, blob
+    return text, None
+
+
 def normalise(s: str) -> str:
-    """Accept what a person types or a QR contains: case, dashes, prefix, O->0, I/L->1."""
-    s = s.strip().upper()
+    """Accept what a person types or a QR contains: case, dashes, prefix, O->0, I/L->1.
+    A Y2 QR's text gives its sheet id."""
+    s = parse_qr(s)[0].upper()
     if s.startswith(QR_PREFIX):
         s = s[len(QR_PREFIX):]
     s = s.replace("-", "").replace(" ", "")

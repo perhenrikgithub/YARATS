@@ -18,7 +18,8 @@ the code, the code wins: fix this file in the same change.
 | course | one course in one semester: id is a slug, `ttm4100-2027v` |
 | roles | per course: `admin` (course responsible: writes RATs, adds staff) or `ta`; a user with `site_admin` is admin everywhere and creates courses |
 | roster | students and teams, uploaded as Canvas's group CSV (`canvas.py`) |
-| sheet | one printed iRAT sheet: a sheet id (`sheet_ids.py`: 8 Crockford base32 + check char, QR `Y1:<id>`), a student, a seed, the order of questions and options |
+| sheet | one printed iRAT sheet: a sheet id (`sheet_ids.py`: 8 Crockford base32 + check char), a student, a seed, the order of questions and options. Its QR: `Y2:<id>.<blob>` since 2026-12-15 (the blob: the sheet's answer key, encrypted, `qrkey.py`), `Y1:<id>` before |
+| recovery key | `data/qr_keys.json` (`qrkey.Keyring`): the AES keys that lock the QR blobs. Site admins download it (`/help/site`) to keep off the server; with it, `python -m yarats.recover` scores scanned iRAT sheets without the database |
 | answer key | every sheet's orders (`key.py`, table `sheets`): what decodes a scan. Written when sheets are built; replaced only while no sheet has answers |
 | layout | the scan block's geometry, read from the `.sty` (`layout.py`); versioned (`v1`, `v2`), recorded in the key |
 | scan, page, upload | an uploaded PDF (`uploads`) has pages (`pages`); a page that is a sheet front becomes a `scans` row and `answers` |
@@ -86,6 +87,8 @@ the code, the code wins: fix this file in the same change.
 ```
 yarats.db (+ -wal, -shm)   everything structured (schema: yarats/web/db.py docstring)
 secret_key                 signs session cookies (losing it signs everyone out, nothing else)
+qr_keys.json               the recovery key: locks the answer key in each sheet's QR (qrkey.py); made at
+                           start-up; backed up; `yarats-web qr-key --rotate` adds a key (old ones stay)
 uploads/<id>.pdf           uploaded scans (deleted when the RAT closes)
 scans/                     page images, overlays, row crops (media.py; deleted on close)
 images/<rat id>/           question images (<16 hex>.png|jpg)
@@ -108,7 +111,9 @@ The library (`yarats/`, no web, no database):
 | `build_sheets.py` | plan a sheet (seeded shuffles), render LaTeX, `compile_pdf` (pdflatex `-no-shell-escape`; `background=True` = nice) |
 | `key.py` | the answer key format (`yarats/key-v1`): `KeySheet.decode` printed letter → option |
 | `layout.py` | the scan block geometry parsed from `yarats-irat.sty` + `LEGACY` older layouts |
-| `sheet_ids.py` | ids with a check character; `display()` with dashes; `normalise()` forgives typing |
+| `sheet_ids.py` | ids with a check character; `display()` with dashes; `normalise()` forgives typing and takes a QR's text (Y1 or Y2); `parse_qr` splits off a Y2 blob |
+| `qrkey.py` | the QR's answer key ("Y2"): `Record` (course, RAT, login, per row: question, option order, points) packed to bits, sealed with AES-GCM (`seal`/`open_blob`), base32; `Keyring` (data/qr_keys.json); `qr_modules`/`tikz_path`: the QR made with OpenCV, drawn by LaTeX |
+| `recover.py` | `python -m yarats.recover --keys qr_keys.json scans/*.pdf`: scores from scans alone (no database): CSV of scores and answers, and the pages to do by hand |
 | `grading.py` | answers → points, with adjustments (`accepted`, `counts`) |
 | `trat.py` | team cards (`plan_card`), card grading (first scratch), team sheet LaTeX (`render_card(s)`) |
 | `canvas.py` | Canvas CSVs in (gradebook, groups) and out |
@@ -186,6 +191,7 @@ KaTeX 0.19.1 with mhchem and Font Awesome Free (solid) are vendored; update them
 | `test_security.py` | sessions ending (sign-out, new password, 12 h), sign-in counted before its check and limited, GETs from other sites, CSV cells, roster previews swept, huge PDF pages |
 | `test_canvas.py`, `test_store.py` | Canvas CSVs; store details |
 | `test_backup.py` | backup, mirror, prune, restore, /help/site |
+| `test_qr_recovery.py` | the QR's record and encryption, both QR formats, 300 dpi scans scored without the database, the site's recovery key and `qr-key --rotate` |
 | `test_js.py` | runs `tests/js/*.test.mjs` (jsdom) and checks the allowlist matches KaTeX; skipped without Node |
 
 Helpers: `conftest.py` (`sign_in`, `filled_rat`, `built_class`), `scan_sim.py`,
@@ -197,8 +203,14 @@ Tests make their own sites in `tmp_path` (`create_app(tmp_path / "data")`); copy
 
 - `views.page(request, c, name, status=200, **values)`: `status` is the HTTP status.
   Pass a template value named `status` and the response breaks. Use another name.
-- LaTeX's `qrcode` package computes each QR in TeX (~0.1 s): a build is ~0.4 s per
-  student (300 students: ~2 min on a laptop). Fine; don't "fix" by caching keys.
+- The iRAT sheet's QR is made in Python (`qrkey.qr_modules`, alphanumeric mode) and drawn
+  by LaTeX as squares (`qrpath`); LaTeX's `qrcode` package (byte mode only) took 1.3 s a
+  sheet at that size. The team sheets still use `qrcode` (a short link, ~0.1 s). A build
+  is ~0.4 s per student (300 students: ~2 min on a laptop).
+- A Y2 QR's blob is case-sensitive base32: split it off (`parse_qr`) before anything
+  upper-cases or `normalise`s the text. `scan.read.qr_text` gives the text as read.
+- Losing `qr_keys.json` loses nothing in the site (the database has every key), only the
+  fallback; it is in the backups. Never derive it from `secret_key` or put it in git.
 - TeX Live's `openin_any=p` does not stop reading absolute paths. The formula
   allowlist is the protection; never pass user text to LaTeX another way.
 - `math_commands.py` is generated; after updating KaTeX run `tools/math_commands.py`

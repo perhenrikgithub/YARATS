@@ -30,6 +30,17 @@
   scan. If a change moves anything the scanner reads, raise `\irat@layout` in the
   .sty and add the old values to `LEGACY` in `layout.py`.
 
+## The sheet's QR code
+
+`Y2:<sheet id>.<blob>` since 2026-12-15, `Y1:<sheet id>` before; both scan. The blob is
+the sheet's answer key, encrypted (format and reasons in `yarats/qrkey.py`), so sheets
+can be scored without the database (`python -m yarats.recover`). The whole text is in
+the QR alphanumeric set; the code is made in Python (error correction Q) and drawn by
+LaTeX in the same 20 mm box as before, so the layout did not change: with 20 questions
+it is a version 9 code (0.38 mm modules), read from simulated 200 and 300 dpi scans.
+The reader looks again at the QR from the scanned image at 20 px/mm when the flattened
+sheet (10 px/mm) doesn't give it (`scan.read.qr_text`).
+
 ## Thresholds and calibration
 
 A bubble's darkness is measured on its inner disk, relative to the sheet's empty

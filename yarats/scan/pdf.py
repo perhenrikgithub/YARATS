@@ -92,7 +92,7 @@ def read_page(gray: np.ndarray, lookup: Lookup, page: int = 1,
             return PageRead(page, NO_SHEET, image=gray)
         return PageRead(page, UNREADABLE, markers=e.markers, message=str(e), image=gray)
     try:
-        sid = read_qr(fit.flat, load_layout())
+        sid = read_qr(fit, load_layout(), gray)
     except ScanError as e:
         return PageRead(page, UNREADABLE, markers=fit.markers, message=str(e), image=gray)
     known = lookup(sid)
