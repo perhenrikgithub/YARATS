@@ -21,12 +21,10 @@ course's staff. Staff and RATs are managed in admin.py.
 from __future__ import annotations
 
 import os
-import re
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
-from ..qrkey import keyring
 from ..ratmd import template
 from .auth import csrf_protect, require_course, require_user, role_in, same_origin
 from .backup import site_status
@@ -158,19 +156,9 @@ def help_site(request: Request):
     c = _writer(request)
     status = None
     if require_user(request)["site_admin"]:
-        status = site_status(c.data) | {"recovery": _recovery(c)}
+        status = site_status(c.data, c.store)
     return page(request, c, "help_site.html", state=status,
                 repo=os.environ.get("YARATS_REPO_URL", ""), contact=os.environ.get("YARATS_CONTACT", ""))
-
-
-def _recovery(c: Context) -> dict:
-    """The recovery key (qrkey.py): its newest key, and when it was last downloaded
-    (the log says up to which key: "downloaded (keys 1-2)")."""
-    ring = keyring(c.data)
-    last = next(iter(c.store.audit("recovery_key")), None)
-    upto = re.search(r"keys 1-(\d+)", last["new"] or "") if last else None
-    return {"keys": len(ring.keys), "created": ring.created(ring.newest), "last": last,
-            "current": bool(upto and int(upto.group(1)) >= ring.newest)}
 
 
 @router.get("/help/markdown/template.md")
