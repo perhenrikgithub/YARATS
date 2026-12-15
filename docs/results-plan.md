@@ -14,8 +14,8 @@ Two uses, both iRAT only:
 1. **For the lecturer**: how the class answered each question (share per option), to
    spot what needs more time now, or a change next year.
 2. **For the students**: a file to show in class or hand out, in the format the
-   lecturer uses: PowerPoint, PDF (Beamer) slides or handout, LaTeX source, images or
-   plain data.
+   lecturer uses: PDF (Beamer) slides (the default), PowerPoint, a PDF handout, LaTeX
+   source, images or plain data.
 
 Nothing here changes scanning, grading or the Canvas download.
 
@@ -69,15 +69,16 @@ archived RAT's page when results were kept).
 
 | Format | What |
 | --- | --- |
+| PDF slides | the default: Beamer, 16:9 or 4:3, a frame per question |
 | PowerPoint | a title slide, then per question its text and options beside a native, editable bar chart; opens in PowerPoint, Keynote, LibreOffice, Google Slides (upload) |
-| PDF slides | Beamer, 16:9 or 4:3, a frame per question |
 | PDF handout | the same, 4 per landscape A4 page, with the answers shown |
 | LaTeX source | zip: `results.tex`, `handout.tex`, `figures/qNN-chart.tex` and `qNN-answer.tex` (plain tikzpictures to `\input` into one's own slides), `yarats-results.sty`, `results.csv` |
-| Images | zip: a PNG per question (and stage), `figures.pdf` |
+| Images | zip: a PNG per question and stage (`qNN-question`, `qNN-chart` or `qNN-answer`), `figures.pdf` |
 | Data | CSV (one row per option) or JSON |
 
 Options: which questions (all, hard, easy, chosen), the correct answer (on a second slide,
-marked at once, not shown), the question's text or the chart only, numbers on the bars
+marked at once, not shown; on a second slide means the first shows the question alone,
+since the chart would give the answer away, decided 2026-12-15), the question's text or the chart only, numbers on the bars
 (percent, count, both, none), 16:9 or 4:3. The Easy and Hard flags are for the staff: on
 the page and in the CSV/JSON data, never on the slides, handout or images (decided
 2026-12-14).

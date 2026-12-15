@@ -2,8 +2,9 @@
 (pypdfium2, which the scanner already uses for PDFs). For slides in any program, a
 post in the LMS, or a document.
 
-    q03-chart.png    question 3 without the correct answer
-    q03-answer.png   with it (both when it is revealed; one of them otherwise)
+    q03-question.png question 3 alone, no chart (when the answer is revealed)
+    q03-chart.png    its chart without the correct answer (when the answer is hidden)
+    q03-answer.png   its chart with the correct answer (revealed or marked)
     figures.pdf      the same pages as a PDF (vector), for LaTeX or print
 """
 from __future__ import annotations

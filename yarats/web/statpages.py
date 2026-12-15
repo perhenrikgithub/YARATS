@@ -8,7 +8,7 @@ and files of them to show in class (yarats/report).
     GET /rats/<id>/answers.csv      every finished sheet: the student and the option chosen
                                     per question. For the staff only, never for the class;
                                     not for an archived RAT (its students are gone)
-    GET /rats/<id>/results/export   a file for the class: ?format= pptx, pdf, handout, latex
+    GET /rats/<id>/results/export   a file for the class: ?format= pdf (default), pptx, handout, latex
                                     (zip), png (zip), csv or json, with the options of
                                     report.model.Options (questions, q, answer, chart_only,
                                     numbers, aspect). The Easy and Hard flags are for the
@@ -38,10 +38,10 @@ from .views import csv_download, page
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 
-FORMATS = {   # format -> (label on the form, file suffix, media type)
+FORMATS = {   # format -> (label on the form, file suffix, media type); the first is the default
+    "pdf": ("PDF slides", "pdf", "application/pdf"),
     "pptx": ("PowerPoint", "pptx",
              "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
-    "pdf": ("PDF slides", "pdf", "application/pdf"),
     "handout": ("PDF handout, 4 slides a page", "pdf", "application/pdf"),
     "latex": ("LaTeX source (zip)", "zip", "application/zip"),
     "png": ("Images: PNG per question (zip)", "zip", "application/zip"),
@@ -92,7 +92,7 @@ def answers_csv(request: Request, rat_id: str):
 
 
 @router.get("/rats/{rat_id}/results/export")
-def export(request: Request, rat_id: str, format: str = "pptx", questions: str = "all",
+def export(request: Request, rat_id: str, format: str = "pdf", questions: str = "all",
            q: list[str] = Query(default=[]), answer: str = "reveal", chart_only: int = 0,
            numbers: str = "percent", aspect: str = "16:9"):
     c = ctx(request)
