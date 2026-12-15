@@ -3,8 +3,9 @@ question a slide with the question and its options on the left and a native bar 
 on the right. The chart's data can be edited in PowerPoint, and the file opens in
 Keynote, LibreOffice and Google Slides (upload) too.
 
-With the answer revealed, a question has two slides: without, then with the correct
-option's bar green and ticked. A question with a formula has its text as a picture
+With the answer revealed, a question has two slides: the question alone (the chart
+would give the answer away), then the chart with the correct option's bar green and
+ticked. A question with a formula has its text as a picture
 (LaTeX, latex.question_pages), since PowerPoint can't show the formula; other text is
 plain text (Markdown marks removed), editable like any slide.
 """
@@ -37,7 +38,7 @@ def _needs_picture(q: QuestionStats) -> bool:
 def _pictures(report: Report) -> dict[tuple[str, bool], bytes]:
     """PNGs of the questions with formulas, per (question id, answer shown)."""
     items = [(q, shown) for q in report.questions if report.options.text and _needs_picture(q)
-             for shown in report.options.stages]
+             for shown in sorted({s == "answer" for s in report.options.stages})]
     if not items:
         return {}
     with tempfile.TemporaryDirectory() as tmp:
@@ -151,7 +152,8 @@ def pptx(report: Report) -> bytes:
           {"colour": MUTED, "size": 14})]])
 
     for q in report.questions:
-        for shown in opts.stages:
+        for stage in opts.stages:
+            shown = stage == "answer"
             slide = prs.slides.add_slide(blank)
             title = [(f"Question {q.number}", {"bold": True, "size": 30})]
             answered = f"{q.answered} answered" + ("" if q.counts else " · doesn't count")
@@ -162,7 +164,7 @@ def pptx(report: Report) -> bytes:
                 _chart(slide, report, q, shown, Inches(1.5), top, W - Inches(3.0),
                        min(height, Inches(0.8 * len(q.options) + 0.8)))
                 continue
-            left_w = int(W * 0.52) - M
+            left_w = int(W * 0.52) - M                  # the same on both slides: only the chart appears
             if (q.id, shown) in pictures:
                 _fit(slide, pictures[(q.id, shown)], M, top, left_w, height)
             else:
@@ -179,6 +181,8 @@ def pptx(report: Report) -> bytes:
                 _text(slide, M, top, left_w, text_h, paras, size)
                 if image:
                     _fit(slide, image, M, top + text_h, left_w, height - text_h)
+            if stage == "question":
+                continue
             chart_x = int(W * 0.52) + Inches(0.2)
             _chart(slide, report, q, shown, chart_x, top, W - chart_x - M,
                    Emu(min(height, Inches(0.75 * len(q.options) + 0.8))))

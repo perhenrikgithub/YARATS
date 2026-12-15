@@ -145,12 +145,16 @@ def test_the_powerpoint_has_editable_charts_and_a_reveal_slide(site):
     deck = pptx.Presentation(io.BytesIO(r.content))
     slides = list(deck.slides)
     assert len(slides) == 1 + 2 * 2                                     # title, then per question two
-    charts = [s.chart for slide in slides[1:] for s in slide.shapes if s.has_chart]
-    assert len(charts) == 4
-    first, revealed = charts[0], charts[1]                              # m4: B is correct, and all chose it
-    assert list(first.plots[0].categories) == ["A", "B", "C", "D", "E"]
+    charts = [[s.chart for s in slide.shapes if s.has_chart] for slide in slides[1:]]
+    assert [len(c) for c in charts] == [0, 1, 0, 1]  # no chart before the answer
+    revealed = charts[1][0]                                             # m4: B is correct, and all chose it
     assert list(revealed.plots[0].categories) == ["A", "B ✓", "C", "D", "E"]
-    assert list(first.plots[0].series[0].values) == [0, 100, 0, 0, 0]
+    assert list(revealed.plots[0].series[0].values) == [0, 100, 0, 0, 0]
+    hidden = site["staff"].get(f"/rats/{site['rat'].id}/results/export?format=pptx&questions=chosen&q=m4"
+                               "&answer=hidden")
+    chart, = [s.chart for slide in list(pptx.Presentation(io.BytesIO(hidden.content)).slides)[1:]
+              for s in slide.shapes if s.has_chart]
+    assert list(chart.plots[0].categories) == ["A", "B", "C", "D", "E"]
     with zipfile.ZipFile(io.BytesIO(r.content)) as z:
         text = " ".join(z.read(n).decode("utf-8", "ignore") for n in z.namelist() if n.endswith(".xml"))
     assert "Costs 100 % &amp; more_than #1?" in text
@@ -162,7 +166,7 @@ def test_the_powerpoint_has_editable_charts_and_a_reveal_slide(site):
 def test_the_slides_handout_figures_and_latex_source_are_made(site):
     a_class(site)
     rid, staff = site["rat"].id, site["staff"]
-    pdf = staff.get(f"/rats/{rid}/results/export?format=pdf&questions=chosen&q=m1&q=m2")
+    pdf = staff.get(f"/rats/{rid}/results/export?questions=chosen&q=m1&q=m2")    # PDF slides: the default
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
     assert 'filename="test-rat_results.pdf"' in pdf.headers["content-disposition"]
     hand = staff.get(f"/rats/{rid}/results/export?format=handout&questions=hard&aspect=4:3")
@@ -172,6 +176,10 @@ def test_the_slides_handout_figures_and_latex_source_are_made(site):
         assert sorted(z.namelist()) == ["results/figures.pdf", "results/q01-answer.png",
                                         "results/q02-answer.png"]
         assert z.read("results/q01-answer.png").startswith(b"\x89PNG")
+    figs = staff.get(f"/rats/{rid}/results/export?format=png&questions=chosen&q=m1")   # revealed
+    with zipfile.ZipFile(io.BytesIO(figs.content)) as z:
+        assert sorted(z.namelist()) == ["results/figures.pdf", "results/q01-answer.png",
+                                        "results/q01-question.png"]
     src = staff.get(f"/rats/{rid}/results/export?format=latex")
     with zipfile.ZipFile(io.BytesIO(src.content)) as z:
         names = set(z.namelist())
@@ -179,7 +187,8 @@ def test_the_slides_handout_figures_and_latex_source_are_made(site):
                 "results/figures/q14-chart.tex", "results/figures/q14-answer.tex",
                 "results/results.csv"} <= names
         deck = z.read("results/results.tex").decode()
-    assert r"\only<2| handout:1>{\input{figures/q01-answer}}" in deck
+    assert r"\visible<2| handout:1>{\input{figures/q01-answer}}" in deck
+    assert "figures/q01-chart}" not in deck                              # no chart before the answer
     assert r"Costs 100 \% \& more\_than \#1?" in deck                    # text through to_latex
     assert "Hard" not in deck and "Easy" not in deck                    # flags are for the staff only
     assert all(name not in deck for name in NAMES)

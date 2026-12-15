@@ -15,6 +15,7 @@ from ..stats import OptionStats, QuestionStats
 
 PICKS = ("all", "hard", "easy", "chosen")             # which questions
 ANSWERS = ("reveal", "marked", "hidden")              # the answer: on a second slide, at once, not at all
+STAGES = ("question", "chart", "answer")             # a slide: the question alone, the chart, with the answer
 NUMBERS = ("percent", "count", "both", "none")        # the label on each bar
 ASPECTS = ("16:9", "4:3")
 
@@ -42,10 +43,14 @@ class Options:
                 "both": f"{o.share} % ({o.count})"}[self.numbers]
 
     @property
-    def stages(self) -> tuple[bool, ...]:
-        """Per question, the slides to make, each as "is the correct answer shown":
-        (False, True) to reveal it, (True,) marked, (False,) hidden."""
-        return {"reveal": (False, True), "marked": (True,), "hidden": (False,)}[self.answer]
+    def stages(self) -> tuple[str, ...]:
+        """Per question, the slides to make (STAGES). Revealed: the question alone, then the
+        chart with the answer, since the chart alone would give the answer away (a class
+        mostly picks the right option); with the chart only, just the second. Marked: the
+        chart with the answer. Hidden: the chart without it."""
+        if self.answer == "reveal":
+            return ("question", "answer") if self.text else ("answer",)
+        return {"marked": ("answer",), "hidden": ("chart",)}[self.answer]
 
 
 @dataclass
