@@ -21,9 +21,9 @@
     <nav class="tabs" aria-label="Main">
       <a href="/" class="{{ 'on' if tab == 'courses' }}"><i class="fa-solid fa-layer-group"
           aria-hidden="true"></i>Courses</a>
-      {% if user.site_admin %}<a href="/admin/accounts" class="{{ 'on' if tab == 'accounts' }}"><i class="fa-solid fa-users" aria-hidden="true"></i>Accounts</a>
-      <a href="/help/site" class="sitetab{{ ' on' if tab == 'site' }}" title="Keeping the site running"><i class="fa-solid fa-server" aria-hidden="true"></i>Site</a>{% endif %}
+      {% if user.site_admin %}<a href="/admin/accounts" class="{{ 'on' if tab == 'accounts' }}"><i class="fa-solid fa-users" aria-hidden="true"></i>Accounts</a>{% endif %}
       <a href="/help" class="{{ 'on' if tab == 'help' }}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>Help</a>
+      {% if user.site_admin %}<a href="/help/site" class="sitetab{{ ' on' if tab == 'site' }}" title="Keeping the site running"><i class="fa-solid fa-server" aria-hidden="true"></i>Site</a>{% endif %}
     </nav>
     <form method="post" action="/logout" class="signout"><input type="hidden" name="csrf" value="{{ csrf }}">
       {% set my_roles = user_roles.values()|list %}
