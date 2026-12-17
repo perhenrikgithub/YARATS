@@ -69,9 +69,9 @@
 <h2 id="recovery">The recovery key</h2>
 <p>If the server and all its backups are lost, the iRAT scores can still be worked out from the paper sheets. Each
   sheet's QR code holds that sheet's answer key, locked with the site's <b>recovery key</b>. Scan the sheets at
-  300 dpi, then a developer runs
-  <code>python -m yarats.recover --keys recovery-key.json scans/*.pdf</code>: it writes a spreadsheet with each
-  student's score and answers, and a list of the pages to score by hand. Scoring changes made in the site after
+  300 dpi, then run <code>python recovery/recover.py --keys recovery-key.json scans/</code>, on the server or on
+  any computer with a copy of the code (<a href="https://github.com/perhenrikgithub/YARATS/blob/main/recovery/README.md">the recovery guide</a> says how, step by step): it writes
+  a spreadsheet with each student's score and answers, and a list of the pages to score by hand. Scoring changes made in the site after
   the sheets were built are not in the QR codes. The tRAT can't be worked out this way: the teams' scratches were
   only on the server.</p>
 <p><b>Site admins: download the recovery key</b> (in the status at the top of this page) and keep it off the

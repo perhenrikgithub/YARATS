@@ -108,7 +108,7 @@ front of Caddy. Fix the proxy chain, then restart the app (limits are in memory 
 clear on restart).
 
 **The database and the backups are both gone.** The iRAT scores can still be had from
-the paper sheets: deploy.md's *the recovery key* (`python -m yarats.recover`, with the
+the paper sheets: deploy.md's *the recovery key* and [recovery/README.md](../../recovery/README.md) (`recovery/recover.py`, with the
 site admins' copy of `qr_keys.json`). Rotating the key (`yarats-web qr-key --rotate`)
 only with the human's say-so; tell them to download the recovery key again after.
 

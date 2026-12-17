@@ -21,7 +21,7 @@ it writes a line after each one (build_sheets.SHEET_DONE). 300 sheets take minut
 
 Each sheet's QR holds its sheet id and, encrypted, its answer key (qrkey.py, "Y2"),
 with the newest key of data/qr_keys.json (made the first time): if the database is
-ever lost, the paper sheets can still be scored (python -m yarats.recover).
+ever lost, the paper sheets can still be scored (recovery/recover.py).
 
 A sheet longer than two pages is fine: each student's sheet starts on a new A4 sheet
 (LaTeX adds a blank page after an odd one), so 3 pages print as 4, two A4 sheets.

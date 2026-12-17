@@ -19,7 +19,7 @@ the code, the code wins: fix this file in the same change.
 | roles | per course: `admin` (course responsible: writes RATs, adds staff) or `ta`; a user with `site_admin` is admin everywhere and creates courses |
 | roster | students and teams, uploaded as Canvas's group CSV (`canvas.py`) |
 | sheet | one printed iRAT sheet: a sheet id (`sheet_ids.py`: 8 Crockford base32 + check char), a student, a seed, the order of questions and options. Its QR: `Y2:<id>.<blob>` since 2026-12-15 (the blob: the sheet's answer key, encrypted, `qrkey.py`), `Y1:<id>` before |
-| recovery key | `data/qr_keys.json` (`qrkey.Keyring`): the AES keys that lock the QR blobs. Site admins download it (`/help/site`) to keep off the server; with it, `python -m yarats.recover` scores scanned iRAT sheets without the database |
+| recovery key | `data/qr_keys.json` (`qrkey.Keyring`): the AES keys that lock the QR blobs. Site admins download it (`/help/site`) to keep off the server; with it, `recovery/recover.py` scores scanned iRAT sheets without the database |
 | answer key | every sheet's orders (`key.py`, table `sheets`): what decodes a scan. Written when sheets are built; replaced only while no sheet has answers |
 | layout | the scan block's geometry, read from the `.sty` (`layout.py`); versioned (`v1`, `v2`), recorded in the key |
 | scan, page, upload | an uploaded PDF (`uploads`) has pages (`pages`); a page that is a sheet front becomes a `scans` row and `answers` |
@@ -115,13 +115,18 @@ The library (`yarats/`, no web, no database):
 | `layout.py` | the scan block geometry parsed from `yarats-irat.sty` + `LEGACY` older layouts |
 | `sheet_ids.py` | ids with a check character; `display()` with dashes; `normalise()` forgives typing and takes a QR's text (Y1 or Y2); `parse_qr` splits off a Y2 blob |
 | `qrkey.py` | the QR's answer key ("Y2"): `Record` (course, RAT, login, per row: question, option order, points) packed to bits, sealed with AES-GCM (`seal`/`open_blob`), base32; `Keyring` (data/qr_keys.json); `qr_modules`/`tikz_path`: the QR made with OpenCV, drawn by LaTeX |
-| `recover.py` | `python -m yarats.recover --keys qr_keys.json scans/*.pdf`: scores from scans alone (no database): CSV of scores and answers, and the pages to do by hand |
 | `grading.py` | answers → points, with adjustments (`accepted`, `counts`) |
 | `trat.py` | team cards (`plan_card`), card grading (first scratch), team sheet LaTeX (`render_card(s)`) |
 | `canvas.py` | Canvas CSVs in (gradebook, groups) and out |
 | `stats.py` | how the class answered each iRAT question: `tally` (counts per option id), `question_stats` (shares of those who answered, whole percents; `FLAGS`: easy > 90 %, hard < 50 %, with their hover text) |
 | `report/` | the results as files (no names ever): `model` (Options, Report, pick), `tables` (CSV, JSON), `latex` (Beamer deck and handout, a pgfplots chart per question, the sources zip; `latex/yarats-results.sty`), `images` (PNG via pypdfium2), `powerpoint` (python-pptx, native charts; formulas as LaTeX pictures) |
 | `scan/` | the reader: `fit` (4 ArUco markers → homography → flat, evened image), `measure` (bubble darkness vs the sheet's empty level), `rules` (thresholds, row classification, review reasons), `read`, `pdf` (one outcome per page), `images` (overlay, crops), `calibrate` (report on tests/scans) |
+
+Beside the package, `recovery/recover.py` (guide: `recovery/README.md`): scores from scans
+alone, no database (`--keys qr_keys.json scans/`): CSV of scores and answers, and the pages
+to do by hand. A script, not a module, so that it runs from a plain clone (it puts the
+repository's root on `sys.path`); the Dockerfile copies it into the image; tests load it
+by path (`tests/test_qr_recovery.py`).
 
 The site (`yarats/web/`):
 
@@ -213,6 +218,9 @@ Tests make their own sites in `tmp_path` (`create_app(tmp_path / "data")`); copy
   scans are read, the tRAT opens; its banner links the downloads); only build and *Back to
   draft* are refused. If anything of it was
   scanned, marked or scratched by then, the timer keeps it instead (and logs that).
+- `recovery/recover.py` imports `yarats.*` absolutely, after putting the repository's
+  root on `sys.path`: keep it importable without installing the package (path B of
+  `recovery/README.md`), and lint it (`ruff check yarats recovery tests tools`).
 - A Y2 QR's blob is case-sensitive base32: split it off (`parse_qr`) before anything
   upper-cases or `normalise`s the text. `scan.read.qr_text` gives the text as read.
 - Losing `qr_keys.json` loses nothing in the site (the database has every key), only the

@@ -1,15 +1,21 @@
 """iRAT scores from scanned sheets alone, without the site or its database: the
-fallback when both the server and its backups are lost.
+fallback when both the server and its backups are lost. How to run it, on the server
+or on any computer with a copy of the code: README.md beside this file.
 
-    python -m yarats.recover --keys qr_keys.json scans/*.pdf --out scores.csv
+    python recovery/recover.py --keys recovery-key.json scans/ --out scores.csv
 
 Every sheet built since 2026-12 carries its own answer key in its QR code, encrypted
-(qrkey.py: "Y2"). With the recovery key (qr_keys.json, which site admins download
+(yarats/qrkey.py: "Y2"). With the recovery key (qr_keys.json, which site admins download
 from the site and keep off the server), each scanned page is read as the site reads
 it (markers, QR, bubbles: yarats.scan), its answer key decrypted, and the sheet
 scored with the scoring it was printed with (adjustments made later in the site are
 not in the QR). Scan at 300 dpi, PDFs or images (PNG, JPG, TIFF), any order, both
-sides or fronts only.
+sides or fronts only; give files, folders (every scan in them) or patterns (scans/*.pdf,
+expanded here too, for shells that don't).
+
+A script beside the package, not in it, so that it runs from a plain copy of the
+repository: it puts the repository's root first on the import path. It needs the
+scan extra's packages (pip install ".[scan]"); the production image has them.
 
 Writes
     scores.csv             one row per sheet: course, semester, RAT number and date,
@@ -36,11 +42,16 @@ import sys
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from glob import glob
 from pathlib import Path
 
-from .layout import LETTERS, load_layout
-from .qrkey import Keyring, QrKeyError, Record, open_blob
-from .sheet_ids import display, normalise, parse_qr
+ROOT = Path(__file__).resolve().parent.parent
+if (ROOT / "yarats" / "__init__.py").is_file():                # a copy of the repository
+    sys.path.insert(0, str(ROOT))
+
+from yarats.layout import LETTERS, load_layout  # noqa: E402
+from yarats.qrkey import Keyring, QrKeyError, Record, open_blob  # noqa: E402
+from yarats.sheet_ids import display, normalise, parse_qr  # noqa: E402
 
 IMAGES = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 
@@ -69,6 +80,22 @@ class Unreadable:
     sheet_id: str = ""
 
 
+def scan_files(args: list[str]) -> list[Path]:
+    """The files to read: each argument a file, a folder (its scans, sorted) or a
+    pattern such as scans/*.pdf. Something that is none of these is kept, so that
+    reading it reports it."""
+    out: list[Path] = []
+    for a in args:
+        path = Path(a)
+        if path.is_dir():
+            out += sorted(f for f in path.iterdir() if f.is_file() and f.suffix.lower() in IMAGES | {".pdf"})
+        elif not path.exists() and any(c in a for c in "*?["):
+            out += [Path(f) for f in sorted(glob(a))] or [path]
+        else:
+            out.append(path)
+    return out
+
+
 def pages(path: Path, dpi: int = 300) -> Iterator[tuple[int, object]]:
     """(page number, greyscale image) of a PDF or an image file."""
     import cv2
@@ -78,7 +105,7 @@ def pages(path: Path, dpi: int = 300) -> Iterator[tuple[int, object]]:
             raise OSError(f"{path}: not an image")
         yield 1, img
         return
-    from .scan.pdf import render_pages
+    from yarats.scan.pdf import render_pages
     yield from enumerate(render_pages(path, dpi), start=1)
 
 
@@ -103,9 +130,9 @@ def score(sheet_id: str, rec: Record, read, file: str, page: int) -> Sheet:
 
 def read_file(path: Path, ring: Keyring, dpi: int = 300) -> tuple[list[Sheet], list[Unreadable], int]:
     """Every page of one file: (scored sheets, pages that couldn't be, pages without a sheet)."""
-    from .scan.fit import flatten
-    from .scan.read import qr_text, read_rows
-    from .scan.result import ScanError
+    from yarats.scan.fit import flatten
+    from yarats.scan.read import qr_text, read_rows
+    from yarats.scan.result import ScanError
     lay = load_layout()                       # markers and QR are where they are in every layout
     sheets, bad, backs = [], [], 0
     for n, gray in pages(path, dpi):
@@ -194,9 +221,9 @@ def _cell(text: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m yarats.recover",
+    p = argparse.ArgumentParser(prog="python recovery/recover.py",
                                 description="iRAT scores from scanned sheets, without the site's database")
-    p.add_argument("files", nargs="+", help="scanned PDFs or page images")
+    p.add_argument("files", nargs="+", help="scanned PDFs or page images, or folders of them")
     p.add_argument("--keys", required=True, help="the recovery key (qr_keys.json)")
     p.add_argument("--out", default="recovered-scores.csv", help="the CSV to write (default: %(default)s)")
     p.add_argument("--dpi", type=int, default=300, help="resolution PDF pages are read at (default: 300)")
@@ -205,9 +232,11 @@ def main(argv: list[str] | None = None) -> int:
         ring = Keyring.load(a.keys)
     except QrKeyError as e:
         raise SystemExit(str(e)) from None
+    files = scan_files(a.files)
+    if not files:
+        raise SystemExit("No scans there: give PDFs or images (PNG, JPG, TIFF), or a folder of them.")
     sheets, bad, backs = [], [], 0
-    for name in a.files:
-        path = Path(name)
+    for path in files:
         print(f"Reading {path.name}", file=sys.stderr, flush=True)
         try:
             s, b, n = read_file(path, ring, a.dpi)

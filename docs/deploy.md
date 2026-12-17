@@ -158,17 +158,20 @@ over, restore, start.
 Each iRAT sheet's QR code holds that sheet's answer key (the RAT, the student's
 username, the order of its questions and options, which options give the point),
 encrypted with a key in `data/qr_keys.json` (yarats/qrkey.py). With that file, the
-paper sheets (or their scans) can be scored without the site:
+paper sheets (or their scans, at 300 dpi) can be scored without the site by
+`recovery/recover.py`. [recovery/README.md](../recovery/README.md) is the full guide: on
+the server (the image has the script) and on any computer with a copy of the code.
+On the server, with the scans in `data/recovery/scans/` (owned by uid 1000):
 
 ```sh
-pip install -e ".[scan]"                             # on any computer with Python 3.10+
-python -m yarats.recover --keys yarats-recovery-key-2026-12-15.json scans/*.pdf --out scores.csv
+docker compose exec app python recovery/recover.py --keys /data/qr_keys.json \
+    --out /data/recovery/scores.csv /data/recovery/scans
 ```
 
 `scores.csv` has a row per sheet (course, RAT, username, score, the rows a TA should
-look at, each answer); `scores-unreadable.csv` the pages to score by hand. Scan at
-300 dpi. Scoring changes made in the site after the sheets were built are not in the
-QR codes; the tRAT can't be recovered this way.
+look at, each answer); `scores-unreadable.csv` the pages to score by hand. Scoring
+changes made in the site after the sheets were built are not in the QR codes; the tRAT
+can't be recovered this way.
 
 Site admins download the file on *Keeping the site running* (the status says when it
 was last downloaded) and keep it off the server: a password manager, or a USB stick in

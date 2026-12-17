@@ -26,10 +26,10 @@ are how you get to know it. Keep them true (rule 10).
 python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"   # Python >= 3.10, pdflatex
 (cd tests/js && npm install)                    # once: jsdom for the front-end tests
 python -m pytest -q                             # everything, ~90 s (Python, jsdom, LaTeX, OpenCV)
-ruff check yarats tests tools                   # lint; no formatter (aligned comments are kept)
+ruff check yarats recovery tests tools          # lint; no formatter (aligned comments are kept)
 docker build --target test -t yarats-test . && docker run --rm yarats-test   # the suite in the production image
 python tools/math_commands.py --check           # the formula allowlist matches the bundled KaTeX
-python -m yarats.recover --keys qr_keys.json scans/*.pdf   # iRAT scores from scans, no database
+python recovery/recover.py --keys qr_keys.json scans/  # iRAT scores from scans, no database (recovery/README.md)
 yarats-web --data <scratch folder> --port 8012  # run the site (adduser first; see README)
 python -m demo.make_demo                        # a full demo site in out/demo (minutes)
 node tools/screenshot.mjs ...                   # screenshots of a running site (see its header)
@@ -38,7 +38,7 @@ node tools/screenshot.mjs ...                   # screenshots of a running site 
 ## Rules
 
 1. **Green before done.** Run the whole suite (`pytest` includes the jsdom tests and
-   LaTeX builds) and `ruff check yarats tests tools` before saying a task is done. Report
+   LaTeX builds) and `ruff check yarats recovery tests tools` before saying a task is done. Report
    failures with their output; never claim a pass you didn't see.
 2. **Never weaken a test to pass it.** Don't delete, skip or loosen a failing test
    unless the behaviour it pins was deliberately changed, and say so. Never edit
@@ -99,6 +99,7 @@ yarats/                  library, no web: build_sheets, key, ratfile, ratmd, lat
   web/templates/         Jinja pages; _*.html are partials
 latex/                   yarats-irat.sty (sheet and scan block), yarats-trat.sty (team sheet),
                          yarats-results.sty (results' slides and charts)
+recovery/                recover.py (iRAT scores from scans, no database) + README.md (how, for people)
 tests/                   pytest + tests/js (jsdom) + tests/scans (real printer scans)
 tools/                   math_commands.py (allowlist from KaTeX), screenshot.mjs, loadtest_trat.py
 deploy/, compose.yaml, Dockerfile   production (docs/deploy.md)

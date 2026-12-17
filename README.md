@@ -22,7 +22,6 @@ yarats/
   yarats/latex_text.py        question text -> LaTeX, keeping $...$ math
   yarats/sheet_ids.py         random sheet ids with a check character
   yarats/qrkey.py             each sheet's answer key in its QR code, encrypted; the recovery key
-  yarats/recover.py           iRAT scores from scanned sheets without the site (python -m yarats.recover)
   yarats/layout.py            scan block geometry, read from the .sty (and older layouts)
   yarats/build_sheets.py      build sheets PDF + answer key
   yarats/scan/                reader for a scanned sheet (fit, measure, rules, read, pdf: a
@@ -75,6 +74,8 @@ yarats/
   Dockerfile, compose.yaml    the site in Docker: the app, Caddy (HTTPS), hourly backups
   deploy/                     Caddyfile, env.example (settings), update.sh, constraints.txt
                               (pinned Python packages)
+  recovery/                   recover.py: iRAT scores from scanned sheets without the site or its
+                              database, and README.md: how to run it, on the server or off it
   tools/                      math_commands.py (the formula allowlist, from KaTeX),
                               screenshot.mjs (screenshots of a running site, headless Chrome),
                               loadtest_trat.py (simulated phones on a site's open tRAT)
@@ -90,7 +91,7 @@ pip install -e ".[dev]"      # or just "." to build sheets, ".[web]" for the web
 yarats-web adduser you@example.com --name "Your Name" --site-admin    # the first account
 yarats-web                   # the site on http://localhost:8000/ (data in data/)
 python -m pytest             # (the front-end tests need once: cd tests/js && npm install)
-ruff check yarats tests      # lint (no auto-formatting: aligned comments are kept)
+ruff check yarats recovery tests tools   # lint (no auto-formatting: aligned comments are kept)
 ```
 
 To see everything at once, make the demo (three courses, six accounts, RATs at every

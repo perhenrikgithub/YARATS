@@ -6,7 +6,7 @@ is needed to score that sheet from the paper alone: the course, the RAT, the
 student's login and, for each printed row, which question it is, its option order
 and which options give the point. If the site and all its backups are lost, a
 stack of filled-in sheets (or their scans) can still be turned into iRAT scores
-with `python -m yarats.recover` and the recovery key (the keyring below). The tRAT
+with `recovery/recover.py` (recovery/README.md) and the recovery key (the keyring below). The tRAT
 is not covered: teams scratch on phones, and that is only in the database.
 
     QR text   Y2:<sheet id>.<blob>              (Y1:<sheet id> before 2026-12)
@@ -182,7 +182,8 @@ class Keyring:
     def to_dict(self) -> dict:
         return {"format": KEYRING_FORMAT,
                 "about": "YARATS recovery key: reads the answer keys in the iRAT sheets' QR codes "
-                         "(python -m yarats.recover --keys this-file scans.pdf). Keep it secret and safe.",
+                         "(python recovery/recover.py --keys this-file scans/, see recovery/README.md). "
+                         "Keep it secret and safe.",
                 "keys": [{"id": k, "key": base64.b64encode(v).decode(), "created": self._created.get(k, "")}
                          for k, v in sorted(self.keys.items())]}
 

@@ -27,7 +27,7 @@ At the end, report as described in *Report*.
 ```sh
 git switch main && git pull --ff-only && git status        # clean, up to date
 git switch -c maintenance-$(date +%Y-%m)
-python -m pytest -q && ruff check yarats tests tools        # green before you change anything
+python -m pytest -q && ruff check yarats recovery tests tools        # green before you change anything
 ```
 
 If it isn't green before you start, stop and report: something else is broken.
@@ -40,7 +40,7 @@ image installs. Update the pins:
 ```sh
 python -m venv /tmp/yv && . /tmp/yv/bin/activate
 pip install -U pip && pip install -e ".[dev]"                # newest versions allowed by pyproject
-python -m pytest -q && ruff check yarats tests tools
+python -m pytest -q && ruff check yarats recovery tests tools
 ```
 
 - Green: write the new pins, keeping the file's comment header:
@@ -125,7 +125,7 @@ sake: each update is a chance for the editor's preview to differ from the sheet.
 ### 6. Everything once more
 
 ```sh
-python -m pytest -q && ruff check yarats tests tools && python tools/math_commands.py --check
+python -m pytest -q && ruff check yarats recovery tests tools && python tools/math_commands.py --check
 docker build --target test -t yarats-test . && docker run --rm yarats-test
 ```
 

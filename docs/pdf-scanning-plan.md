@@ -1,7 +1,7 @@
 # PDF scanning and the RAT editor: plan
 
 > **2026-12-15:** each sheet's QR also holds its answer key, encrypted, so scanned
-> sheets can be scored without the database (`yarats/qrkey.py`, `yarats/recover.py`,
+> sheets can be scored without the database (`yarats/qrkey.py`, `recovery/recover.py`,
 > [sheet-layout.md](sheet-layout.md)).
 >
 > **Status 2026-11-27.** Phases 1 to 3 are done (the editor in

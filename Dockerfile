@@ -36,6 +36,8 @@ COPY deploy/constraints.txt deploy/constraints.txt
 COPY pyproject.toml README.md ./
 COPY latex latex
 COPY yarats yarats
+# The offline recovery script (recovery/README.md): run in the container when the database is lost.
+COPY recovery recovery
 # Editable, so that the package finds latex/ beside it (yarats.LATEX_DIR). Readable by the
 # site's user whatever the files' modes were in the checkout; writable by nobody.
 RUN pip install --no-cache-dir -c deploy/constraints.txt -e ".[web]" \
@@ -66,4 +68,4 @@ COPY tools tools
 RUN cd tests/js && npm install --no-audit --no-fund
 RUN chown -R yarats /app
 USER yarats
-CMD ["sh", "-c", "ruff check yarats tests tools && python -m pytest -q"]
+CMD ["sh", "-c", "ruff check yarats recovery tests tools && python -m pytest -q"]

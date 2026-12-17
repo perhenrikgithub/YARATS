@@ -1,10 +1,14 @@
 """The answer key in the sheet's QR ("Y2", yarats/qrkey.py) and scoring scanned sheets
-without the database (yarats/recover.py): the record, the encryption and its keyring,
+without the database (recovery/recover.py): the record, the encryption and its keyring,
 sheet ids read from both QR formats, a 300 dpi scan read back to scores, and the site's
 part (sheets built with it, the recovery key for site admins, rotating the key)."""
 import csv
+import importlib.util
 import json
 import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -12,6 +16,17 @@ import pytest
 from yarats import qrkey
 from yarats.qrkey import Keyring, QrKeyError, Record, Row, open_blob, pack, seal, unpack
 from yarats.sheet_ids import is_valid, new_sheet_id, normalise, parse_qr
+
+RECOVER = Path(__file__).resolve().parent.parent / "recovery" / "recover.py"
+
+
+def _recover():
+    """recovery/recover.py: a script beside the package, not a module in it."""
+    if "recover" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("recover", RECOVER)
+        sys.modules["recover"] = module = importlib.util.module_from_spec(spec)   # dataclasses look it up
+        spec.loader.exec_module(module)
+    return sys.modules["recover"]
 
 
 def _record(**changes) -> Record:
@@ -99,7 +114,7 @@ def test_scores_come_back_from_300_dpi_scans_without_the_database(filled_rat, ro
     from yarats.grading import grade_sheet
     from yarats.key import AnswerKey
     from yarats.ratfile import load_rat
-    from yarats.recover import main
+    main = _recover().main
 
     from . import scan_sim as sim
     monkeypatch.setattr(sim, "DPI", 300)                     # the printers scan at 300 dpi
@@ -153,7 +168,8 @@ def test_scores_come_back_from_300_dpi_scans_without_the_database(filled_rat, ro
 
 
 def test_duplicates_are_marked():
-    from yarats.recover import Sheet, mark_duplicates
+    recover = _recover()
+    Sheet, mark_duplicates = recover.Sheet, recover.mark_duplicates
     rec = _record()
     a = Sheet("a.pdf", 1, "S1", rec, readings=("A",))
     same = Sheet("a.pdf", 7, "S1", rec, readings=("A",))
@@ -163,6 +179,18 @@ def test_duplicates_are_marked():
     rebuilt = Sheet("b.pdf", 3, "S2", rec, readings=("A",))                   # two sheets, one student
     c = Sheet("a.pdf", 1, "S1", rec, readings=("A",))
     assert [s.status for s in mark_duplicates([c, rebuilt])] == ["duplicate", "duplicate"]
+
+
+def test_the_script_runs_from_anywhere_and_takes_folders_and_patterns(tmp_path):
+    run = subprocess.run([sys.executable, str(RECOVER), "--help"], cwd=tmp_path, capture_output=True,
+                         text=True)
+    assert run.returncode == 0 and "--keys" in run.stdout                     # finds yarats beside it
+    scans = tmp_path / "scans"
+    scans.mkdir()
+    for name in ("b.pdf", "a.PNG", "notes.txt"):
+        (scans / name).write_bytes(b"")
+    files = _recover().scan_files([str(scans), str(scans / "*.pdf"), str(tmp_path / "missing.pdf")])
+    assert [f.name for f in files] == ["a.PNG", "b.pdf", "b.pdf", "missing.pdf"]
 
 
 # ---- the site -------------------------------------------------------------------------

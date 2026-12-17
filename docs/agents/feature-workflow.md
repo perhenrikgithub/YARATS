@@ -56,7 +56,7 @@ questions a developer would, and showing them the result in a way they can judge
 
 ```sh
 python -m pytest -q                      # everything, incl. jsdom and LaTeX
-ruff check yarats tests tools
+ruff check yarats recovery tests tools
 docker build --target test -t yarats-test . && docker run --rm yarats-test   # when dependencies, the Dockerfile or LaTeX changed
 ```
 
