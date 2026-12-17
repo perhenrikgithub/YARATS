@@ -106,7 +106,6 @@ def test_the_commands(tmp_path, capsys):
 def test_the_page_on_keeping_the_site_running(tmp_path, monkeypatch):
     app, data = _site(tmp_path)
     monkeypatch.setenv("YARATS_VERSION", "abc1234")
-    monkeypatch.setenv("YARATS_REPO_URL", "https://git.example.no/yarats")
     ta, admin, site_admin = TestClient(app), TestClient(app), TestClient(app)
     sign_in(ta, "ta@example.com", course=COURSE)
     sign_in(admin, "boss@example.com", course=COURSE, role="admin")
@@ -114,9 +113,9 @@ def test_the_page_on_keeping_the_site_running(tmp_path, monkeypatch):
     assert ta.get("/help/site").status_code == 404                              # not for TAs
     assert "Keeping the site running" not in ta.get("/help").text
     page = admin.get("/help/site").text
-    assert "Every semester" in page and "git.example.no" in page and "abc1234" not in page   # no status
+    assert "Every semester" in page and "recovery/recover.py" in page and "abc1234" not in page   # no status
     assert 'href="/help/site"' not in admin.get("/").text                      # header link: site admins
-    assert "No backup yet. Tell the developer" in site_admin.get("/").text
+    assert "No backup yet. Fix this soon." in site_admin.get("/").text
     page = site_admin.get("/help/site").text
     assert "abc1234" in page and "None yet" in page
     assert 'href="/help/site" class="sitetab on"' in page                      # its header tab is lit

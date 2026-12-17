@@ -56,7 +56,7 @@ deploy/update.sh                  # builds the image and starts everything
 docker compose run --rm --no-deps app yarats-web --data /data adduser you@uni.no --name "Your Name" --site-admin
 ```
 
-Open `https://<YARATS_DOMAIN>/` and sign in. Then fill in `YARATS_REPO_URL` and
+Open `https://<YARATS_DOMAIN>/` and sign in. Then fill in
 `YARATS_CONTACT` in `.env` (shown to admins on *Keeping the site running*) and run
 `deploy/update.sh --no-pull` again.
 

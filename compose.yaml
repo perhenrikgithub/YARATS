@@ -40,7 +40,6 @@ services:
       # with their real address. If a CDN or another proxy is ever put in front of Caddy, set
       # Caddy's trusted_proxies to exactly that proxy, or anyone can pick their own address.
       FORWARDED_ALLOW_IPS: "*"
-      YARATS_REPO_URL: ${YARATS_REPO_URL:-}
       YARATS_CONTACT: ${YARATS_CONTACT:-}
     volumes:
       - ${YARATS_DATA:-./data}:/data

@@ -161,5 +161,6 @@ After the update:
 4. **These documents.** Run the commands in AGENTS.md and the README as written; fix
    whatever has drifted. Check that `docs/agents/codebase.md` still matches the code
    (module list, tables, test counts).
-5. **Ask the human** to do their yearly items on *Keeping the site running* in the site
-   (who has access, the server with IT).
+5. **Ask the human** to do their yearly item on *Keeping the site running* in the site
+   (who has access), and check with IT yourself, or through the human, that the
+   server's operating system is still supported and the server still the right size.

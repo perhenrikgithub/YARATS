@@ -158,7 +158,7 @@ def help_site(request: Request):
     if require_user(request)["site_admin"]:
         status = site_status(c.data)
     return page(request, c, "help_site.html", state=status,
-                repo=os.environ.get("YARATS_REPO_URL", ""), contact=os.environ.get("YARATS_CONTACT", ""))
+                contact=os.environ.get("YARATS_CONTACT", ""))
 
 
 @router.get("/help/markdown/template.md")
