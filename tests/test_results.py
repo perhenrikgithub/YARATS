@@ -3,7 +3,6 @@ the class (yarats/report): shares of those who answered over finished sheets, th
 hover text, no names in anything for the class, and the results kept when a course is
 archived."""
 import io
-import json
 import shutil
 import zipfile
 
@@ -13,14 +12,11 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
-from yarats.build_sheets import plan_sheet
-from yarats.key import AnswerKey
-from yarats.layout import LETTERS, load_layout
-from yarats.ratfile import Student, load_rat
-from yarats.web.app import create_app
+from yarats.layout import LETTERS
+from yarats.ratfile import Student
 from yarats.web.stats import results
 
-from .conftest import sign_in, write_filled_rat
+from .conftest import sign_in, site_with_sheets, write_filled_rat
 
 NAMES = ["Kari Nordmann", "Ola Ås", "Per Berg", "Siv Dal", "Liv Lund", "Nils Strand"]
 latex = pytest.mark.skipif(not shutil.which("pdflatex"), reason="needs pdflatex")
@@ -29,20 +25,10 @@ latex = pytest.mark.skipif(not shutil.which("pdflatex"), reason="needs pdflatex"
 @pytest.fixture
 def site(tmp_path):
     """The filled RAT (14 questions) with sheets for six students, a course admin signed in."""
-    app = create_app(tmp_path / "data")
-    c = app.state.yarats
-    path = write_filled_rat(tmp_path)
-    rat = load_rat(path)
-    course = c.rats.course_of_file(rat)
-    c.rats.import_rat(rat, json.loads(path.read_text()), course)
     students = [Student(f"s{i}", name, name.split()[0].lower(), str(1 + i // 3))
                 for i, name in enumerate(NAMES)]
-    c.store.save_students(course, students)
-    sheets = {s.id: plan_sheet(rat, s) for s in students}
-    c.rats.import_key(AnswerKey(rat.id, load_layout().version, list(sheets.values())))
-    staff = TestClient(app)
-    sign_in(staff, "boss@example.com", course=course, role="admin")
-    return {"app": app, "c": c, "rat": rat, "course": course, "sheets": sheets, "staff": staff}
+    site = site_with_sheets(tmp_path, write_filled_rat(tmp_path), students)
+    return {**site, "sheets": {s.student.id: s for s in site["planned"]}}
 
 
 def answer(site, student: str, choices: dict | None = None, only: set | None = None):

@@ -7,17 +7,12 @@ import pytest
 
 pytest.importorskip("fastapi")
 
-from fastapi.testclient import TestClient
 
-from yarats.build_sheets import plan_sheet
-from yarats.key import AnswerKey
-from yarats.layout import load_layout
-from yarats.ratfile import Student, load_rat
-from yarats.web.app import create_app
+from yarats.ratfile import Student
 from yarats.web.results import course_scores
 from yarats.web.sheets import Sheets
 
-from .conftest import EXAMPLES, sign_in
+from .conftest import EXAMPLES, site_with_sheets
 
 HTML = {"Accept": "text/html,application/xhtml+xml"}
 
@@ -26,19 +21,13 @@ HTML = {"Accept": "text/html,application/xhtml+xml"}
 def site(tmp_path):
     """The example RAT with sheets for three students in teams 1, 1 and 2 (no LaTeX
     needed: the answer key is planned, not built), an admin signed in."""
-    app = create_app(tmp_path / "data")
-    c = app.state.yarats
-    rat = load_rat(EXAMPLES / "test_example.json")
-    course = c.rats.course_of_file(rat)
-    c.rats.import_rat(rat, json.loads((EXAMPLES / "test_example.json").read_text()), course)
     students = [Student("s1", "Kari Nordmann", "kari", "1"), Student("s2", "Ola Ås", "ola", "1"),
                 Student("s3", "Per Berg", "per", "2")]
-    c.store.save_students(course, students)
-    c.rats.import_key(AnswerKey(rat.id, load_layout().version, [plan_sheet(rat, s) for s in students]))
-    client = TestClient(app)
-    uid = sign_in(client, "boss@example.com", course=course, role="admin")
+    site = site_with_sheets(tmp_path, EXAMPLES / "test_example.json", students)
+    c, rat = site["c"], site["rat"]
     sheets = {s.student.id: s.sheet_id for s in c.store.answer_key(rat.id).sheets}
-    return {"client": client, "c": c, "rat": rat.id, "course": course, "sheets": sheets, "uid": uid}
+    return {"client": site["staff"], "c": c, "rat": rat.id, "course": site["course"], "sheets": sheets,
+            "uid": site["uid"]}
 
 
 # ---- a sheet keeps the team printed on it --------------------------------------------

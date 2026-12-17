@@ -17,20 +17,16 @@ if not shutil.which("pdflatex"):
 from fastapi.testclient import TestClient
 
 from yarats.ratfile import load_rat
-from yarats.web.app import create_app
 
 from . import scan_sim as sim
-from .conftest import sign_in
+from .conftest import sign_in, site_with_course
 
 GROUPS = Path(__file__).parent / "fixtures" / "canvas" / "groups.csv"
 
 
 @pytest.fixture
 def site(tmp_path):
-    app = create_app(tmp_path / "data")
-    app.state.yarats.store.add_course("ttm4100-2027v", "TTM4100", "2027V", "Kommunikasjon")
-    admin = TestClient(app)
-    sign_in(admin, "boss@example.com", course="ttm4100-2027v", role="admin")
+    app, admin = site_with_course(tmp_path)
     return {"app": app, "admin": admin, "tmp": tmp_path}
 
 

@@ -13,20 +13,16 @@ from fastapi.testclient import TestClient
 
 from yarats.latex_text import to_latex
 from yarats.ratfile import Student
-from yarats.web.app import create_app
 from yarats.web.builds import length_text
 
-from .conftest import sign_in
+from .conftest import sign_in, site_with_course
 
 COURSE = "ttm4100-2027v"
 
 
 @pytest.fixture
 def site(tmp_path):
-    app = create_app(tmp_path / "data")
-    app.state.yarats.store.add_course(COURSE, "TTM4100", "2027V", "Kommunikasjon")
-    admin = TestClient(app)
-    sign_in(admin, "boss@example.com", course=COURSE, role="admin")
+    app, admin = site_with_course(tmp_path, COURSE)
     return {"app": app, "admin": admin, "store": app.state.yarats.store}
 
 

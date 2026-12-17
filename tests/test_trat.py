@@ -16,12 +16,11 @@ from yarats.key import AnswerKey
 from yarats.layout import load_layout
 from yarats.ratfile import RatFileError, Student, load_rat
 from yarats.trat import grade_card, plan_card
-from yarats.web.app import create_app
 from yarats.web.results import course_scores
 from yarats.web.trat import card_of, digest, new_credentials
 from yarats.web.workflow import stage
 
-from .conftest import EXAMPLES, sign_in
+from .conftest import EXAMPLES, sign_in, site_with_sheets
 
 RAT = EXAMPLES / "test_example.json"
 
@@ -56,15 +55,10 @@ def test_only_the_first_scratch_gives_the_point():
 def site(tmp_path):
     """The example RAT with sheets for four students (teams 1, 1, 2 and 3), team sheets for
     the three teams (made here, without LaTeX), an admin signed in, and two phones."""
-    app = create_app(tmp_path / "data")
-    c = app.state.yarats
-    rat = load_rat(RAT)
-    course = c.rats.course_of_file(rat)
-    c.rats.import_rat(rat, json.loads(RAT.read_text()), course)
     students = [Student("s1", "Kari Nordmann", "kari", "1"), Student("s2", "Ola Ås", "ola", "1"),
                 Student("s3", "Per Berg", "per", "2"), Student("s4", "Siv Dal", "siv", "3")]
-    c.store.save_students(course, students)
-    c.rats.import_key(AnswerKey(rat.id, load_layout().version, [plan_sheet(rat, s) for s in students]))
+    site = site_with_sheets(tmp_path, RAT, students)
+    app, c, rat = site["app"], site["c"], site["rat"]
     links, rows = {}, []
     for team in ("1", "2", "3"):
         card = plan_card(rat, team)
@@ -75,11 +69,8 @@ def site(tmp_path):
                      "questions": json.dumps([{"position": q.position, "question_id": q.question_id,
                                                "options": q.options} for q in card.questions])})
     c.store.save_team_sheets(rat.id, None, rows)
-    staff = TestClient(app)
-    uid = sign_in(staff, "boss@example.com", course=course, role="admin")
     cards = {r["team"]: card_of(r) for r in c.store.team_sheets(rat.id)}
-    return {"app": app, "c": c, "rat": rat, "course": course, "staff": staff, "uid": uid, "links": links,
-            "cards": cards, "phone1": TestClient(app), "phone2": TestClient(app)}
+    return {**site, "links": links, "cards": cards, "phone1": TestClient(app), "phone2": TestClient(app)}
 
 
 def letters(site, team, position):

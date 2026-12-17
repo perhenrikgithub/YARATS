@@ -187,7 +187,7 @@ KaTeX 0.19.1 with mhchem and Font Awesome Free (solid) are vendored; update them
 |---|---|
 | `test_basics.py` | to_latex, bad_math, plain, sheet ids, layout parsing, RAT files, building sheets |
 | `test_row_rules.py` | the reader's row rules on synthetic bubbles |
-| `test_scan_roundtrip.py`, `test_pdf_scan.py` | build → fill in → render → read, single images and PDFs (`scan_sim.py` simulates a scanner: blur, noise, skew, rotation) |
+| `test_pdf_scan.py` | build → fill in → render → read, a simulated stack of sheets in one PDF (`scan_sim.py` simulates a scanner: blur, noise, skew, rotation) |
 | `test_printer_scans.py`, `test_golden.py` | **real** printer scans of 15 hand-filled sheets (4 pens incl. pencil; strong, faint, ticks, doubles, changed answers): each row must read as `tests/scans/expected.json` says; `golden.json` pins every reading. Instructions to remake: `tests/scans/INSTRUCTIONS.md` |
 | `test_web_pdf.py` | uploading PDFs in the site, review, unreadable pages, duplicates |
 | `test_editor.py` | the editor API, problems, previews (LaTeX errors mapped to questions), copies, rescoring, the allowlist end to end, deleting a RAT (a day later, kept, typed confirmation after a download) |

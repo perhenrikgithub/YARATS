@@ -1,6 +1,7 @@
 """A simulated stack of scanned sheets in one PDF, read page by page.
 
 Needs pdflatex, pypdfium2 and opencv-contrib; skipped otherwise."""
+import json
 import shutil
 
 import numpy as np
@@ -27,7 +28,7 @@ def stack(tmp_path_factory):
     same RAT, whose sheet ids that key doesn't know."""
     tmp = tmp_path_factory.mktemp("pdf")
     rat = write_filled_rat(tmp)
-    res = build(rat, EXAMPLES / "test_roster.json", tmp / "out")
+    res = {"rat": rat, **build(rat, EXAMPLES / "test_roster.json", tmp / "out")}
     other = build(rat, EXAMPLES / "test_roster.json", tmp / "other")
     return res, AnswerKey.load(res["key"]), other
 
@@ -40,7 +41,8 @@ def test_pdf_of_a_class(stack):
     fronts = {i: sim.render_page(res["pdf"], 2 * i + 1) for i in range(4)}
     expected = {}
     expected[0] = sim.answer_sheet(fronts[0], s[0].option_counts, rng)                    # clean
-    expected[1] = sim.answer_sheet(fronts[1], s[1].option_counts, rng, change_rows=(4,))  # flagged
+    expected[1] = sim.answer_sheet(fronts[1], s[1].option_counts, rng,   # flagged: a changed answer,
+                                   change_rows=(4,), skip_rows=(9,))        # and a row left empty
     # fronts[2] stays untouched: a sheet handed in blank
     # student 3: front with the QR scrubbed (the TA has to pick the student)
     sim.answer_sheet(fronts[3], s[3].option_counts, rng)
@@ -72,11 +74,17 @@ def test_pdf_of_a_class(stack):
     assert got0 == expected[0]
     got1 = {r.position: r.result for r in by_page[1].read.rows}
     assert got1 == expected[1]
-    assert by_page[1].read.needs_ta == [4]
+    assert by_page[1].read.needs_ta == [4, 9]               # an empty row is never scored blank by itself
+    assert {r.position: r.reason for r in by_page[1].read.rows if r.reason} == {4: "multiple", 9: "empty"}
     assert by_page[3].read.blank is False and by_page[4].read.blank is True
     assert by_page[4].read.needs_ta == list(range(1, 15))     # blank: every row empty, but no TA work
     assert by_page[5].markers == 4 and "QR" in by_page[5].message
     assert scanpdf.same_answers(by_page[1].read, by_page[7].read)
+
+    # a letter read off the sheet is one of that question's options in the RAT
+    qid, option = s[0].decode(1, got0[1])
+    bank = {q["id"]: q for q in json.loads(res["rat"].read_text())["questions"]}
+    assert option in {o["id"] for o in bank[qid]["options"]}
 
     summary = scanpdf.summary(read, key)
     assert [it["sheet_id"] for it in summary["sheets"]["clean"]] == [s[0].sheet_id]

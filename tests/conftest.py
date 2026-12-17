@@ -76,3 +76,39 @@ def sign_in(client, email: str, *, course: str | None = None, role: str = "ta", 
     page = client.get("/help/scanning").text
     client.headers["X-CSRF-Token"] = re.search(r'<meta name="csrf" content="([^"]+)"', page).group(1)
     return uid
+
+
+def site_with_course(tmp_path: Path, course: str = "ttm4100-2027v"):
+    """A new site with one empty course and its admin signed in: (app, admin client)."""
+    from fastapi.testclient import TestClient
+
+    from yarats.web.app import create_app
+    app = create_app(tmp_path / "data")
+    app.state.yarats.store.add_course(course, "TTM4100", "2027V", "Kommunikasjon")
+    admin = TestClient(app)
+    sign_in(admin, "boss@example.com", course=course, role="admin")
+    return app, admin
+
+
+def site_with_sheets(tmp_path: Path, rat_path: Path, students) -> dict:
+    """A new site with the RAT in `rat_path` in its course, an answer key planned (not
+    built: no LaTeX) for `students`, and an admin signed in:
+    {"app", "c", "rat", "course", "planned", "staff", "uid"}."""
+    from fastapi.testclient import TestClient
+
+    from yarats.build_sheets import plan_sheet
+    from yarats.key import AnswerKey
+    from yarats.layout import load_layout
+    from yarats.ratfile import load_rat
+    from yarats.web.app import create_app
+    app = create_app(tmp_path / "data")
+    c = app.state.yarats
+    rat = load_rat(rat_path)
+    course = c.rats.course_of_file(rat)
+    c.rats.import_rat(rat, json.loads(rat_path.read_text()), course)
+    c.store.save_students(course, students)
+    planned = [plan_sheet(rat, s) for s in students]
+    c.rats.import_key(AnswerKey(rat.id, load_layout().version, planned))
+    staff = TestClient(app)
+    uid = sign_in(staff, "boss@example.com", course=course, role="admin")
+    return {"app": app, "c": c, "rat": rat, "course": course, "planned": planned, "staff": staff, "uid": uid}
