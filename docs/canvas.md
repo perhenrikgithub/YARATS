@@ -49,7 +49,7 @@ python -m yarats.canvas upload --gradebook grades_export.csv \
 
 `--results` is a single RAT's CSV (`/rats/<id>/export.csv`). The site's course page
 now has one CSV with every RAT (*Scores*); the converter will read that once its
-columns for Canvas are settled. This step isn't in the site yet. The file written:
+columns for Canvas are settled. The file written:
 
 - keeps the gradebook's own identity columns (`Student, ID, SIS Login ID, Section`)
   and adds the chosen assignment column with its id, so Canvas fills the existing
@@ -71,27 +71,13 @@ Files with special characters should be UTF-8, which is what YARATS writes.
 
 ## Weighting
 
-Planned with the tRAT, which isn't built: today YARATS exports only the iRAT.
+The weighting is done in YARATS, not in Canvas (decided 2026-12-02): the scores CSV
+has each student's total first, then each RAT's iRAT, tRAT and total (see
+[website.md](website.md), *Scores*). Import only the columns you want graded.
+Every RAT counts: a student without a sheet gets 0, and a cancelled tRAT counts the
+student's iRAT score.
 
-The final grade is computed in Canvas, not in YARATS. Put the *Individual Quiz*
-columns in one assignment group and the *Team Quiz* columns in another, and turn
-on "Weight final grade based on assignment groups" (e.g. 70% and 30%). YARATS
-exports the two columns per RAT and never a weighted total, which Canvas would
-count as one more assignment.
-
-- A student marked *Absent* gets 0 in both columns; one who was there without an
-  iRAT sheet gets 0 for the iRAT and the team's tRAT score (decided 2026-12-01,
-  replacing "no tRAT score" from 2026-11-17; see architecture-plan.md).
-- If a tRAT is cancelled but the iRAT was held (rare: normally both are
-  cancelled together), YARATS exports each student's iRAT percentage in that
-  week's *Team Quiz* column too. The week then counts 70% × iRAT + 30% × iRAT,
-  which is the iRAT, so the iRAT counts for that week. Nothing needs changing in
-  Canvas. This relies on every quiz column having the same points possible
-  (100 today), so that each is worth the same within its group.
-
-## Later
-
-The website will do the upload step from its pages: upload the gradebook export,
-link each RAT to its *Individual* and *Team* columns, and download one file with
-both (phase 5 in `docs/architecture-plan.md`). The roster step is in the site
-already.
+Getting the scores into Canvas stays a manual step (decided 2026-12-05): download the
+CSV from the site and import it under Grades > Import, or convert it with
+`python -m yarats.canvas upload` as above. The site has no gradebook upload or Canvas
+link.

@@ -1,5 +1,5 @@
 "use strict";
-/* YARATS: the RAT editor (docs/rat-editor-plan.md). Uses h, $, api and csrf from desk.js,
+/* YARATS: the RAT editor (docs/website.md). Uses h, $, api and csrf from desk.js,
    and KaTeX (with mhchem) for the preview when it is loaded.
 
      renderMathIn(el) the same for read-only text: elements marked data-tex

@@ -21,7 +21,7 @@ Linux capabilities (Caddy keeps the one for ports below 1024).
 Ask IT for:
 
 - **A VM**: 2 vCPUs, 4 GB RAM, 40–50 GB SSD, Linux (Ubuntu LTS or Debian, whichever IT
-  supports). Why this size: the load test in [trat-plan.md](trat-plan.md) (300 students
+  supports). Why this size: the load test below (300 students
   scratching while a 300-sheet scan was read and 300 sheets were built used at most
   about 450 MB). A RAT for 300 students takes about 280 MB on disk (the scanned PDF and
   its page images); the Docker image is about 1.3 GB.
@@ -179,6 +179,39 @@ a locked drawer. It is also in the backups. To change the key (say, a copy was l
 `docker compose exec app yarats-web --data /data qr-key --rotate`; sheets built from
 then on use the new key, older ones keep working, and the site asks the site admins to
 download the file again.
+
+## Load tests
+
+Numbers to compare against when the site seems slow, or after a change to scratching,
+the live view, uploads or builds. `tools/loadtest_trat.py` plays the phones against a
+running site (fictional teams, one phone per team from the sheets PDF's team codes,
+races and a consistency check). Times are median / 95th percentile / most.
+
+**The campus VM** (2026-12-14: 2 vCPUs, behind Caddy, phones simulated from a laptop on
+campus). Every run correct: no failed request, every race lost by exactly one phone.
+
+| ms | 149 teams, a scratch every 4–10 s (70 req/s) | 60 teams, a scratch every 20–60 s (26 req/s) |
+|---|---|---|
+| a card fetch | 99 / 385 / 1810 | 43 / 89 / 676 |
+| a scratch | 97 / 479 / 2747 | 48 / 92 / 141 |
+| every phone scratching at once | 1603 / 2965 / 3165 | 977 / 1527 / 1545 |
+
+The site's process used one full core in the first run: one Python process is the
+limit, and Caddy (TLS) took 10–14 %. Scratches at the same instant wait for each other
+(one writer); in class teams scratch seconds apart, so 15–20 teams are well within it.
+
+**A laptop** (2026-12-06, M1 Pro, localhost): 300 phones in 75 teams (~120 req/s) and
+the live view, while an admin built a RAT for 300 (899 pages, 123 s) and a TA uploaded a
+300-sheet scan (137 MB, read in 82 s, 0.27 s a page). 25 000 requests, none failed;
+a scratch 4 / 8 / 14 ms before, 7 / 47 / 107 ms with both running. Memory: about 135 MB
+idle, 420 MB while reading the scan, pdflatex about 60 MB more.
+
+What costs time: the **live view** (75 teams' cards are 60 ms of work, fetched every
+3 s by each open live view; the phones wait for it, since one process runs one Python
+thread at a time); **building** is mostly LaTeX computing QR codes (about 0.1 s each,
+run with `nice`); **reading** a scan shares the interpreter and adds tens of ms. A
+phone's poll sends its card's version and gets "same" when nothing changed (1.4 ms of
+server CPU instead of 2.75 ms for a full card).
 
 ## Watching it
 

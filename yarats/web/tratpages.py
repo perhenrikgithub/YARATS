@@ -1,4 +1,4 @@
-"""The tRAT for the course's staff (docs/trat-plan.md). The team sheets are built with
+"""The tRAT for the course's staff (docs/website.md, The tRAT). The team sheets are built with
 the students' sheets, in the same PDF (builds.py).
 
     POST /rats/<id>/trat/open       teams may scratch (TAs); its clock starts

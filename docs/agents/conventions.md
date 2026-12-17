@@ -63,8 +63,10 @@ The author reviewed every visible text by hand; keep the voice.
 
 ## Documentation
 
-- `docs/*-plan.md` keep decisions and their reasons, newest status at the top
-  ("Built on 2026-12-05 (from the backlog)" style sections with dates).
+- `docs/website.md` describes what the site does now; `docs/decisions.md` keeps each
+  choice and its reason in a line or two, with its date; `docs/roadmap.md` lists what
+  may come. No plan files: plan in the conversation, then describe what was built in
+  website.md, add the reason to decisions.md, and remove the item from roadmap.md.
 - Formats (`rat-file-format.md`, `sheet-layout.md`, `canvas.md`) are reference: keep
   them exact.
 - `docs/deploy.md` is for whoever runs the server; the site's `/help/site` is the

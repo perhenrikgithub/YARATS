@@ -1,4 +1,4 @@
-"""The tRAT (docs/trat-plan.md): team cards, scratching from several phones with the
+"""The tRAT (docs/website.md, The tRAT): team cards, scratching from several phones with the
 server deciding, the staff's fixes, and each student's tRAT score."""
 import json
 import re

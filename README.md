@@ -67,7 +67,7 @@ yarats/
                               in by hand (INSTRUCTIONS.md), their scan, what the reader must make
                               of them (expected.json) and its pinned readings (golden.json)
   tests/js/                   the front end in jsdom (needs Node: cd tests/js && npm install)
-  docs/                       formats, sheet layout, scanning, plans; deploy.md (the server)
+  docs/                       the website, formats, decisions, roadmap; deploy.md (the server)
   docs/agents/                context for AI coding agents (not for reading): the codebase,
                               conventions, the feature workflow, maintenance, operations
   AGENTS.md, CLAUDE.md        what an AI agent reads first (CLAUDE.md just includes AGENTS.md)
@@ -105,7 +105,7 @@ yarats-web --data out/demo --host 0.0.0.0 --port 8001
 In the site: create a course on the home page, upload its roster from Canvas
 (*Students*), write a RAT (*New RAT*, or *Import .md / .zip*), build and print its
 sheets, then upload the scanned stack on the course page. The site's *Help* tab
-explains the rest; [docs/scanning.md](docs/scanning.md) is the full description.
+explains the rest; [docs/website.md](docs/website.md) is the full description.
 
 Without the site, from the command line:
 
@@ -116,7 +116,7 @@ yarats-web --rat examples/test_example.json --key out/ttm4100-2027v-rat03_key.js
 ```
 
 The last line adds a RAT file and the key of its printed sheets to the site (for
-development and the demo, see scanning.md). `yarats-build` is the same as
+development and the demo, see website.md). `yarats-build` is the same as
 `python -m yarats.build_sheets`; `yarats-web` the same as `python -m yarats.web`.
 
 Output of `yarats-build` in `out/`: `<rat id>_irat.pdf` (one A4 sheet per student, print duplex),
@@ -149,7 +149,7 @@ The test suite is what makes YARATS safe to change, by people and by agents alik
   --rm yarats-test` runs all of it inside the Docker image the server uses, with its
   TeX Live, OpenCV and Python.
 
-Load tests (scripts not kept; numbers in [docs/trat-plan.md](docs/trat-plan.md)): 300
+Load tests (numbers in [docs/deploy.md](docs/deploy.md), *Load tests*): 300
 students in 75 teams scratching on their phones while a 300-sheet scan is read and
 300 sheets are built, on a laptop: no request failed, median 4–10 ms, at most 450 MB.
 
@@ -187,7 +187,7 @@ Tell the agent what you want and ask it to follow the workflow, for example:
 
 What happens, and your part in it:
 
-1. **The agent reads up and asks.** It reads the plan docs and code for that area, then
+1. **The agent reads up and asks.** It reads the docs (what the site does, the decisions behind it) and code for that area, then
    asks you what only you can decide (wording, defaults, who may do it), with a
    recommendation. Answer those; let it decide the rest.
 2. **It works on a branch, test first.** It writes a test for the new behaviour, then
@@ -233,18 +233,10 @@ but complete.
   versions, thresholds and calibration
 - [docs/canvas.md](docs/canvas.md): roster and teams from Canvas exports, scores back by
   Grades > Import (no API)
-- [docs/scanning.md](docs/scanning.md): the website: accounts, roles and courses, writing
-  and importing RATs, uploading scanned PDFs, review, closing a RAT, a demo class, the database
+- [docs/website.md](docs/website.md): the website: accounts, roles and courses, writing
+  and importing RATs, uploading scanned PDFs, review, the tRAT, scores, question results,
+  a demo class, the database
 - [docs/deploy.md](docs/deploy.md): running the site on a server (Docker, HTTPS, backups,
   restoring, updating, data protection)
-- [docs/architecture-plan.md](docs/architecture-plan.md): the website (FastAPI, SQLite, Canvas
-  by CSV) around the library, running it on campus, phased plan
-- [docs/pdf-scanning-plan.md](docs/pdf-scanning-plan.md): scanned PDFs from the campus
-  printers, the RAT editor, the front end, phases
-- [docs/rat-editor-plan.md](docs/rat-editor-plan.md): making RATs in the site (editor,
-  preview, Markdown import and export)
-- [docs/trat-plan.md](docs/trat-plan.md): the tRAT (team sheets with a QR code per team,
-  scratching on a phone) and what had to be in place before it
-
-The plans keep the decisions and their reasons; each starts with a status saying
-what was built and where the build went another way.
+- [docs/decisions.md](docs/decisions.md): the choices that shaped YARATS, and why
+- [docs/roadmap.md](docs/roadmap.md): planned and potential features

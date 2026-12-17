@@ -362,9 +362,8 @@ Where to look in the code: `yarats/web/workflow.py` (a RAT's seven steps, and wh
 can be closed), `trat.py`, `scratch.py` and `tratpages.py` (the tRAT), `results.py`
 (the scores table, totals and weighting), `store.py` (`archive_course`, `_drop_staff`,
 `_forget_if_courseless`: what archiving does to staff and accounts), `admin.py`
-(*Accounts*, *Staff*). The plans and decisions are in `docs/` (start with
-[docs/architecture-plan.md](../docs/architecture-plan.md) and
-[docs/trat-plan.md](../docs/trat-plan.md)).
+(*Accounts*, *Staff*). The decisions and their reasons are in
+[docs/decisions.md](../docs/decisions.md).
 
 **Not in the demo yet:**
 

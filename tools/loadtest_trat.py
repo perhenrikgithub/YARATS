@@ -1,5 +1,5 @@
 """Load test for the tRAT: many simulated phones open their team's scratchcard almost at
-once, poll it as scratch.js does, scratch, and race each other (docs/trat-plan.md).
+once, poll it as scratch.js does, scratch, and race each other (docs/deploy.md, Load tests).
 
 Fictional data only. On a scratch course:
 

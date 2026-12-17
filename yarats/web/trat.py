@@ -1,5 +1,5 @@
 """The tRAT in the site: team cards, scratching, and the team's score per student
-(docs/trat-plan.md).
+(docs/website.md, The tRAT).
 
 A RAT with a tRAT (`has_trat`, decided while a draft) gets its team sheets with its
 students' sheets, in the same PDF (builds.py): one per team on those sheets, each with

@@ -1,4 +1,4 @@
-// The tRAT scratchcard on a team's phone (scratch.py, docs/trat-plan.md).
+// The tRAT scratchcard on a team's phone (scratch.py, docs/website.md).
 //
 // The phone never knows the answers: a letter shows as right or wrong only when the
 // server has saved the scratch and says so. Tapping a letter arms it ("Tap again to

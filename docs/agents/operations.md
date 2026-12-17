@@ -118,7 +118,7 @@ account too. Only with the human's say-so, for the person in question.
 
 **The site is slow.** `docker stats --no-stream`. In class, several open live views
 (each refreshes 75 teams' cards every 3 s) or a large scan being read add a little
-latency; the load tests in `docs/trat-plan.md` say what's normal. Persistent CPU at
+latency; the load tests in `docs/deploy.md` say what's normal. Persistent CPU at
 100 % with nobody using the site is a bug: capture the log and report.
 
 ## The restore drill (yearly, with permission)

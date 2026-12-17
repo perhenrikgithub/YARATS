@@ -152,7 +152,7 @@ sections, with a progress bar and a **Review** button.
 | Clean | every row read automatically | none: finished as it is read |
 | Blank | no mark anywhere | none: scores 0 |
 | Couldn't read | a page with a sheet, but no readable QR code | pick the student; the page is read again |
-| Not scanned | no sheet in any upload | upload it, **Absent** (wasn't there: 0 on the iRAT and the tRAT), **Sheet missing (mark 0)** (was there, no sheet came in: 0 on the iRAT, the team's score on the tRAT), or **Mark manually** (a score, or the answers) |
+| Not scanned | no sheet in any upload | upload it, **Give 0** (0 on the iRAT and the tRAT; *Give 0 to all* does every one), or **Mark manually** (a score, or the answers) |
 | No sheet | absent, marked 0, a score by hand, or answers entered by hand | undo if the sheet turns up (a scan replaces it anyway) |
 
 The review screen (`/review/<sheet id>`) shows what the scanner saw (or the
@@ -180,17 +180,55 @@ calibrated on greyscale printer scans of the testbed in `tests/scans` (see
 [sheet-layout.md](sheet-layout.md)).
 
 **Scores** (course page, the course's staff): one table with every student and every
-RAT with sheets, and one CSV for Canvas (`/courses/<id>/scores.csv`: one row per
-student, a column of points per RAT, its maximum in the header). A score shows once
-the sheet is finished. When a RAT's scoring changes after the scores were downloaded,
-the course page and the scores page say so. The scanned PDFs can also be uploaded on
-a RAT's own page; they're sorted by RAT either way.
+RAT with sheets, and one CSV for Canvas (`/courses/<id>/scores.csv`): per student their
+total, then per RAT its iRAT, tRAT and total. A RAT's total weights the tRAT by the
+course's setting (30 % unless an admin changes it); a student's total is the average of
+their RATs, or of their best n if the course says so (the cogwheel on the scores page).
+A column is in the CSV once it is ready (every iRAT sheet finished; the tRAT closed or
+cancelled); the table greys out the others with why. When a RAT's scoring changes after
+the scores were downloaded, the course page and the scores page say so. The scanned PDFs
+can also be uploaded on a RAT's own page; they're sorted by RAT either way.
 
 From the command line, without the site:
 
 ```
 yarats-scan-pdf scans.pdf --key out/<rat id>_key.json [--json summary.json]
 ```
+
+## The tRAT
+
+Each team takes the tRAT right after the iRAT, on paper questions, scratching its
+answers on a phone. Whether a RAT has a tRAT, and which questions are on it (each
+question on both, or on one only), is set in the editor while it is a draft.
+
+- **Team sheets** come in the same PDF as the students' sheets, team by team: one sheet
+  per team with a QR code (`https://<site>/t/<token>`, and a short code to type at `/t`
+  if the camera can't read it), plus question-only sheets so the team shares two and
+  two. The questions keep their order; the options are shuffled per team and lettered
+  A–E, the same on the phone. The links use `YARATS_PUBLIC_URL`.
+- **The phone** (`/t/<token>`, no account) works only while the tRAT is open. Any phone
+  with the link can scratch: two taps per scratch, the server decides each one and shows
+  every phone the others' scratches. Only the first scratch earns the point. When the
+  card is done it says so, with the score.
+- **The staff** (the RAT's page): open and close the tRAT, a live view of every team's
+  card with a timer (an optional time limit, and *Close the tRAT by itself*), void a
+  mis-tap (logged with a reason), set one student's tRAT score by hand (for one who sat
+  with another team), or **cancel** the tRAT, so each student's iRAT score counts for it.
+  Closing the RAT closes its tRAT; a closed tRAT can be opened again.
+- **Scores** show once the tRAT is closed. A student gets the team printed on their iRAT
+  sheet's score; a score set by hand wins.
+- Wrong links and codes are rate limited (30 per address in 10 minutes).
+
+## Question results
+
+A RAT's *Results* (`/rats/<id>/results`, the course's staff): for each iRAT question, the
+share choosing each option among the finished sheets (blanks left out), letters in the
+order the options were written, and flags (easy: over 90 % correct; hard: under 50 %).
+Exports for the class, without names: PDF slides (Beamer, the default), PowerPoint, a
+PDF handout, LaTeX source, images or CSV/JSON; staff can also get every student's
+answer as a CSV. The flags stay on the staff page and data. When a course is archived,
+each RAT's counts are kept, so results survive. Code: `yarats/stats.py`,
+`yarats/report/`, `yarats/web/statpages.py`.
 
 ## Trying it without a printer
 

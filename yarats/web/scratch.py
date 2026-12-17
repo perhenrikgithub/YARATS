@@ -1,4 +1,4 @@
-"""The scratchcard: what a team's phone opens (docs/trat-plan.md). No account: the
+"""The scratchcard: what a team's phone opens (docs/website.md, The tRAT). No account: the
 team's link (its QR code) or short code is the credential, and the card only shows
 while the tRAT is open.
 
@@ -12,7 +12,7 @@ while the tRAT is open.
 
 Every card carries its version (`v`, Trat.version). Most polls find nothing new; those
 are answered from the RAT's row and three counts, without parsing the RAT or building
-the card, which is most of a poll's work (docs/trat-plan.md, the load tests).
+the card, which is most of a poll's work (docs/deploy.md, Load tests).
 
 No session and no CSRF token here: the link is the credential, and a scratch must be
 sent as JSON, which a form on another site can't do. Each phone gets a random id in a

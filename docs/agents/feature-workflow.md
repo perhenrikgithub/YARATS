@@ -12,8 +12,8 @@ questions a developer would, and showing them the result in a way they can judge
 ## 0. Before anything
 
 - Read AGENTS.md, then the parts of [codebase.md](codebase.md) the request touches,
-  and the plan in `docs/` for that area (its status section first). Many "new" ideas
-  were discussed already; the plans say what was decided and why.
+  `docs/decisions.md` and `docs/roadmap.md`. Many "new" ideas
+  were discussed already; decisions.md says what was decided and why.
 - Check `git status` and the branch. Never start on someone's uncommitted work without
   asking; it may be theirs, half done.
 - Run the suite once (`python -m pytest -q`) so you know it was green before you began.
@@ -77,13 +77,13 @@ before showing them; check empty states, long names, a phone width, and the erro
 path (what a TA sees when it goes wrong).
 
 Performance-sensitive change (scratching, the live view, uploads, builds)? Re-run a
-load test like the one in `docs/trat-plan.md` (60–300 simulated phones with httpx
+load test like the ones in `docs/deploy.md` (*Load tests*) (60–300 simulated phones with httpx
 against a scratch site) and compare.
 
 ## 5. Docs in the same change
 
-The module docstring; the plan or format doc (a dated "Built on ..." note in the plan
-when a backlog item is done); the help pages (`yarats/web/templates/help*.html`) if users
+The module docstring; `docs/website.md` or the format doc; a line in `docs/decisions.md` for a
+choice worth its reason; the item removed from `docs/roadmap.md` when it is built; the help pages (`yarats/web/templates/help*.html`) if users
 see the change; `demo/` and `DEMO_README.md` if the demo story should show it;
 README's layout table if files moved; AGENTS.md / `docs/agents/*` if a rule, a command
 or a trap changed.
@@ -104,7 +104,7 @@ in production, the update itself is `deploy/update.sh` on the server
 | Something on the printed sheet | `latex/yarats-irat.sty`; if the scan block moves: `layout.py` + LEGACY + `tests/scans` recalibration (ask) |
 | The reader misreads | `scan/rules.py` thresholds, `python -m yarats.scan.calibrate tests/scans`; never weaken the golden tests without a human |
 | Scores, weighting, Canvas | `results.py`, `scores.py`, `canvas.py`; `docs/canvas.md` |
-| The tRAT on phones | `scratch.py`, `static/scratch.js`, `trat.py` (site and library), `tratpages.py`; `docs/trat-plan.md` |
+| The tRAT on phones | `scratch.py`, `static/scratch.js`, `trat.py` (site and library), `tratpages.py`; `docs/website.md` (*The tRAT*) |
 | Accounts, roles, sign-in | `auth.py`, `admin.py`; test with `test_auth.py` patterns |
 | A course's life (archive, delete, retention) | `courses.py`, `store.py` deletion; privacy implications in `docs/deploy.md` |
-| E-mail to students (on hold since 2026-12) | `docs/architecture-plan.md` backlog: SMTP, rate limits and a privacy check first |
+| E-mail to students (on hold since 2026-12) | `docs/roadmap.md`: SMTP, rate limits and a privacy check first |

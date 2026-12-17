@@ -1,4 +1,4 @@
-"""What the tRAT builds on (docs/trat-plan.md, part 1): a sheet keeps its printed team,
+"""What the tRAT builds on (docs/decisions.md, The tRAT): a sheet keeps its printed team,
 Absent is its own mark, every change is logged, a RAT is never read stale, refused
 requests are pages for the browser, and the review queue."""
 import json

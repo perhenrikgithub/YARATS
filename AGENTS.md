@@ -18,7 +18,7 @@ are how you get to know it. Keep them true (rule 10).
 | A new feature or a change in behaviour | [docs/agents/feature-workflow.md](docs/agents/feature-workflow.md), then [docs/agents/conventions.md](docs/agents/conventions.md) |
 | Routine updates (dependencies, base image, KaTeX, yearly checks) | [docs/agents/maintenance.md](docs/agents/maintenance.md) |
 | The production server (deploy, logs, backups, incidents) | [docs/agents/operations.md](docs/agents/operations.md) and [docs/deploy.md](docs/deploy.md) |
-| Why something is the way it is | the plans in `docs/` (each starts with a status): `architecture-plan.md`, `pdf-scanning-plan.md`, `rat-editor-plan.md`, `trat-plan.md`, `results-plan.md`; formats in `rat-file-format.md`, `sheet-layout.md`, `canvas.md`, `scanning.md` |
+| Why something is the way it is | `docs/decisions.md`; what may come next in `docs/roadmap.md`; what the site does in `docs/website.md`; formats in `rat-file-format.md`, `sheet-layout.md`, `canvas.md` |
 
 ## Commands
 
@@ -80,7 +80,7 @@ node tools/screenshot.mjs ...                   # screenshots of a running site 
    the production server, follow `docs/agents/operations.md` and ask before anything
    that stops the site, deletes data or restores a backup.
 10. **Docs move with the code.** Update in the same change: the module's docstring, the
-    plan or format doc it touches, the site's help pages if users see the change,
+    doc it touches (`docs/website.md`, a format doc, `decisions.md`, `roadmap.md`), the site's help pages if users see the change,
     README's layout table if files move, and these agent files if a rule, command or
     trap changes.
 

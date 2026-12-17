@@ -57,7 +57,7 @@ the code, the code wins: fix this file in the same change.
    CSV). Scoring adjustments after the fact: `ratdoc.rescore` (`accepted` options, a
    question that doesn't count). How the class answered each question: `/rats/<id>/results`
    (`statpages.py`, `web/stats.py` → `yarats/stats.py`), exported for the class by
-   `yarats/report` (PowerPoint, Beamer, PNG, CSV/JSON; docs/results-plan.md).
+   `yarats/report` (PowerPoint, Beamer, PNG, CSV/JSON; docs/website.md, *Question results*).
 8. **Close**: images and uploads deleted (`media.py`). (Deleting a RAT instead: only
    while nothing is scanned, marked or scratched, a day after asking; after a download
    the admin types "RAT 4"; `courses.delete_rat_later`, `editor.py`.) End of semester: the course is
@@ -74,7 +74,7 @@ the code, the code wins: fix this file in the same change.
   phones, ~120 requests/s, median 4 ms).
 - **The GIL is the limit, not the CPU**: Python work in any thread (reading a scan,
   rendering the live view's 75 cards: 60 ms) delays every request a little. Measured
-  effects and numbers: `docs/trat-plan.md` (load tests 2026-12-05/06 on a laptop,
+  effects and numbers: `docs/deploy.md`, *Load tests* (load tests 2026-12-05/06 on a laptop,
   2026-12-14 on the server: one core is the ceiling there). The phones' polls send their
   card's version and get "same" when nothing changed (`Trat.version`); keep that path
   free of RAT parsing and card building. pdflatex is a separate process (nice 10).
