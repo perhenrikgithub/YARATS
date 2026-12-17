@@ -33,11 +33,11 @@
 ## The sheet's QR code
 
 `Y2:<sheet id>.<blob>` since 2026-12-15, `Y1:<sheet id>` before; both scan. The blob is
-the sheet's answer key, encrypted (format and reasons in `yarats/qrkey.py`), so sheets
+the sheet's answer key, encrypted with a public key (format and reasons in `yarats/qrkey.py`), so sheets
 can be scored without the database (`recovery/recover.py`, [recovery/README.md](../recovery/README.md)). The whole text is in
 the QR alphanumeric set; the code is made in Python (error correction Q) and drawn by
 LaTeX in the same 20 mm box as before, so the layout did not change: with 20 questions
-it is a version 9 code (0.38 mm modules), read from simulated 200 and 300 dpi scans.
+it is a version 8 code (0.41 mm modules), read from simulated 200 and 300 dpi scans.
 The reader looks again at the QR from the scanned image at 20 px/mm when the flattened
 sheet (10 px/mm) doesn't give it (`scan.read.qr_text`).
 

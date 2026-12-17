@@ -108,9 +108,9 @@ front of Caddy. Fix the proxy chain, then restart the app (limits are in memory 
 clear on restart).
 
 **The database and the backups are both gone.** The iRAT scores can still be had from
-the paper sheets: deploy.md's *the recovery key* and [recovery/README.md](../../recovery/README.md) (`recovery/recover.py`, with the
-site admins' copy of `qr_keys.json`). Rotating the key (`yarats-web qr-key --rotate`)
-only with the human's say-so; tell them to download the recovery key again after.
+the paper sheets, with no key: deploy.md's *scores from the paper sheets* and
+[recovery/README.md](../../recovery/README.md) (`recovery/recover.py`; `--keys qr_keys.json`
+only for sheets built 2026-12-15 to -17, if that file is in the data folder or a backup).
 
 **A site admin is locked out.** `docker compose run --rm --no-deps app yarats-web --data /data
 adduser <their email>` sets a new password (asked for interactively), for an existing

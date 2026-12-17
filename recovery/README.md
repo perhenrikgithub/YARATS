@@ -6,29 +6,24 @@ that does it, `recover.py`, and this guide.
 
 **How it works.** Each iRAT sheet's QR code holds that sheet's answer key: the course, the
 RAT, the student's username, the order the questions and options were printed in, and which
-options give the point. The answer key is encrypted with the site's **recovery key**. With
-that key, `recover.py` reads every scanned page the way the site does (corner squares, QR
-code, filled-in bubbles), decrypts its answer key, and scores the sheet. It needs no
-database, no server and no internet connection.
+options give the point. `recover.py` reads every scanned page the way the site does (corner
+squares, QR code, filled-in bubbles), opens its answer key, and scores the sheet. It needs
+nothing but the scans: no database, no server, no key and no internet connection.
+
+(The answer key in the QR is encrypted with a key that is public, in the code. That only
+keeps it from being read at a glance or by a phone's camera; it is not a secret.)
 
 ## What you need
 
-1. **The recovery key**: a small JSON file, `yarats-recovery-key-<date>.json`. Site
-   admins download it in the site, under *Help → Keeping the site running → Status →
-   Recovery key*, and keep it off the server (a password manager, or a USB stick in a
-   locked drawer). On the server itself it is `data/qr_keys.json`, and it is in the
-   backups too. Without it the QR codes can't be read. Treat it like a password: anyone
-   with it can read the answers in printed sheets' QR codes.
-2. **The sheets, scanned at 300 dpi**: PDFs (one or many, any order, with or without the
-   back sides) or page images (PNG, JPG, TIFF). Black and white or greyscale is fine.
-   Lower resolutions often work, but 300 dpi is what it is tested with.
+The sheets, scanned at 300 dpi: PDFs (one or many, any order, with or without the back
+sides) or page images (PNG, JPG, TIFF). Black and white or greyscale is fine. Lower
+resolutions often work, but 300 dpi is what it is tested with.
 
 ## Path A: on the server
 
 Use this when the server still works but the database is lost or damaged, or on a new
 server set up as in [docs/deploy.md](../docs/deploy.md). The production image has the
-script and everything it needs; the recovery key is already there as `data/qr_keys.json`
-(on a new server, copy the site admins' file there under that name first).
+script and everything it needs.
 
 In the folder with `compose.yaml` (the repository on the server), put the scans in
 `data/recovery/scans/` (the container sees `data/` as `/data`) and let the containers'
@@ -42,14 +37,13 @@ sudo chown -R 1000:1000 data/recovery
 Then:
 
 ```sh
-docker compose exec app python recovery/recover.py --keys /data/qr_keys.json \
-    --out /data/recovery/scores.csv /data/recovery/scans
+docker compose exec app python recovery/recover.py --out /data/recovery/scores.csv /data/recovery/scans
 ```
 
 If the site doesn't start, run it in a container of its own instead:
 
 ```sh
-docker compose run --rm --no-deps app python recovery/recover.py --keys /data/qr_keys.json \
+docker compose run --rm --no-deps app python recovery/recover.py \
     --out /data/recovery/scores.csv /data/recovery/scans
 ```
 
@@ -75,11 +69,10 @@ Use this when the server is gone. You need Python 3.10 or newer
    pip install ".[scan]"
    ```
 
-3. Put the recovery key and the scans somewhere, say `recovery-key.json` and a folder
-   `scans/`, and run:
+3. Put the scans in a folder, say `scans/`, and run:
 
    ```sh
-   python recovery/recover.py --keys recovery-key.json --out scores.csv scans/
+   python recovery/recover.py --out scores.csv scans/
    ```
 
 The scans can be given as files (`a.pdf b.pdf`), folders (every PDF and image in them)
@@ -113,8 +106,8 @@ The status:
 **`scores-unreadable.csv`** (named after `--out`): the pages that are sheets but couldn't
 be scored, with the reason, to score by hand: corner squares or the QR code not readable
 (scan the page again, straighter or at a higher resolution), a sheet printed before
-December 2026 (its QR code has no answer key), or a sheet printed with a key the recovery
-key file doesn't have (find a newer copy of the file). Back sides and other pages that
+15 December 2026 (its QR code has no answer key), or one printed 15 to 17 December 2026
+without `--keys` (see below). Back sides and other pages that
 aren't sheets are only counted in the summary.
 
 To get the scores into Canvas, match `login` to the students in a Canvas gradebook export
@@ -129,25 +122,22 @@ and fill in the RAT's column (see [docs/canvas.md](../docs/canvas.md)).
 - **Sheets built before December 2026.** Their QR codes hold only the sheet id ("Y1").
   They show up in `scores-unreadable.csv`.
 
-## Rotating the key
+## Sheets built 15 to 17 December 2026
 
-If a copy of the recovery key is lost or may have been seen by someone who shouldn't have
-it, a site admin can add a new key on the server:
+For three days the answer key in the QR codes was locked with a secret key of each
+site's own, `data/qr_keys.json`, which site admins could download. Such sheets show up
+in `scores-unreadable.csv` ("printed in December 2026 with the site's own key"). If that
+file still exists (on the server, in a backup, or a downloaded copy), add it:
 
 ```sh
-docker compose exec app yarats-web --data /data qr-key --rotate
+python recovery/recover.py --keys qr_keys.json --out scores.csv scans/
 ```
-
-Sheets built from then on use the new key. The old keys stay in the file, so sheets
-already printed still recover. Then download the recovery key again in the site (the
-status asks for it) and replace the old copies: the new file holds all the keys.
-`qr-key` without `--rotate` lists the keys and when each was made.
 
 ## For developers
 
 `recover.py` sits beside the `yarats` package, not in it, so that it runs from a plain
 copy of the repository: it puts the repository's root first on Python's import path and
-uses `yarats.scan` (the reader), `yarats.qrkey` (the QR's answer key and the keyring) and
+uses `yarats.scan` (the reader), `yarats.qrkey` (the QR's answer key) and
 `yarats.sheet_ids`. The QR format is described in `yarats/qrkey.py` and
 [docs/sheet-layout.md](../docs/sheet-layout.md); the tests are in
 `tests/test_qr_recovery.py` (a 300 dpi scan of a built class scored end to end).

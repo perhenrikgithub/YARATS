@@ -10,8 +10,9 @@ A backup is two things in the backup folder:
     files/                       a mirror of the files: scans/ (the page images), uploads/
                                  (the scanned PDFs), images/ (the questions' images),
                                  builds/ (the printed sheets; not the previews),
-                                 secret_key and qr_keys.json (the keys of the sheets'
-                                 QR codes: qrkey.py). Files that are gone from the data folder
+                                 secret_key, and qr_keys.json where a site has it (the keys
+                                 of sheets built 2026-12-15 to -17: qrkey.py). Files that are
+                                 gone from the data folder
                                  (a course was ended) go from the mirror too.
 
 Old snapshots are thinned out (prune): every one from the last 48 hours, then the
@@ -31,17 +32,14 @@ from __future__ import annotations
 import gzip
 import json
 import os
-import re
 import shutil
 import sqlite3
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from ..qrkey import keyring
-
 FOLDERS = ("scans", "uploads", "images", "builds")
-KEYS = ("secret_key", "qr_keys.json")              # single files at the top of the data folder
+KEYS = ("secret_key", "qr_keys.json")              # single files at the top of the data folder, if there
 SKIP = {("builds", "preview")}                    # the editor's sample sheets: made again on request
 STATUS = "backup_status.json"
 STAMP = "%Y%m%d-%H%M%S"
@@ -193,22 +191,10 @@ LOW_DISK = 5 * 1000 ** 3              # bytes free below which the disk is calle
 STALE_HOURS = 26                      # a last backup older than this means backups stopped
 
 
-def recovery_status(data: Path, store) -> dict:
-    """The recovery key (qrkey.py): its newest key, and when it was last downloaded
-    (the log says up to which key: "downloaded (keys 1-2)"); `current` if that download
-    has every key."""
-    ring = keyring(data)
-    last = next(iter(store.audit("recovery_key")), None)
-    upto = re.search(r"keys 1-(\d+)", last["new"] or "") if last else None
-    return {"keys": len(ring.keys), "created": ring.created(ring.newest), "last": last,
-            "current": bool(upto and int(upto.group(1)) >= ring.newest)}
-
-
-def site_status(data: Path, store) -> dict:
+def site_status(data: Path) -> dict:
     """What site admins see of the site's health (on /help/site, and in brief on the home
-    page): version, last backup and its age, disk, database size, the recovery key
-    (recovery_status), and `problems`, a short phrase for each thing to tell the developer
-    about (empty when all is well; a recovery key to download is for the site admins)."""
+    page): version, last backup and its age, disk, database size, and `problems`, a short
+    phrase for each thing to fix (empty when all is well)."""
     disk = shutil.disk_usage(data)
     db = data / "yarats.db"
     backup = last_status(data)
@@ -223,11 +209,10 @@ def site_status(data: Path, store) -> dict:
         problems.append("backups have stopped")
     if disk.free < LOW_DISK:
         problems.append("the disk is nearly full")
-    recovery = recovery_status(data, store)
     return {"version": os.environ.get("YARATS_VERSION") or "not set (a copy run by hand)",
             "backup": backup, "backup_hours": hours, "free": disk.free, "total": disk.total,
             "low_disk": disk.free < LOW_DISK, "stale_hours": STALE_HOURS,
-            "db": db.stat().st_size if db.exists() else 0, "recovery": recovery,
+            "db": db.stat().st_size if db.exists() else 0,
             "problems": problems}
 
 

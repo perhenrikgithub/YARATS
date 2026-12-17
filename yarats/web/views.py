@@ -75,7 +75,7 @@ def home_page(request: Request, status: int = 200, **values) -> HTMLResponse:
     roles = c.store.roles(user["id"])
     courses = [co for co in c.store.courses() if user["site_admin"] or co["id"] in roles]
     cards = [c.courses.card(co) for co in courses]
-    site = site_status(c.data, c.store) if user["site_admin"] else None
+    site = site_status(c.data) if user["site_admin"] else None
     return c.templates.TemplateResponse(request, "home.html", {
         "cards": [k for k in cards if not k["course"]["archived_at"]],
         "archived": [k for k in cards if k["course"]["archived_at"]], "roles": roles, "active": "courses",

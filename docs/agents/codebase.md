@@ -18,8 +18,8 @@ the code, the code wins: fix this file in the same change.
 | course | one course in one semester: id is a slug, `ttm4100-2027v` |
 | roles | per course: `admin` (course responsible: writes RATs, adds staff) or `ta`; a user with `site_admin` is admin everywhere and creates courses |
 | roster | students and teams, uploaded as Canvas's group CSV (`canvas.py`) |
-| sheet | one printed iRAT sheet: a sheet id (`sheet_ids.py`: 8 Crockford base32 + check char), a student, a seed, the order of questions and options. Its QR: `Y2:<id>.<blob>` since 2026-12-15 (the blob: the sheet's answer key, encrypted, `qrkey.py`), `Y1:<id>` before |
-| recovery key | `data/qr_keys.json` (`qrkey.Keyring`): the AES keys that lock the QR blobs. Site admins download it (`/help/site`) to keep off the server; with it, `recovery/recover.py` scores scanned iRAT sheets without the database |
+| sheet | one printed iRAT sheet: a sheet id (`sheet_ids.py`: 8 Crockford base32 + check char), a student, a seed, the order of questions and options. Its QR: `Y2:<id>.<blob>` since 2026-12-15 (the blob: the sheet's answer key, encrypted with a public key, `qrkey.py`: obscured, not secret), `Y1:<id>` before |
+| recovery | `recovery/recover.py` scores scanned iRAT sheets from their QR's answer keys alone (no database, no key). Sheets built 2026-12-15 to -17 used a site's secret key (`data/qr_keys.json`, `qrkey.Keyring`): read with `--keys`; nothing makes or uses one now |
 | answer key | every sheet's orders (`key.py`, table `sheets`): what decodes a scan. Written when sheets are built; replaced only while no sheet has answers |
 | layout | the scan block's geometry, read from the `.sty` (`layout.py`); versioned (`v1`, `v2`), recorded in the key |
 | scan, page, upload | an uploaded PDF (`uploads`) has pages (`pages`); a page that is a sheet front becomes a `scans` row and `answers` |
@@ -89,8 +89,8 @@ the code, the code wins: fix this file in the same change.
 ```
 yarats.db (+ -wal, -shm)   everything structured (schema: yarats/web/db.py docstring)
 secret_key                 signs session cookies (losing it signs everyone out, nothing else)
-qr_keys.json               the recovery key: locks the answer key in each sheet's QR (qrkey.py); made at
-                           start-up; backed up; `yarats-web qr-key --rotate` adds a key (old ones stay)
+qr_keys.json               only on a site that built sheets 2026-12-15 to -17: the secret keys of their
+                           QRs (qrkey.Keyring); backed up if there; never made now
 uploads/<id>.pdf           uploaded scans (deleted when the RAT closes)
 scans/                     page images, overlays, row crops (media.py; deleted on close)
 images/<rat id>/           question images (<16 hex>.png|jpg)
@@ -114,7 +114,7 @@ The library (`yarats/`, no web, no database):
 | `key.py` | the answer key format (`yarats/key-v1`): `KeySheet.decode` printed letter → option |
 | `layout.py` | the scan block geometry parsed from `yarats-irat.sty` + `LEGACY` older layouts |
 | `sheet_ids.py` | ids with a check character; `display()` with dashes; `normalise()` forgives typing and takes a QR's text (Y1 or Y2); `parse_qr` splits off a Y2 blob |
-| `qrkey.py` | the QR's answer key ("Y2"): `Record` (course, RAT, login, per row: question, option order, points) packed to bits, sealed with AES-GCM (`seal`/`open_blob`), base32; `Keyring` (data/qr_keys.json); `qr_modules`/`tikz_path`: the QR made with OpenCV, drawn by LaTeX |
+| `qrkey.py` | the QR's answer key ("Y2"): `Record` (course, RAT, login, per row: question, option order, points) packed to bits, sealed with AES-GCM under `PUBLIC_KEY` (public on purpose; nonce from the sheet id, 8-byte tag) (`seal`/`open_blob`), base32; `Keyring`: the old per-site keys, read only; `qr_modules`/`tikz_path`: the QR made with OpenCV, drawn by LaTeX |
 | `grading.py` | answers → points, with adjustments (`accepted`, `counts`) |
 | `trat.py` | team cards (`plan_card`), card grading (first scratch), team sheet LaTeX (`render_card(s)`) |
 | `canvas.py` | Canvas CSVs in (gradebook, groups) and out |
@@ -123,7 +123,7 @@ The library (`yarats/`, no web, no database):
 | `scan/` | the reader: `fit` (4 ArUco markers → homography → flat, evened image), `measure` (bubble darkness vs the sheet's empty level), `rules` (thresholds, row classification, review reasons), `read`, `pdf` (one outcome per page), `images` (overlay, crops), `calibrate` (report on tests/scans) |
 
 Beside the package, `recovery/recover.py` (guide: `recovery/README.md`): scores from scans
-alone, no database (`--keys qr_keys.json scans/`): CSV of scores and answers, and the pages
+alone, no database, no key (`--out scores.csv scans/`): CSV of scores and answers, and the pages
 to do by hand. A script, not a module, so that it runs from a plain clone (it puts the
 repository's root on `sys.path`); the Dockerfile copies it into the image; tests load it
 by path (`tests/test_qr_recovery.py`).
@@ -198,7 +198,7 @@ KaTeX 0.19.1 with mhchem and Font Awesome Free (solid) are vendored; update them
 | `test_security.py` | sessions ending (sign-out, new password, 12 h), sign-in counted before its check and limited, GETs from other sites, CSV cells, roster previews swept, huge PDF pages |
 | `test_canvas.py`, `test_store.py` | Canvas CSVs; store details |
 | `test_backup.py` | backup, mirror, prune, restore, /help/site |
-| `test_qr_recovery.py` | the QR's record and encryption, both QR formats, 300 dpi scans scored without the database, the site's recovery key and `qr-key --rotate` |
+| `test_qr_recovery.py` | the QR's record and its sealing (public key; old per-site keys with `--keys`), both QR formats and their sizes, 300 dpi scans scored without the database, the site's sheets |
 | `test_js.py` | runs `tests/js/*.test.mjs` (jsdom) and checks the allowlist matches KaTeX; skipped without Node |
 
 Helpers: `conftest.py` (`sign_in`, `filled_rat`, `built_class`), `scan_sim.py`,
@@ -223,8 +223,9 @@ Tests make their own sites in `tmp_path` (`create_app(tmp_path / "data")`); copy
   `recovery/README.md`), and lint it (`ruff check yarats recovery tests tools`).
 - A Y2 QR's blob is case-sensitive base32: split it off (`parse_qr`) before anything
   upper-cases or `normalise`s the text. `scan.read.qr_text` gives the text as read.
-- Losing `qr_keys.json` loses nothing in the site (the database has every key), only the
-  fallback; it is in the backups. Never derive it from `secret_key` or put it in git.
+- `qrkey.PUBLIC_KEY` and the nonce and tag rules are what every printed Y2 sheet is read
+  with: never change them (a new scheme takes a new key number; 0 is the public key,
+  1.. a site's old secret keys).
 - TeX Live's `openin_any=p` does not stop reading absolute paths. The formula
   allowlist is the protection; never pass user text to LaTeX another way.
 - `math_commands.py` is generated; after updating KaTeX run `tools/math_commands.py`

@@ -1,10 +1,12 @@
 """The answer key in the sheet's QR ("Y2", yarats/qrkey.py) and scoring scanned sheets
-without the database (recovery/recover.py): the record, the encryption and its keyring,
-sheet ids read from both QR formats, a 300 dpi scan read back to scores, and the site's
-part (sheets built with it, the recovery key for site admins, rotating the key)."""
+without the database (recovery/recover.py): the record, sealed with the public key, sheets
+sealed with a site's own key (2026-12-15 to -17) still opening with its old keyring, sheet
+ids read from both QR formats, a 300 dpi scan read back to scores, and the site's sheets."""
+import base64
 import csv
 import importlib.util
 import json
+import secrets
 import shutil
 import subprocess
 import sys
@@ -14,7 +16,7 @@ import numpy as np
 import pytest
 
 from yarats import qrkey
-from yarats.qrkey import Keyring, QrKeyError, Record, Row, open_blob, pack, seal, unpack
+from yarats.qrkey import QR_SIZES, Keyring, QrKeyError, Record, Row, open_blob, pack, seal, unpack
 from yarats.sheet_ids import is_valid, new_sheet_id, normalise, parse_qr
 
 RECOVER = Path(__file__).resolve().parent.parent / "recovery" / "recover.py"
@@ -38,9 +40,15 @@ def _record(**changes) -> Record:
 
 
 def _ring() -> Keyring:
-    ring = Keyring({})
-    ring.add_key()
-    return ring
+    return Keyring({1: secrets.token_bytes(32)})
+
+
+def _old_blob(rec: Record, sid: str, ring: Keyring, number: int = 1) -> str:
+    """A blob as sheets built 2026-12-15 to -17 had it: a site's own key, a random nonce."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    nonce = secrets.token_bytes(12)
+    box = AESGCM(ring.keys[number]).encrypt(nonce, pack(rec), qrkey._aad(sid, number))
+    return base64.b32encode(bytes([number]) + nonce + box).decode().rstrip("=")
 
 
 def test_a_record_packs_and_unpacks():
@@ -54,33 +62,37 @@ def test_a_record_packs_and_unpacks():
         unpack(b"\x09rest")                                                   # a later version
 
 
-def test_only_the_recovery_key_opens_a_sheets_record():
-    ring, sid = _ring(), new_sheet_id()
-    blob = seal(_record(), sid, ring)
+def test_the_public_key_hides_the_record_from_a_glance_and_checks_it():
+    sid = new_sheet_id()
+    blob = seal(_record(), sid)
     assert set(blob) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")               # QR alphanumeric mode
-    assert open_blob(blob, sid, ring) == _record()
-    assert seal(_record(), sid, ring) != blob                                 # a fresh nonce every time
+    raw = base64.b32decode(blob + "=" * (-len(blob) % 8))
+    assert raw[0] == qrkey.PUBLIC and b"TTM4100" not in raw and b"karinor" not in raw   # not plain text
+    assert open_blob(blob, sid) == _record() and seal(_record(), sid) == blob   # no key; the same each time
     with pytest.raises(QrKeyError, match="doesn't match"):
-        open_blob(blob, sid, _ring())                                         # another site's key
+        open_blob(blob, new_sheet_id())                                       # moved to another sheet
     with pytest.raises(QrKeyError, match="doesn't match"):
-        open_blob(blob, new_sheet_id(), ring)                                 # moved to another sheet
+        open_blob(blob[:-2] + ("A" if blob[-2] != "A" else "B") + blob[-1], sid)   # misread
     with pytest.raises(QrKeyError):
-        open_blob(blob[:-8], sid, ring)
-    assert ring.add_key() == 2                                                # rotated: old sheets still open
+        open_blob("AA", sid)
+
+
+def test_sheets_sealed_with_a_sites_own_key_still_open_with_it():
+    ring, sid = _ring(), new_sheet_id()
+    blob = _old_blob(_record(), sid, ring)
+    with pytest.raises(QrKeyError, match="own key 1"):
+        open_blob(blob, sid)                                                  # without the old keyring
     assert open_blob(blob, sid, ring) == _record()
-    assert open_blob(seal(_record(), sid, ring), sid, ring) == _record()
-    assert __import__("base64").b32decode(seal(_record(), sid, ring)[:8])[0] == 2   # the newest key
-    with pytest.raises(QrKeyError, match="key 2"):
-        open_blob(seal(_record(), sid, ring), sid, Keyring({1: ring.keys[1]}))
+    with pytest.raises(QrKeyError, match="doesn't match"):
+        open_blob(blob, sid, _ring())                                         # another site's key 1
+    assert open_blob(seal(_record(), sid), sid, ring) == _record()            # new sheets: the ring is idle
 
 
-def test_the_keyring_file(tmp_path):
-    ring = qrkey.keyring(tmp_path)                                            # made the first time
+def test_the_old_keyring_file(tmp_path):
+    ring = _ring()
     path = tmp_path / qrkey.KEYRING
-    assert path.stat().st_mode & 0o777 == 0o600
-    assert qrkey.keyring(tmp_path).keys == ring.keys                          # then read
-    again = Keyring.load(path)
-    assert again.created(1) and again.to_dict() == ring.to_dict()
+    path.write_text(json.dumps({**ring.to_dict(), "about": "...", "fingerprint": "1a2b-3c4d"}))   # downloaded
+    assert Keyring.load(path).keys == ring.keys
     path.write_text('{"format": "something else"}')
     with pytest.raises(QrKeyError):
         Keyring.load(path)
@@ -88,18 +100,19 @@ def test_the_keyring_file(tmp_path):
 
 def test_sheet_ids_read_both_qr_formats():
     sid = new_sheet_id()
-    blob = seal(_record(), sid, _ring())
+    blob = seal(_record(), sid)
     text = qrkey.qr_text(sid, blob)
     assert text == f"Y2:{sid}.{blob}" and parse_qr(text) == (sid, blob)
     assert normalise(text) == sid and is_valid(text)
     assert parse_qr(f"Y1:{sid}") == (f"Y1:{sid}", None) and normalise(f"Y1:{sid}") == sid
     assert not is_valid(f"Y2:{sid[:-1]}X.{blob}") or sid.endswith("X")
-    assert len(qrkey.qr_modules(text)) == 45                                  # 3 questions: version 7
-    full = _record(rows=tuple(Row(i, (4, 3, 2, 1, 0), frozenset({1})) for i in range(20)), login="x" * 8)
-    modules = qrkey.qr_modules(qrkey.qr_text(sid, seal(full, sid, _ring())))
-    assert len(modules) == 53 and modules[0].startswith("1111111")            # 20 questions: version 9
-    full = _record(rows=full.rows, login="x" * 20)
-    assert len(qrkey.qr_modules(qrkey.qr_text(sid, seal(full, sid, _ring())))) == 57   # a long login: 10
+    assert len(qrkey.qr_modules(text)) == 37                                  # 3 questions: version 5
+    for n, (version, side) in QR_SIZES.items():                               # as qrkey.py says
+        rec = _record(rows=tuple(Row(i, (4, 3, 2, 1, 0), frozenset({1})) for i in range(n)), login="x" * 8)
+        modules = qrkey.qr_modules(qrkey.qr_text(sid, seal(rec, sid)))
+        assert len(modules) == side == 17 + 4 * version and modules[0].startswith("1111111")
+    rec = _record(rows=rec.rows, login="x" * 20)
+    assert len(qrkey.qr_modules(qrkey.qr_text(sid, seal(rec, sid)))) == 53    # a long login: version 9
 
 
 # ---- a stack of scans, scored without the database ---------------------------------------
@@ -119,9 +132,7 @@ def test_scores_come_back_from_300_dpi_scans_without_the_database(filled_rat, ro
     from . import scan_sim as sim
     monkeypatch.setattr(sim, "DPI", 300)                     # the printers scan at 300 dpi
     monkeypatch.setattr(sim, "PX", 300 / 25.4)
-    keys = tmp_path / "qr_keys.json"
-    _ring().save(keys)
-    res = build(filled_rat, roster, tmp_path / "out", keys=keys)
+    res = build(filled_rat, roster, tmp_path / "out", answers_in_qr=True)
     key, rat = AnswerKey.load(res["key"]), load_rat(filled_rat)
     assert all(s.qr.startswith("Y2:") for s in key.sheets)
     fronts = sim.fronts(res["pdf"])
@@ -144,7 +155,7 @@ def test_scores_come_back_from_300_dpi_scans_without_the_database(filled_rat, ro
     scans.write_bytes(sim.scanner_pdf(pages, dpi=300))
 
     out = tmp_path / "scores.csv"
-    assert main(["--keys", str(keys), str(scans), "--out", str(out)]) == 0
+    assert main([str(scans), "--out", str(out)]) == 0                         # no key needed
     rows = list(csv.DictReader(out.open(encoding="utf-8")))
     assert sorted(r["login"] for r in rows) == sorted(expected)              # one row per student
     for r in rows:
@@ -165,6 +176,29 @@ def test_scores_come_back_from_300_dpi_scans_without_the_database(filled_rat, ro
                                                                                             letter)[1])])
     bad = list(csv.DictReader((tmp_path / "scores-unreadable.csv").open(encoding="utf-8")))
     assert [(b["page"], "printed before" in b["reason"]) for b in bad] == [(str(len(pages)), True)]
+
+
+@needs_latex
+def test_sheets_built_with_a_sites_own_key_score_with_keys(filled_rat, roster, tmp_path, monkeypatch):
+    from yarats.build_sheets import build
+    main = _recover().main
+
+    from . import scan_sim as sim
+    ring = _ring()
+    keys = tmp_path / "qr_keys.json"
+    keys.write_text(json.dumps(ring.to_dict()))
+    monkeypatch.setattr(qrkey, "seal", lambda rec, sid: _old_blob(rec, sid, ring))   # as 2026-12-15 to -17
+    res = build(filled_rat, roster, tmp_path / "out", answers_in_qr=True)
+    rng = np.random.default_rng(3)
+    pages = [sim.scanner_image(sim.render_page(res["pdf"], page), rng) for page in sim.fronts(res["pdf"])[:2]]
+    scans = tmp_path / "scans.pdf"
+    scans.write_bytes(sim.scanner_pdf(pages))
+    out = tmp_path / "scores.csv"
+    assert main([str(scans), "--out", str(out)]) == 0
+    bad = list(csv.DictReader((tmp_path / "scores-unreadable.csv").open(encoding="utf-8")))
+    assert len(bad) == 2 and all("own key 1" in b["reason"] for b in bad)
+    assert main(["--keys", str(keys), str(scans), "--out", str(out)]) == 0
+    assert [r["status"] for r in csv.DictReader(out.open(encoding="utf-8"))] == ["blank", "blank"]
 
 
 def test_duplicates_are_marked():
@@ -195,10 +229,9 @@ def test_the_script_runs_from_anywhere_and_takes_folders_and_patterns(tmp_path):
 
 # ---- the site -------------------------------------------------------------------------
 @needs_latex
-def test_the_site_puts_the_key_in_the_qr_and_site_admins_keep_the_recovery_key(tmp_path, filled_rat, capsys):
+def test_the_site_puts_the_answer_key_in_the_qr_and_needs_no_key_for_it(tmp_path, filled_rat):
     from fastapi.testclient import TestClient
 
-    from yarats.web.__main__ import main as web
     from yarats.web.app import create_app
 
     from .conftest import sign_in
@@ -219,20 +252,11 @@ def test_the_site_puts_the_key_in_the_qr_and_site_admins_keep_the_recovery_key(t
     sheet = app.state.yarats.rats.get("test-rat").key.sheets[0]
     sid, blob = parse_qr(sheet.qr)
     assert sheet.qr.startswith("Y2:") and sid == sheet.sheet_id
-
-    assert "Not downloaded" in admin.get("/help/site").text
-    assert boss.post("/admin/recovery-key").status_code == 404                # site admins only
-    r = admin.post("/admin/recovery-key")
-    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
-    rec = open_blob(blob, sid, Keyring.from_dict(r.json()))
+    rec = open_blob(blob, sid)                                                # no key
     assert (rec.course_code, rec.semester, rec.login) == ("TTM4100", "2027V", "karinor")
     irat = app.state.yarats.rats.get("test-rat").rat.irat_questions
     assert [row.question for row in rec.rows] == [irat.index(q.question_id) for q in sheet.questions]
-    assert store.audit("recovery_key")[0]["new"].startswith("downloaded")
-    assert "Downloaded" in admin.get("/help/site").text
-    assert admin.post("/admin/recovery-key", headers={"X-CSRF-Token": "x"}).status_code == 403   # CSRF
-
-    web(["qr-key", "--data", str(data), "--rotate"])
-    assert "key 2 added" in capsys.readouterr().out
-    assert "Download again" in admin.get("/help/site").text
-    assert json.loads((data / "qr_keys.json").read_text())["keys"][1]["id"] == 2
+    assert not (data / qrkey.KEYRING).exists()                               # no key file made
+    assert admin.post("/admin/recovery-key").status_code in (404, 405)       # nor offered
+    page = admin.get("/help/site").text
+    assert "recovery/README.md" in page and "Recovery key" not in page and "--keys" not in page

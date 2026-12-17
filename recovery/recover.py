@@ -2,16 +2,16 @@
 fallback when both the server and its backups are lost. How to run it, on the server
 or on any computer with a copy of the code: README.md beside this file.
 
-    python recovery/recover.py --keys recovery-key.json scans/ --out scores.csv
+    python recovery/recover.py --out scores.csv scans/
 
-Every sheet built since 2026-12 carries its own answer key in its QR code, encrypted
-(yarats/qrkey.py: "Y2"). With the recovery key (qr_keys.json, which site admins download
-from the site and keep off the server), each scanned page is read as the site reads
-it (markers, QR, bubbles: yarats.scan), its answer key decrypted, and the sheet
-scored with the scoring it was printed with (adjustments made later in the site are
-not in the QR). Scan at 300 dpi, PDFs or images (PNG, JPG, TIFF), any order, both
-sides or fronts only; give files, folders (every scan in them) or patterns (scans/*.pdf,
-expanded here too, for shells that don't).
+Every sheet built since 2026-12-15 carries its own answer key in its QR code
+(yarats/qrkey.py: "Y2"). Each scanned page is read as the site reads it (markers, QR,
+bubbles: yarats.scan), its answer key opened, and the sheet scored with the scoring
+it was printed with (adjustments made later in the site are not in the QR). No key
+is needed; only sheets built 2026-12-15 to -17 were sealed with a site's own key,
+read with --keys and that site's old data/qr_keys.json. Scan at 300 dpi, PDFs or
+images (PNG, JPG, TIFF), any order, both sides or fronts only; give files, folders
+(every scan in them) or patterns (scans/*.pdf, expanded here too, for shells that don't).
 
 A script beside the package, not in it, so that it runs from a plain copy of the
 repository: it puts the repository's root first on the import path. It needs the
@@ -25,8 +25,8 @@ Writes
                            sure of), then sheet id, file and page
     scores-unreadable.csv  the pages that are sheets but couldn't be scored (corner
                            markers or QR not readable, a sheet from before the QR held
-                           its key, a key that isn't in the recovery key), for a TA to
-                           score by hand
+                           its key, one sealed with a site's own key and no --keys),
+                           for a TA to score by hand
 
 Status: "ok"; "check" (rows the reader isn't sure of: an empty row, two marks, a
 changed answer; the score counts only rows it is sure of, so look at the paper);
@@ -128,7 +128,8 @@ def score(sheet_id: str, rec: Record, read, file: str, page: int) -> Sheet:
     return out
 
 
-def read_file(path: Path, ring: Keyring, dpi: int = 300) -> tuple[list[Sheet], list[Unreadable], int]:
+def read_file(path: Path, ring: Keyring | None = None,
+              dpi: int = 300) -> tuple[list[Sheet], list[Unreadable], int]:
     """Every page of one file: (scored sheets, pages that couldn't be, pages without a sheet)."""
     from yarats.scan.fit import flatten
     from yarats.scan.read import qr_text, read_rows
@@ -224,12 +225,12 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python recovery/recover.py",
                                 description="iRAT scores from scanned sheets, without the site's database")
     p.add_argument("files", nargs="+", help="scanned PDFs or page images, or folders of them")
-    p.add_argument("--keys", required=True, help="the recovery key (qr_keys.json)")
+    p.add_argument("--keys", help="only for sheets built 2026-12-15 to -17: the site's old qr_keys.json")
     p.add_argument("--out", default="recovered-scores.csv", help="the CSV to write (default: %(default)s)")
     p.add_argument("--dpi", type=int, default=300, help="resolution PDF pages are read at (default: 300)")
     a = p.parse_args(argv)
     try:
-        ring = Keyring.load(a.keys)
+        ring = Keyring.load(a.keys) if a.keys else None
     except QrKeyError as e:
         raise SystemExit(str(e)) from None
     files = scan_files(a.files)

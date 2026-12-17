@@ -9,8 +9,8 @@ Writes
                               and option order (sigma) -- everything needed to decode
                               a scan back to canonical questions and options
 
-With --keys qr_keys.json each sheet's QR holds its answer key too, encrypted ("Y2",
-qrkey.py; needs the scan extra: OpenCV makes the code, cryptography seals it).
+With --answers-in-qr each sheet's QR holds its answer key too ("Y2", qrkey.py; needs
+the scan extra: OpenCV makes the code, cryptography seals it), as the site's sheets do.
 """
 from __future__ import annotations
 
@@ -63,13 +63,12 @@ def plan_sheet(rat: Rat, student: Student, sheet_id: str | None = None,
     return sheet
 
 
-def sealer(rat: Rat, ring, course_code: str, semester: str, number: int | None,
+def sealer(rat: Rat, course_code: str, semester: str, number: int | None,
            layout: str | None = None) -> Callable[[KeySheet], str]:
-    """`seal` for plan_sheet: each sheet's record, encrypted with the keyring's newest key."""
+    """`seal` for plan_sheet: each sheet's record, sealed for its QR (qrkey.py)."""
     from .qrkey import record_for, seal
     layout = layout or load_layout().version
-    return lambda sheet: seal(record_for(rat, sheet, layout, course_code, semester, number),
-                              sheet.sheet_id, ring)
+    return lambda sheet: seal(record_for(rat, sheet, layout, course_code, semester, number), sheet.sheet_id)
 
 
 def render_sheet(rat: Rat, sheet: KeySheet) -> str:
@@ -153,18 +152,17 @@ def compile_pdf(tex_path: Path, background: bool = False,
 
 
 def build(rat_path: str | Path, roster_path: str | Path, out_dir: str | Path,
-          strict: bool = False, compile: bool = True, keys: str | Path | None = None) -> dict:
-    """With `keys` (a recovery key file, qrkey.py), the QRs hold each sheet's answer key."""
+          strict: bool = False, compile: bool = True, answers_in_qr: bool = False) -> dict:
+    """With `answers_in_qr`, the QRs hold each sheet's answer key (qrkey.py)."""
     rat = load_rat(rat_path, strict=strict)
     for w in rat.warnings:
         print("warning:", w, file=sys.stderr)
     students = sorted(load_roster(roster_path), key=lambda s: (s.team_sort_key, s.name))
     seal = None
-    if keys:
-        from .qrkey import Keyring
+    if answers_in_qr:
         from .ratmd import split_title
-        seal = sealer(rat, Keyring.load(keys), rat.course.get("code", ""), rat.course.get("semester", ""),
-                      split_title(rat.title)[0])
+        course = rat.course
+        seal = sealer(rat, course.get("code", ""), course.get("semester", ""), split_title(rat.title)[0])
     sheets = [plan_sheet(rat, s, seal=seal) for s in students]
 
     out = Path(out_dir)
@@ -187,9 +185,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-o", "--out", default="out", help="output folder (default: out)")
     p.add_argument("--strict", action="store_true", help="refuse questions that are not filled in")
     p.add_argument("--no-pdf", action="store_true", help="write .tex and key only")
-    p.add_argument("--keys", help="recovery key file (qr_keys.json): put each sheet's answer key in its QR")
+    p.add_argument("--answers-in-qr", action="store_true",
+                   help="put each sheet's answer key in its QR, as the site does (recovery/README.md)")
     a = p.parse_args(argv)
-    r = build(a.rat, a.roster, a.out, strict=a.strict, compile=not a.no_pdf, keys=a.keys)
+    r = build(a.rat, a.roster, a.out, strict=a.strict, compile=not a.no_pdf, answers_in_qr=a.answers_in_qr)
     for k in ("pdf", "tex", "key"):
         if r[k]:
             print(f"{k}: {r[k]}")

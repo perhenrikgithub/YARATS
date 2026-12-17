@@ -122,7 +122,7 @@ The `backup` container runs `yarats-web backup --to /backup` every
   it (`integrity_check`) and stores it gzipped: `backups/db/yarats-<UTC time>.db.gz`;
 - mirrors the files into `backups/files/`: page images (`scans/`), scanned PDFs
   (`uploads/`), question images (`images/`), built sheets (`builds/`), the session
-  key and the recovery key (`qr_keys.json`). Files deleted in the site (an ended
+  key, and `qr_keys.json` if the site has one (see below). Files deleted in the site (an ended
   course) leave the mirror too;
 - thins out old database copies: all from the last 48 hours, one a day for 30 days,
   one a week for 26 weeks;
@@ -153,19 +153,19 @@ replaces is kept in the data folder (`yarats.db.before-restore-<time>`,
 On a new server: set it up as in *First setup* (no `adduser`), copy the backup folder
 over, restore, start.
 
-## If the server and the backups are both lost: the recovery key
+## If the server and the backups are both lost: scores from the paper sheets
 
 Each iRAT sheet's QR code holds that sheet's answer key (the RAT, the student's
 username, the order of its questions and options, which options give the point),
-encrypted with a key in `data/qr_keys.json` (yarats/qrkey.py). With that file, the
-paper sheets (or their scans, at 300 dpi) can be scored without the site by
-`recovery/recover.py`. [recovery/README.md](../recovery/README.md) is the full guide: on
-the server (the image has the script) and on any computer with a copy of the code.
-On the server, with the scans in `data/recovery/scans/` (owned by uid 1000):
+encrypted with a key that is public, in `yarats/qrkey.py` (it hides the answers from a
+glance, not from someone with the code). So the paper sheets (or their scans, at 300
+dpi) can be scored without the site, and without any key, by `recovery/recover.py`.
+[recovery/README.md](../recovery/README.md) is the full guide: on the server (the image
+has the script) and on any computer with a copy of the code. On the server, with the
+scans in `data/recovery/scans/` (owned by uid 1000):
 
 ```sh
-docker compose exec app python recovery/recover.py --keys /data/qr_keys.json \
-    --out /data/recovery/scores.csv /data/recovery/scans
+docker compose exec app python recovery/recover.py --out /data/recovery/scores.csv /data/recovery/scans
 ```
 
 `scores.csv` has a row per sheet (course, RAT, username, score, the rows a TA should
@@ -173,12 +173,9 @@ look at, each answer); `scores-unreadable.csv` the pages to score by hand. Scori
 changes made in the site after the sheets were built are not in the QR codes; the tRAT
 can't be recovered this way.
 
-Site admins download the file on *Keeping the site running* (the status says when it
-was last downloaded) and keep it off the server: a password manager, or a USB stick in
-a locked drawer. It is also in the backups. To change the key (say, a copy was lost):
-`docker compose exec app yarats-web --data /data qr-key --rotate`; sheets built from
-then on use the new key, older ones keep working, and the site asks the site admins to
-download the file again.
+Sheets built from 15 to 17 December 2026 used a secret key of the site's own instead,
+`data/qr_keys.json`. The site no longer makes or uses one, but keep the file if it is
+there (it is backed up): `recover.py --keys qr_keys.json` reads those sheets.
 
 ## Load tests
 
@@ -245,8 +242,8 @@ their sheets. With the department, decide and write down:
 - who has access: site admins see everything; course admins and TAs their courses;
   whoever can sign in to the VM can read the data and the backups;
 - that each printed iRAT sheet's QR code holds the student's username and the sheet's
-  answer key, encrypted: only someone with the recovery key (site admins' copy, the
-  server, the backups) can read them.
+  answer key, encrypted with a key that is public in the code: hidden from a phone's
+  camera and a glance, but readable by someone who decodes it with YARATS's code.
 
 ## Security in short
 

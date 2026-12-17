@@ -13,8 +13,6 @@
                               students' data deleted, its TAs taken off it
     /courses/<id>/delete      delete a course a day from now (site admins); /keep undoes either
     /admin/accounts           every account and its roles (site admins), read-only
-    /admin/recovery-key       (POST) download the recovery key: the keys of the sheets' QR
-                              codes (qrkey.py), to keep off the server (site admins; logged)
 
 An account exists while it works on a course: taken off its last one (removed from
 the staff, or the course archived or deleted), it is deleted, since there is nothing
@@ -38,9 +36,8 @@ import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
-from ..qrkey import KEYRING, keyring
 from ..ratfile import RatFileError, Student, load_roster
 from .auth import (
     ROLES,
@@ -55,7 +52,6 @@ from .auth import (
 )
 from .context import ctx
 from .courses import DEFAULT_ICON, ICONS, pending_roster
-from .db import now
 from .ratdoc import rat_problems
 from .rats import course_slug
 from .sheets import surname_key
@@ -247,19 +243,6 @@ def accounts_page(request: Request):
              for uid, rows in c.store.all_roles().items()}
     return c.templates.TemplateResponse(request, "accounts.html", {
         "users": users, "roles": roles, "active": "accounts"})
-
-
-@router.post("/admin/recovery-key")
-def recovery_key(request: Request):
-    """The keyring that reads the answer keys in the sheets' QR codes (qrkey.py), as a file
-    to keep off the server. A POST, so another site can't make a browser fetch it; logged."""
-    me = require_site_admin(request)
-    c = ctx(request)
-    ring = keyring(c.data)
-    c.store.note("recovery_key", KEYRING, f"downloaded (keys 1-{ring.newest})", me["id"])
-    return Response(json.dumps(ring.to_dict(), indent=2), media_type="application/json", headers={
-        "Content-Disposition": f'attachment; filename="yarats-recovery-key-{now()[:10]}.json"',
-        "Cache-Control": "no-store"})
 
 
 # ---- courses (admins create and archive; site admins delete) ------------------------

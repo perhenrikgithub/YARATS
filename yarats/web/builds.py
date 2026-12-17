@@ -19,9 +19,8 @@ it writes a line after each one (build_sheets.SHEET_DONE). 300 sheets take minut
               does each take? Kept as data/builds/preview/<rat id>.pdf; a LaTeX error
               is traced to its question.
 
-Each sheet's QR holds its sheet id and, encrypted, its answer key (qrkey.py, "Y2"),
-with the newest key of data/qr_keys.json (made the first time): if the database is
-ever lost, the paper sheets can still be scored (recovery/recover.py).
+Each sheet's QR holds its sheet id and its answer key (qrkey.py, "Y2"): if the
+database is ever lost, the paper sheets can still be scored (recovery/recover.py).
 
 A sheet longer than two pages is fine: each student's sheet starts on a new A4 sheet
 (LaTeX adds a blank page after an odd one), so 3 pages print as 4, two A4 sheets.
@@ -49,7 +48,7 @@ from pathlib import Path
 from ..build_sheets import compile_pdf, copy_images, plan_sheet, render_document, render_sheet, sealer
 from ..key import AnswerKey, KeyQuestion, KeySheet
 from ..layout import load_layout
-from ..qrkey import Keyring, keyring, qr_text
+from ..qrkey import qr_text
 from ..ratfile import RatFileError, Student, merged_order
 from ..ratmd import split_title
 from ..scan.pdf import page_count
@@ -175,9 +174,7 @@ class Builds:
                     for pos, qid in enumerate(ids, 1)]
         sheet = KeySheet(sid, qr_payload(sid), Student("preview", "Sample Student", "", "0"), 0,
                          written(rat.irat_questions))
-        throwaway = Keyring({})                     # a QR of the real size that opens nothing
-        throwaway.add_key()
-        sheet.qr = qr_text(sid, self._sealer(view, throwaway)(sheet))
+        sheet.qr = qr_text(sid, self._sealer(view)(sheet))    # a QR of the real size
         team = view.row["has_trat"] and rat.trat_questions
         source = render_document(rat, [sheet])
         if team:                                    # the iRAT sheet, then a team sheet
@@ -246,16 +243,16 @@ class Builds:
         path = self.folder / b["pdf"]
         return path if path.is_file() else None
 
-    def _sealer(self, view, ring: Keyring):
+    def _sealer(self, view):
         """Seals a sheet's answer key for its QR (qrkey.py), with the course and the RAT's number."""
         course = self.store.course(view.course_id)
         number = view.row["number"] or split_title(view.rat.title)[0]
-        return sealer(view.rat, ring, course["code"], course["semester"], number)
+        return sealer(view.rat, course["code"], course["semester"], number)
 
     def _run(self, build_id: int, rat_id: str, students: list[Student], missing: bool, base_url: str) -> None:
         try:
             view = self.rats.get(rat_id)
-            seal = self._sealer(view, keyring(self.data))
+            seal = self._sealer(view)
             sheets = [plan_sheet(view.rat, s, seal=seal) for s in students]
             cards, rows = ([], []) if not view.row["has_trat"] else self._team_cards(view, sheets, missing,
                                                                                       base_url)

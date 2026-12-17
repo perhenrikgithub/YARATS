@@ -10,7 +10,7 @@
     /help/markdown            drafting RATs in a text editor: the Markdown syntax (admins:
                               those who write RATs); /help/markdown/template.md
     /help/site                keeping the site running (admins; site admins also see its
-                              status: version, last backup, disk, the recovery key, and reach it
+                              status: version, last backup, disk, and reach it
                               from the header's Site tab)
 
 Forms post here for uploads, Give 0 (one, or all) / Mark manually (a sheet that never came in),
@@ -156,7 +156,7 @@ def help_site(request: Request):
     c = _writer(request)
     status = None
     if require_user(request)["site_admin"]:
-        status = site_status(c.data, c.store)
+        status = site_status(c.data)
     return page(request, c, "help_site.html", state=status,
                 repo=os.environ.get("YARATS_REPO_URL", ""), contact=os.environ.get("YARATS_CONTACT", ""))
 

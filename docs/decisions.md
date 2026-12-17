@@ -76,8 +76,11 @@ What the site does is in [website.md](website.md); what may come is in
 - **Questions and options shuffled per student**, so the editor has no order to set and
   questions can't be moved. At most one image per question, as wide as the column.
 - **A RAT may run over one A4 sheet**; only the first page is scanned.
-- **Each sheet's QR holds its answer key, encrypted** (2026-12-15), so scanned sheets
-  can be scored without the database (`recovery/`).
+- **Each sheet's QR holds its answer key** (2026-12-15), so scanned sheets can be scored
+  without the database (`recovery/`). Encrypted with a public key since 2026-12-17: a
+  secret key that can be lost would lose the recovery it is for, and a student able to
+  decode it during the test could as well photograph the questions. It hides the
+  answers from a glance and a phone's camera, no more.
 
 ## Writing RATs
 

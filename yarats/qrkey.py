@@ -6,27 +6,31 @@ is needed to score that sheet from the paper alone: the course, the RAT, the
 student's login and, for each printed row, which question it is, its option order
 and which options give the point. If the site and all its backups are lost, a
 stack of filled-in sheets (or their scans) can still be turned into iRAT scores
-with `recovery/recover.py` (recovery/README.md) and the recovery key (the keyring below). The tRAT
-is not covered: teams scratch on phones, and that is only in the database.
+with `recovery/recover.py` (recovery/README.md), and nothing else. The tRAT is not
+covered: teams scratch on phones, and that is only in the database.
 
     QR text   Y2:<sheet id>.<blob>              (Y1:<sheet id> before 2026-12)
-    blob      base32 (A-Z 2-7, no padding) of  key number (1 byte) | nonce (12) | ciphertext + tag (16)
+    blob      base32 (A-Z 2-7, no padding) of   0 (1 byte) | ciphertext | tag (8)
+              (sheets built 2026-12-15 to -17:  key number 1.. | nonce (12) | ciphertext + tag)
 
-The record is encrypted with AES-GCM (256-bit key, a fresh random nonce per sheet),
-the QR's "Y2:<sheet id>" and the key number as associated data, so a blob can't be
-moved to another sheet and a student sees only noise: a RAT whose answer is always
-A looks no different from one where it never is. The name is not in it (it is
-printed on the sheet); the login is, since that is what Canvas matches on.
+The record is "encrypted" with AES-GCM under PUBLIC_KEY, a key that is in this file
+for anyone to read: it hides the answers from a glance, a phone's camera and an
+online base32 decoder, not from someone who finds this code. That was decided
+(2026-12-17) over a secret per-site key: a secret key that is lost loses the
+recovery it exists for, and a student who could get through all this during the
+test with the phone in the bag could as well photograph the questions. If that
+changes, a key number other than 0 is a secret key again (`Keyring`). The nonce is
+derived from the sheet id and the tag cut to 8 bytes (secrecy doesn't matter, and the
+20 bytes saved make the code a version smaller); the QR's "Y2:<sheet id>" and the key
+number are associated data, so the tag checks that the blob was read whole and
+belongs to this sheet. The name is not in it (it is printed
+on the sheet); the login is, since that is what Canvas matches on.
 
 Everything in the QR text is in the QR code's alphanumeric set (0-9 A-Z and a few
 signs), which packs 5.5 bits per character instead of 8, so the code is made here
 (`qr_modules`, OpenCV's encoder, alphanumeric mode, error correction Q) and drawn by
 LaTeX as squares; LaTeX's qrcode package knows only byte mode and is slow at this
-size (1.3 s a sheet). With a login of up to 8 characters, 20 questions make a version
-9 code (53 modules), 10 a version 8 (49): in the sheet's 20 mm box a module is
-0.38-0.41 mm, 4.4-4.8 pixels at 300 dpi; a 20-character login makes 20 questions a
-version 10 (57, 0.35 mm). All of them read from simulated 200 and 300 dpi scans
-(scan.read.qr_text takes a second, sharper look when the first fails).
+size (1.3 s a sheet). QR_SIZES below is pinned by a test.
 
 The record, packed (byte fields first, then the rows as bits):
 
@@ -36,19 +40,17 @@ The record, packed (byte fields first, then the rows as bits):
     | options - 2 (2) | option order (rank of the permutation printed letter -> option
     as written) 7 | options that give the point (bit i = option i as written) 5 | counts 1
 
-The keyring (data/qr_keys.json) is its own file, not derived from the session key:
-new sheets use its newest key, older keys stay to read older sheets. Keep a copy
-off the server (site admins download it as the recovery key, /admin/recovery-key);
-without it the blobs can't be read. `yarats-web qr-key --rotate` adds a key.
+Sheets built from 2026-12-15 to 2026-12-17 used a secret per-site key, from
+data/qr_keys.json (`Keyring`, format yarats/qr-keys-v1): recover.py reads those with
+--keys and that file (it stays in the backups if a site has it). Nothing makes one now.
 """
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
-import os
-import secrets
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from itertools import permutations
 from pathlib import Path
 
@@ -58,6 +60,14 @@ KEYRING = "qr_keys.json"
 KEYRING_FORMAT = "yarats/qr-keys-v1"
 EPOCH = date(2020, 1, 1)
 MAX_OPTIONS = 5
+# PUBLIC: in the repository for anyone to read, on purpose (see the top). Never change it:
+# sheets already printed are read with it.
+PUBLIC_KEY = hashlib.sha256(b"YARATS QR answer key: public, it obscures, it doesn't protect").digest()
+PUBLIC = 0                     # the key number of PUBLIC_KEY; 1.. are a site's own keys (Keyring)
+
+# QR version and its modules per side in the 20 mm box, with a login of up to 8 characters
+QR_SIZES = {10: (7, 45), 20: (8, 49)}
+TAG = 8                        # bytes of the GCM tag kept under the public key
 
 # permutations of range(n), in a fixed order: index = the rank stored in 7 bits
 _PERMS = {n: list(permutations(range(n))) for n in range(1, MAX_OPTIONS + 1)}
@@ -170,32 +180,22 @@ def unpack(raw: bytes) -> Record:
     return Record(layout, code, semester, number, when, login, tuple(rows))
 
 
-# ---- the keyring --------------------------------------------------------------------
+# ---- the old per-site keys ------------------------------------------------------------
 @dataclass
 class Keyring:
+    """A site's own keys, used for sheets built 2026-12-15 to -17 (data/qr_keys.json)."""
     keys: dict[int, bytes]          # key number -> 32-byte AES key
-
-    @property
-    def newest(self) -> int:
-        return max(self.keys)
 
     def to_dict(self) -> dict:
         return {"format": KEYRING_FORMAT,
-                "about": "YARATS recovery key: reads the answer keys in the iRAT sheets' QR codes "
-                         "(python recovery/recover.py --keys this-file scans/, see recovery/README.md). "
-                         "Keep it secret and safe.",
-                "keys": [{"id": k, "key": base64.b64encode(v).decode(), "created": self._created.get(k, "")}
+                "keys": [{"id": k, "key": base64.b64encode(v).decode()}
                          for k, v in sorted(self.keys.items())]}
-
-    def __post_init__(self):
-        self._created: dict[int, str] = {}
 
     @classmethod
     def from_dict(cls, d: dict) -> Keyring:
         if d.get("format") != KEYRING_FORMAT:
             raise QrKeyError(f"not a YARATS recovery key (format {d.get('format')!r})")
         ring = cls({int(k["id"]): base64.b64decode(k["key"]) for k in d["keys"]})
-        ring._created = {int(k["id"]): k.get("created", "") for k in d["keys"]}
         if not ring.keys or any(len(v) != 32 or not 0 < k < 256 for k, v in ring.keys.items()):
             raise QrKeyError("the recovery key file is damaged")
         return ring
@@ -207,71 +207,60 @@ class Keyring:
         except (OSError, ValueError, KeyError, TypeError) as e:
             raise QrKeyError(f"{path}: {e}") from e
 
-    def save(self, path: str | Path) -> None:
-        """Write atomically, readable by the owner only."""
-        path = Path(path)
-        tmp = path.with_name(path.name + ".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(self.to_dict(), f, indent=2)
-        os.replace(tmp, path)
-
-    def created(self, number: int) -> str:
-        """When key `number` was made (UTC, ISO), or "" if the file doesn't say."""
-        return self._created.get(number, "")
-
-    def add_key(self) -> int:
-        """A new key, used for every sheet built from now on; returns its number."""
-        number = max(self.keys, default=0) + 1
-        if number > 255:
-            raise QrKeyError("the keyring is full (255 keys)")
-        self.keys[number] = secrets.token_bytes(32)
-        self._created[number] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        return number
-
-
-def keyring(data: Path) -> Keyring:
-    """The data folder's keyring; made (with one key) the first time."""
-    path = data / KEYRING
-    if path.is_file():
-        return Keyring.load(path)
-    ring = Keyring({})
-    ring.add_key()
-    ring.save(path)
-    return ring
-
 
 # ---- the QR text --------------------------------------------------------------------
 def _aad(sheet_id: str, number: int) -> bytes:
     return f"{PREFIX}{sheet_id}".encode() + bytes([number])
 
 
-def seal(rec: Record, sheet_id: str, ring: Keyring) -> str:
-    """The blob for a sheet (with the keyring's newest key)."""
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    number = ring.newest
-    nonce = secrets.token_bytes(12)
-    box = AESGCM(ring.keys[number]).encrypt(nonce, pack(rec), _aad(sheet_id, number))
-    return base64.b32encode(bytes([number]) + nonce + box).decode().rstrip("=")
+def _nonce(sheet_id: str) -> bytes:
+    return hashlib.sha256(b"YARATS QR nonce " + sheet_id.encode()).digest()[:12]
 
 
-def open_blob(blob: str, sheet_id: str, ring: Keyring) -> Record:
-    """The record in a sheet's blob; QrKeyError if it can't be read with this keyring."""
+def seal(rec: Record, sheet_id: str) -> str:
+    """The blob for a sheet, under the public key."""
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    enc = Cipher(algorithms.AES(PUBLIC_KEY), modes.GCM(_nonce(sheet_id))).encryptor()
+    enc.authenticate_additional_data(_aad(sheet_id, PUBLIC))
+    box = enc.update(pack(rec)) + enc.finalize()
+    return base64.b32encode(bytes([PUBLIC]) + box + enc.tag[:TAG]).decode().rstrip("=")
+
+
+def _open_public(raw: bytes, sheet_id: str) -> bytes:
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    if len(raw) < 1 + TAG:
+        raise QrKeyError("the QR's key part is too short")
+    box, tag = raw[1:-TAG], raw[-TAG:]
+    dec = Cipher(algorithms.AES(PUBLIC_KEY), modes.GCM(_nonce(sheet_id), tag, min_tag_length=TAG)).decryptor()
+    dec.authenticate_additional_data(_aad(sheet_id, PUBLIC))
+    try:
+        return dec.update(box) + dec.finalize()
+    except InvalidTag:
+        raise QrKeyError("the QR's key part doesn't match the sheet (misread, or another sheet's)") from None
+
+
+def open_blob(blob: str, sheet_id: str, ring: Keyring | None = None) -> Record:
+    """The record in a sheet's blob; QrKeyError if it can't be read. `ring` only for sheets
+    built with a site's own key (2026-12-15 to -17)."""
     from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     try:
         raw = base64.b32decode(blob + "=" * (-len(blob) % 8))
     except ValueError as e:
         raise QrKeyError("the QR's key part is damaged") from e
+    number = raw[0] if raw else PUBLIC
+    if number == PUBLIC:
+        return unpack(_open_public(raw, sheet_id))
+    if ring is None or number not in ring.keys:
+        raise QrKeyError(f"printed in December 2026 with the site's own key {number}: it needs the site's "
+                         "old qr_keys.json (recover.py --keys)")
     if len(raw) < 1 + 12 + 16:
         raise QrKeyError("the QR's key part is too short")
-    number = raw[0]
-    if number not in ring.keys:
-        raise QrKeyError(f"the sheet was printed with key {number}, which this recovery key doesn't have")
     try:
         plain = AESGCM(ring.keys[number]).decrypt(raw[1:13], raw[13:], _aad(sheet_id, number))
     except InvalidTag:
-        raise QrKeyError("the QR's key part doesn't match this recovery key (or the sheet id)") from None
+        raise QrKeyError("the QR's key part doesn't match the sheet (misread, or another sheet's)") from None
     return unpack(plain)
 
 

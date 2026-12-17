@@ -25,7 +25,7 @@ def _site(tmp_path):
     store.add_course(COURSE, "TTM4100", "2027V", "Kommunikasjon")
     store.save_students(COURSE, [Student("s1", "Kari Nordmann", "kari", "1")])
     for name in ("scans/a.jpg", "uploads/1.pdf", "images/r1/fig.png", "builds/3/sheets.pdf",
-                 "builds/preview/x.pdf"):
+                 "builds/preview/x.pdf", "qr_keys.json"):
         (data / name).parent.mkdir(parents=True, exist_ok=True)
         (data / name).write_bytes(name.encode())
     return app, data
@@ -43,7 +43,7 @@ def test_a_backup_while_the_site_runs(tmp_path):
     assert names == [("Kari Nordmann",)]                                        # the data is in it
     files = sorted(str(p.relative_to(dest / "files")) for p in (dest / "files").rglob("*") if p.is_file())
     assert files == ["builds/3/sheets.pdf", "images/r1/fig.png", "qr_keys.json", "scans/a.jpg", "secret_key",
-                     "uploads/1.pdf"]                          # qr_keys.json: the keys of the sheets' QRs
+                     "uploads/1.pdf"]                          # qr_keys.json: a site's old QR keys, if any
 
     (data / "scans" / "a.jpg").unlink()                                          # a course was ended
     (data / "scans" / "b.jpg").write_bytes(b"new")
@@ -124,11 +124,8 @@ def test_the_page_on_keeping_the_site_running(tmp_path, monkeypatch):
     backup.run(data, tmp_path / "backup")
     assert "OK" in site_admin.get("/help/site").text
     home = site_admin.get("/").text                                             # the home page's card
-    assert "Needs a look" in home and "Download the recovery key" in home       # backups fine, key not yet
-    assert site_admin.post("/admin/recovery-key").status_code == 200
-    home = site_admin.get("/").text
-    assert "sitecard" in home and "Needs a look" not in home and "abc1234" in home
-    assert "recovery key downloaded" in home
+    assert "sitecard" in home and "Needs a look" not in home and "abc1234" in home   # backups fine
+    assert "}}" not in home and "recovery key" not in home                      # no key to keep any more
     assert "sitecard" not in admin.get("/").text and "sitecard" not in ta.get("/").text
     old = backup.last_status(data)
     old["at"] = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()

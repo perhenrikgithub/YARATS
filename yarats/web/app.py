@@ -45,7 +45,6 @@ from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from ..qrkey import keyring
 from . import admin, api, auth, editor, mdfiles, pages, scores, scratch, statpages, tratpages
 from .builds import Builds
 from .context import Context
@@ -147,7 +146,6 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
     the session cookie Secure."""
     data = Path(data_dir)
     store = Store(data / "yarats.db")
-    keyring(data)                                  # data/qr_keys.json: made now, so backups have it
     media = Media(data / "scans")
     rats = Rats(store, media, data / "uploads")
     if rat_path and key_path:
