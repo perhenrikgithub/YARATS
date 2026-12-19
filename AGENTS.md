@@ -81,7 +81,7 @@ node tools/screenshot.mjs ...                   # screenshots of a running site 
    that stops the site, deletes data or restores a backup.
 10. **Docs move with the code.** Update in the same change: the module's docstring, the
     doc it touches (`docs/website.md`, a format doc, `decisions.md`, `roadmap.md`), the site's help pages if users see the change,
-    README's layout table if files move, and these agent files if a rule, command or
+    the code's shape below if files move, and these agent files if a rule, command or
     trap changes.
 
 ## The shape of the code in one screen
@@ -100,8 +100,9 @@ yarats/                  library, no web: build_sheets, key, ratfile, ratmd, lat
 latex/                   yarats-irat.sty (sheet and scan block), yarats-trat.sty (team sheet),
                          yarats-results.sty (results' slides and charts)
 recovery/                recover.py (iRAT scores from scans, no database) + README.md (how, for people)
-tests/                   pytest + tests/js (jsdom) + tests/scans (real printer scans)
+tests/                   pytest + tests/js (jsdom) + tests/scans (real printer scans); README.md
 tools/                   math_commands.py (allowlist from KaTeX), screenshot.mjs, loadtest_trat.py
 deploy/, compose.yaml, Dockerfile   production (docs/deploy.md)
+docs/                    for people; docs/agents/ for you; docs/images/ (README's pictures)
 demo/                    a demo site and its story (demo/DEMO_README.md)
 ```

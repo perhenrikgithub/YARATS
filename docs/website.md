@@ -1,31 +1,17 @@
 # The website
 
-How the site works, for whoever runs it. Staff see the same in short in the site's
+How the site works, for whoever runs it. Staff get the short version in the site's
 *Help* tab.
 
-```
-yarats-web adduser you@example.com --name "Your Name" --site-admin     # once: asks for a password
-yarats-build examples/test_example.json examples/test_roster.json -o out
-yarats-web --rat examples/test_example.json --key out/ttm4100-2027v-rat03_key.json
-```
-
-`--rat` and `--key` add that RAT and the answer key of its printed sheets to the
-course the RAT file names (created if needed: TTM4100 2027V is `ttm4100-2027v`),
-once; the database keeps them. The key must be the one built together with the
-sheets you printed: sheet IDs are random, so a rebuilt PDF has new IDs. That is
-for development and tests; in the site, a course admin writes a RAT in the editor
-(*New RAT* on the course page).
-
-Everything lives in `data/`: the database, uploaded PDFs, scan images, and the
-key that signs session cookies (`secret_key`). Behind HTTPS, set `YARATS_HTTPS=1`
-so the cookie is only sent over HTTPS.
+Data lives in `data/`: the database, uploaded PDFs, scan images, and `secret_key`, which
+signs session cookies. Behind HTTPS, set `YARATS_HTTPS=1` so cookies are only sent over
+HTTPS.
 
 ## Accounts and courses
 
-Everyone signs in with e-mail and password; a session lasts 12 hours from signing in.
-Signing out, or setting a new password, signs that person out on every device. Each RAT
-belongs to a course (one offering: TTM4100 in 2027V), and each person has a role
-per course:
+Everyone signs in with e-mail and password. A session lasts 12 hours; signing out or a
+new password ends it on every device. Each RAT belongs to a course (one offering, e.g.
+TTM4100 2027V), and each person has a role per course:
 
 | Role | May |
 | --- | --- |
@@ -33,20 +19,17 @@ per course:
 | Admin (course responsible) | the same, and add or remove TAs, upload the roster, write, copy, import and build RATs, fix them and adjust their scoring, close RATs, create courses (becoming their admin), archive a course |
 | Site admin | admin on every course; the only one who makes, changes or removes admins, and who deletes courses |
 
-Nobody sets a password for someone else. Adding a person who has no account
-(*Staff* on the course page) creates one and shows a one-time link, valid 7 days,
-to send them; they choose their password there. *New password link* does the
-same for a forgotten password, but only for someone who works on no course the
-admin doesn't run (a site admin can always). The first account is made on the
-command line with `yarats-web adduser … --site-admin`; `adduser` can also put an
-account on a course (`--course ttm4100-2027v --role admin`).
+Nobody sets a password for someone else. Adding a person without an account (*Staff*
+on the course page) creates one and shows a one-time link, valid 7 days, where they
+choose a password. *New password link* does the same for a forgotten password, for
+someone on no course the admin doesn't run (site admins: anyone). The first account is
+made with `yarats-web adduser … --site-admin`; `--course ttm4100-2027v --role admin`
+puts an account on a course.
 
 The home page has a card per course with its open RATs and what is left in each
-(flagged, waiting to be accepted, pages that couldn't be read, not scanned). Site
-admins and anyone who is admin on a course create courses there (*Create a
-course*: code, semester, and optionally an icon and a name). An admin who creates a
-course becomes its admin; a site admin may name its first admin instead. For TAs
-the button is greyed out.
+(flagged, unaccepted, unreadable, not scanned). Site admins and course admins create
+courses there (*Create a course*: code, semester, optionally icon and name) and become
+their admin; a site admin may name another first admin.
 
 A course ends from its settings (the cogwheel at the top of the course page, *End
 the course*), in one of two ways:
@@ -56,16 +39,13 @@ the course*), in one of two ways:
 | Kept | the course and its RATs (questions, options), read-only, listed under *Archived courses* | nothing |
 | Deleted | the roster, sheets, scans, answers, scores, uploads and built PDFs | everything |
 
-Archiving is the normal end of a semester: the questions can be reused in a later
-course, the students' data doesn't outlive the course. It warns about RATs that
-aren't closed yet, with a link to the course's scores. Neither happens at once: 24 hours later,
-and until then everyone on the course sees when, and a site admin or the course's
-admin can *Keep the course*. An archived course can still be deleted. Accounts
-always stay.
+Archiving is the normal end of a semester: questions can be reused, students' data
+doesn't outlive the course. It warns about RATs not yet closed. Both happen 24 hours
+later; until then the course shows when, and an admin can *Keep the course*. An archived
+course can still be deleted.
 
-Someone who isn't on a course gets "not found" for its pages, scans and images.
-Every form and API call carries a CSRF token, and five wrong passwords for one
-e-mail address block signing in with it for a quarter of an hour.
+Outsiders get "not found" for a course's pages, scans and images. Every form and API
+call carries a CSRF token. Five wrong passwords block that e-mail for 15 minutes.
 
 ## Students and sheets
 
@@ -172,12 +152,9 @@ its scan images, and uploaded PDFs that hold nothing of an open RAT any more.
 Answers, readings and the change log stay. A sheet of a closed RAT in a later
 upload is set aside.
 
-Scan at 300 dpi, **greyscale**, with the original set to two-sided. Greyscale is
-required: black-and-white modes erase faint marks, and full colour made faint
-pencil lighter on the testbed (a few more rows for the TA). The printer's settings
-have to be changed for every stack anyway (two-sided original). The thresholds are
-calibrated on greyscale printer scans of the testbed in `tests/scans` (see
-[sheet-layout.md](sheet-layout.md)).
+Scan at 300 dpi, **greyscale**, two-sided. Black-and-white modes erase faint marks, and
+colour made faint pencil lighter on the testbed. The thresholds are calibrated on
+greyscale printer scans ([sheet-layout.md](sheet-layout.md)).
 
 **Scores** (course page, the course's staff): one table with every student and every
 RAT with sheets, and one CSV for Canvas (`/courses/<id>/scores.csv`): per student their
@@ -188,12 +165,6 @@ A column is in the CSV once it is ready (every iRAT sheet finished; the tRAT clo
 cancelled); the table greys out the others with why. When a RAT's scoring changes after
 the scores were downloaded, the course page and the scores page say so. The scanned PDFs
 can also be uploaded on a RAT's own page; they're sorted by RAT either way.
-
-From the command line, without the site:
-
-```
-yarats-scan-pdf scans.pdf --key out/<rat id>_key.json [--json summary.json]
-```
 
 ## The tRAT
 
@@ -230,6 +201,24 @@ answer as a CSV. The flags stay on the staff page and data. When a course is arc
 each RAT's counts are kept, so results survive. Code: `yarats/stats.py`,
 `yarats/report/`, `yarats/web/statpages.py`.
 
+## The command line
+
+Everything can also run without the site:
+
+```
+yarats-build examples/test_example.json examples/test_roster.json -o out
+yarats-scan-pdf scans.pdf --key out/ttm4100-2027v-rat03_key.json [--json summary.json]
+yarats-web --rat examples/test_example.json --key out/ttm4100-2027v-rat03_key.json
+```
+
+`yarats-build` (= `python -m yarats.build_sheets`) writes `<rat id>_irat.pdf` (one A4 sheet
+per student, print two-sided), its `.tex`, and `<rat id>_key.json`, the key that decodes
+the scans. Unfilled questions print empty with a warning; `--strict` refuses them.
+
+`yarats-web --rat … --key …` adds a RAT and the key of its printed sheets to the course
+the RAT names (created if needed), for development and tests. The key must be the one
+built with the printed sheets: a rebuild gives new sheet ids.
+
 ## Trying it without a printer
 
 ```
@@ -239,20 +228,18 @@ python -m yarats.web --data out/demo/data --rat examples/test_example.json \
     --key out/demo/ttm4100-2027v-rat03_key.json
 ```
 
-then sign in and upload `out/demo/scans.pdf` on the course page (TTM4100 2027V). The demo is a fictional class:
-a shuffled two-sided scan with some pages upside down, a few flagged, blank and
-missing sheets, and one scuffed QR code.
+Sign in and upload `out/demo/scans.pdf` on TTM4100 2027V's course page. It is a fictional
+class: a shuffled two-sided scan with some pages upside down, flagged, blank and missing
+sheets, and one scuffed QR code. For the full demo site, see
+[demo/DEMO_README.md](../demo/DEMO_README.md).
 
 ## The database
 
-SQLite (`data/yarats.db`), described by the models in `yarats/web/db.py`; the
-site runs its Alembic migrations when it starts. After changing a model, write
-the migration with `python -m yarats.web.migrations "what changed"` and check it.
-The migrations written during development (0001-0012) were collapsed into one,
-`0013_initial`, on 2026-12-06. A database at 0012 is taken over as it is; one at an
-older development revision is refused, with what to do (start it once on commit
-f53c064, which brings it to 0012). A database from before the migrations (made before
-2026-11-22, test data only) is refused too: delete it.
+SQLite (`data/yarats.db`), modelled in `yarats/web/db.py`. The site runs its Alembic
+migrations when it starts. After changing a model, write a migration with
+`python -m yarats.web.migrations "what changed"` and check it. Development's migrations
+were collapsed into `0013_initial` (2026-12-06). A database at 0012 is taken over; an
+older one is refused, with what to do (start it once on commit f53c064).
 
 Changes are logged in three places: a sheet's answers and marks in `changes` (shown
 under the sheet in the review screen), a RAT's text and scoring after its sheets
@@ -261,5 +248,5 @@ staff change (courses, accounts, staff roles, the roster, RATs deleted or closed
 `audit`, with who and when; `Store.audit()` reads it. A password is logged as
 changed, never its hash.
 
-A refused request is a page for the browser (`templates/error.html`, saying why) and
-JSON (`{"detail": ...}`) for desk.js, editor.js and the API.
+A refused request is a page for the browser (`templates/error.html`) and JSON
+(`{"detail": ...}`) for desk.js, editor.js and the API.

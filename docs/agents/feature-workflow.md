@@ -1,5 +1,5 @@
 > **For AI coding agents, not for people.** The workflow an AI agent follows to add or
-> change a feature in YARATS, from the request to the merge. People: README.md
+> change a feature in YARATS, from the request to the merge. People: docs/ai-development.md
 > describes it in short.
 
 # Changing what the site does
@@ -85,7 +85,7 @@ against a scratch site) and compare.
 The module docstring; `docs/website.md` or the format doc; a line in `docs/decisions.md` for a
 choice worth its reason; the item removed from `docs/roadmap.md` when it is built; the help pages (`yarats/web/templates/help*.html`) if users
 see the change; `demo/` and `DEMO_README.md` if the demo story should show it;
-README's layout table if files moved; AGENTS.md / `docs/agents/*` if a rule, a command
+AGENTS.md's code shape if files moved; AGENTS.md / `docs/agents/*` if a rule, a command
 or a trap changed.
 
 ## 6. Report, then commit when asked

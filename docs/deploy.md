@@ -1,9 +1,7 @@
 # Running YARATS on a server
 
-How to set YARATS up on a server, update it, back it up and put a backup back. Written
-for whoever looks after the site: a developer, or IT. The site's own help page,
-*Help → Keeping the site running* (admins only), is the short version for the site's
-admins.
+Setting up, updating, backing up and restoring the server, for whoever looks after it.
+Site admins have a short version in the site: *Help → Keeping the site running*.
 
 Everything runs in Docker: `compose.yaml` starts three containers.
 
@@ -20,18 +18,14 @@ Linux capabilities (Caddy keeps the one for ports below 1024).
 
 Ask IT for:
 
-- **A VM**: 2 vCPUs, 4 GB RAM, 40–50 GB SSD, Linux (Ubuntu LTS or Debian, whichever IT
-  supports). Why this size: the load test below (300 students
-  scratching while a 300-sheet scan was read and 300 sheets were built used at most
-  about 450 MB). A RAT for 300 students takes about 280 MB on disk (the scanned PDF and
-  its page images); the Docker image is about 1.3 GB.
-- **A DNS name** (e.g. `yarats.<department>.<university>.no`) and **ports 80 and 443 open
-  from the internet**, or at least from eduroam and the mobile networks: students'
-  phones open the team sheets' links. Not a machine on eduroam Wi-Fi: eduroam keeps
-  Wi-Fi devices from reaching each other.
-- **A certificate**: Caddy gets one from Let's Encrypt by itself if the name is reachable
-  from the internet. If it isn't (or IT prefers its own), ask IT for one (`cert.pem` and
-  `key.pem`, with the full chain).
+- **A VM**: 2 vCPUs, 4 GB RAM, 40–50 GB SSD, Ubuntu LTS or Debian. The heaviest load test
+  peaked at about 450 MB; a RAT for 300 students takes about 280 MB on disk; the image is
+  about 1.3 GB.
+- **A DNS name** and **ports 80 and 443 open** from the internet, or at least from eduroam
+  and mobile networks, since students' phones open the team links. Not a machine on
+  eduroam Wi-Fi, which keeps devices apart.
+- **A certificate**: Caddy gets one from Let's Encrypt if the name is public. Otherwise
+  ask IT for one (`cert.pem` and `key.pem`, full chain).
 - **A backup disk**: a second disk or a network share mounted on the VM, for
   `YARATS_BACKUP_DIR`. Ask whether IT also backs up the VM itself, and how long they
   keep it (see *Data protection* below).
@@ -80,16 +74,14 @@ With a certificate from IT: put `cert.pem` and `key.pem` in `deploy/certs/` and 
 cd /srv/yarats && deploy/update.sh
 ```
 
-It pulls the code, backs up, builds the image (with the newest base image), restarts,
-and waits until the site answers. The database is migrated by the site when it starts
-(Alembic). A bad update is undone by checking out the previous commit
-(`git checkout <commit> && deploy/update.sh --no-pull`), and if a migration had already
-run, by restoring the backup the update made.
+It pulls, backs up, builds the image on the newest base image, restarts, and waits for
+the site to answer; the site migrates the database as it starts. To undo a bad update,
+`git checkout <commit> && deploy/update.sh --no-pull`, and if a migration ran, restore the
+backup the update made.
 
-Update at least once a semester, before teaching starts, and when a security fix
-comes out. Not during a class: the site is down for about half a minute.
-What to update in the code (Python packages, base image, KaTeX, ...) is listed in
-[agents/maintenance.md](agents/maintenance.md); a developer can follow it too.
+Update before each semester and when a security fix comes out, never during a class (the
+site is down for about 30 s). What to update in the code is in
+[agents/maintenance.md](agents/maintenance.md).
 
 ## The certificate (open: renewal)
 
@@ -129,8 +121,8 @@ The `backup` container runs `yarats-web backup --to /backup` every
 - writes the result to `data/backup_status.json`, which site admins see on *Keeping
   the site running* (red when it failed or is more than a day old).
 
-The backup folder should be on another disk than the data. For a copy outside the
-building too, IT's backup of the VM or of the share covers it.
+Keep the backup folder on another disk than the data; IT's backup of the VM or share
+gives a copy outside the building.
 
 A backup by hand: `docker compose exec backup yarats-web --data /data backup --to /backup`.
 
@@ -155,14 +147,10 @@ over, restore, start.
 
 ## If the server and the backups are both lost: scores from the paper sheets
 
-Each iRAT sheet's QR code holds that sheet's answer key (the RAT, the student's
-username, the order of its questions and options, which options give the point),
-encrypted with a key that is public, in `yarats/qrkey.py` (it hides the answers from a
-glance, not from someone with the code). So the paper sheets (or their scans, at 300
-dpi) can be scored without the site, and without any key, by `recovery/recover.py`.
-[recovery/README.md](../recovery/README.md) is the full guide: on the server (the image
-has the script) and on any computer with a copy of the code. On the server, with the
-scans in `data/recovery/scans/` (owned by uid 1000):
+Each iRAT sheet's QR code holds its answer key, so the paper sheets (or 300 dpi scans)
+can be scored without the site by `recovery/recover.py`. Full guide:
+[recovery/README.md](../recovery/README.md). On the server, with the scans in
+`data/recovery/scans/` (owned by uid 1000):
 
 ```sh
 docker compose exec app python recovery/recover.py --out /data/recovery/scores.csv /data/recovery/scans
@@ -203,12 +191,10 @@ the live view, while an admin built a RAT for 300 (899 pages, 123 s) and a TA up
 a scratch 4 / 8 / 14 ms before, 7 / 47 / 107 ms with both running. Memory: about 135 MB
 idle, 420 MB while reading the scan, pdflatex about 60 MB more.
 
-What costs time: the **live view** (75 teams' cards are 60 ms of work, fetched every
-3 s by each open live view; the phones wait for it, since one process runs one Python
-thread at a time); **building** is mostly LaTeX computing QR codes (about 0.1 s each,
-run with `nice`); **reading** a scan shares the interpreter and adds tens of ms. A
-phone's poll sends its card's version and gets "same" when nothing changed (1.4 ms of
-server CPU instead of 2.75 ms for a full card).
+What costs time: the **live view** (75 teams' cards take 60 ms, fetched every 3 s per
+open live view, and phones wait behind it); **building** (mostly LaTeX drawing QR codes,
+about 0.1 s each, under `nice`); **reading** scans (tens of ms). An unchanged phone poll
+costs 1.4 ms of CPU instead of 2.75 ms.
 
 ## Watching it
 

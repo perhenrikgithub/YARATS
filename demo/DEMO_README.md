@@ -1,59 +1,34 @@
 # The YARATS demo
 
 A ready-made site with three courses, six accounts and RATs at every stage, from a
-draft with mistakes to a closed RAT with final scores. Use it to show YARATS to
-someone, to try a change, or to learn the site without setting anything up.
-
-The first half of this file says how to run the demo and what is in it. The second
-half is a **story** to show the site with, account by account, in about half an hour.
-
-- [Running the demo](#running-the-demo)
-- [The accounts](#the-accounts)
-- [What is in it](#what-is-in-it)
-- [The story](#the-story)
-- [How the demo is made](#how-the-demo-is-made)
-
----
+flawed draft to closed RATs with final scores. Use it to show YARATS, try a change, or
+learn the site. Below: how to run it, what is in it, and a half-hour
+[story](#the-story) to show it with.
 
 ## Running the demo
 
-You need the project installed (`pip install -e ".[dev]"`) and `pdflatex` (TeX Live or MacTeX). From the repository folder:
+Needs the project installed (`pip install -e ".[dev]"`) and `pdflatex`. From the repository:
 
 ```
-python -m demo.make_demo
+python -m demo.make_demo                                 # builds out/demo, a minute or two
 yarats-web --data out/demo --host 0.0.0.0 --port 8001
 ```
 
-The first line builds the demo into `out/demo` (it takes a minute or two). The second
-serves it. Open the address the server prints under *On the network*, for example
-`http://192.168.1.20:8001/`, and sign in with one of [the accounts](#the-accounts).
+Open the address printed under *On the network* (e.g. `http://192.168.1.20:8001/`) and
+sign in with one of [the accounts](#the-accounts).
 
-**To use phones** (the live tRAT in [part 3](#3-in-class-the-trat-on-the-students-phones)):
+**With phones** (the live tRAT, [part 3](#3-in-class-the-trat-on-the-students-phones)):
 
-- **Network.** The phones and the computer must be on the same network, and **not
-  eduroam**, which keeps devices from reaching each other. Home Wi-Fi works, or a
-  phone's hotspot that the computer joins. On a campus server this doesn't matter,
-  because phones reach a server the same way they reach any website.
-- **The QR codes' address.** The QR codes on RAT 3's team sheets link to the address
-  the demo was made for: this computer's address on the network when you ran
-  `make_demo`, port 8001. If you move to another network, reset the demo (below), or
-  give the address yourself:
-  `python -m demo.make_demo --url http://<address>:8001`.
-- **Firewall.** If macOS asks whether Python may accept incoming connections, allow it.
+- Phones and computer must share a network that is **not eduroam** (it keeps devices
+  apart). Home Wi-Fi or a phone hotspot works.
+- RAT 3's team QR codes link to this computer's address when `make_demo` ran. On another
+  network, reset the demo or run `python -m demo.make_demo --url http://<address>:8001`.
+- If macOS asks whether Python may accept incoming connections, allow it.
 
-**To reset the demo** (back to the start, for example after showing it):
+**To reset:** stop the server (Ctrl-C), `rm -rf out/demo`, and run `make_demo` again.
+"Port in use" means an older server is still running.
 
-```
-# stop the server with Ctrl-C, then
-rm -rf out/demo
-python -m demo.make_demo
-```
-
-If the server says the port is in use, an older server is still running. Stop it
-first (Ctrl-C in its window).
-
-`out/` isn't in git, so nothing you do in the demo touches the repository. The demo
-has no real people in it: names are made up, and e-mail addresses are at example.org.
+`out/` isn't in git. Everyone in the demo is made up, with addresses at example.org.
 
 ## The accounts
 
@@ -70,29 +45,13 @@ admin on another shows *(TA/admin)*).
 | **Tina Tveit** | `tina@example.org` | TA on TTM4100 2026H | That course |
 | **Frida Fjeld** | `frida@example.org` | Was a TA on TTM4100 2025H only | Nothing: her account was **deleted** when that course was archived, so this login fails, on purpose |
 
-What the roles mean:
+Roles are set per course, so Tor is TA on two courses with one login. What each role
+may do is in [docs/website.md](../docs/website.md#accounts-and-courses). Students have no
+accounts: they take the iRAT on paper and the tRAT through their team's QR code.
 
-- **Site admin.** Runs the site. Creates courses and makes their first admin, sees
-  every account and its roles, and counts as admin on every course.
-- **Course admin.** Usually the lecturer. Adds TAs, uploads the roster from Canvas,
-  writes and finalises RATs, adjusts scoring and the scores' weighting, and archives
-  the course at the end of the semester.
-- **TA.** Prints sheets, runs the Team RAT in class, uploads scans, reviews flagged
-  sheets, handles students without a sheet, and closes a RAT when its scores are final.
-- **Students** have no accounts. They answer the Individual RAT (iRAT) on paper, and
-  the Team RAT (tRAT) on a phone through their team's QR code.
-
-**One person, several courses.** An account is one person. Their role is set per
-course, so Tor is TA on two courses with one login. His home page shows both courses,
-and if one of them is archived he loses only that one.
-
-**At the end of a semester** a course is archived. Its questions stay, to be copied
-into next year's course, and its students' data is deleted. Its admins keep access, but
-its TAs are taken off it. An account left without any course, like Frida's, is
-deleted, since there is nothing left to keep it for: its name, e-mail and password go,
-and the logs then say "Deleted account". The same happens when a course admin removes
-someone from the staff of their last course. Adding the person to a course later makes
-a new account, with a new link to set a password.
+When a course is archived, its TAs lose access, and an account left with no course (like
+Frida's) is deleted: the logs then say "Deleted account". Adding the person again later
+makes a new account.
 
 ## What is in it
 
@@ -143,19 +102,14 @@ looks after accounts.*
 - **Show:** A course card says what is going on in each RAT: *Scanning*, 3 flagged,
   *Printed: coming up*, *Draft*. Top right: *Sigrid Solheim (site admin)*.
 - **Do:** Open **Accounts** in the top bar.
-- **Show:** A list of everyone who can sign in and their role on each course, archived
-  courses last:
-  - **Tor** has one account with two roles: *TA · TTM4100 2026H* and *TA ·
-    TTM4200 2026H*.
-  - **Lars** is admin of this year's course and of last year's (archived) one.
-  - **Frida** isn't there. She was a TA only on TTM4100 2025H, and archiving that
-    course left her with no course, so her account was deleted. In the logs of what
-    she did, she is now "Deleted account".
-  - Nothing is done on this page: people are added to and removed from a course on
-    the course's *Staff* page.
-- **Show:** *Create a course* on the home page. A site admin names the course's first
-  admin, who gets a one-time link to set a password. Nobody types a password for
-  someone else.
+- **Show:** Everyone who can sign in, with their role per course:
+  - **Tor**: one account, TA on two courses.
+  - **Lars**: admin of this year's course and last year's archived one.
+  - **Frida** is gone: archiving her only course deleted her account. Her actions in the
+    logs now say "Deleted account".
+  - People are added and removed on each course's *Staff* page, not here.
+- **Show:** *Create a course* on the home page. The first admin gets a one-time link to
+  set a password; nobody types a password for someone else.
 
 ### 2. The lecturer: from a draft to printed sheets (Lars)
 
@@ -194,16 +148,13 @@ looks after accounts.*
   - *Scan and review* shows the upload now that the PDF is downloaded (before that,
     there is nothing to upload).
 - **Do:** **Download the sheets (PDF)** and open it.
-- **Show:** The PDF goes **team by team**: team 1's **Team RAT sheet** (the questions
-  with the options in that team's own order, a QR code and a code to type), then the
-  personal iRAT sheets of team 1's students (name, team, a QR code, the questions in a
-  different order for each student), then team 2, and so on. Each team's stack is
-  ready to hand out; the team sheet is held back until the iRAT is done.
+- **Show:** The PDF goes **team by team**: the team's **Team RAT sheet** (options in the
+  team's own order, a QR code and a code to type), then each member's personal iRAT
+  sheet. Each stack is ready to hand out; hold the team sheet back until the iRAT is done.
 - **Do:** The **cogwheel** › **Download all RATs (.zip)**.
-- **Show:** Every RAT as Markdown with its images, a folder each: a backup, and it
-  imports into another course as it is (*Import .md / .zip*). Import also takes RATs
-  in **Frank's legacy format** (.txt files with a `figures/` folder of PDFs): they are
-  converted, and the PDF figures become images.
+- **Show:** Every RAT as Markdown with its images: a backup that imports into another
+  course as is. Import also converts **Frank's legacy format** (.txt with a `figures/`
+  folder of PDFs).
 - **Do:** Course page › **Copy from another course**.
 - **Show:** Last year's RATs from the archived course are listed. A copy is a new
   draft, with nothing of last year's students in it. (Leave it, or delete the draft.)
@@ -224,16 +175,12 @@ You need the RAT 3 PDF from part 2, printed or on screen, and one or two phones 
   - You land on the **live view**: six team cards and the student list.
   - Within three seconds the phone shows the card by itself.
 - **Do:** On the phone, tap a letter once.
-- **Show:** It turns orange and says *Tap again*. A stray touch costs nothing. Tap it
-  again: a star if it's right, a crossed-out letter if not, and the live view shows
-  it too.
-- **Show:** Only the **first** scratch on a question earns the point, as on the paper
-  scratch cards. The phone never knows the answers: the server decides every scratch.
+- **Show:** It turns orange (*Tap again*), so a stray touch costs nothing. Tap again: a
+  star if right, a crossed-out letter if not, also in the live view. Only the **first**
+  scratch earns the point, and the phone never knows the answers.
 - **Do:** A second phone scans the same team 1 QR code.
-- **Show:** Both phones show the same card. Scratch on one and the other follows. Then
-  both choose a letter on the same question and tap at the same moment: **only one
-  scratch counts**, and the other phone is told "Another phone scratched first" and
-  shows the card as it is now.
+- **Show:** Both phones show the same card. Tap the same question on both at once:
+  **only one scratch counts**, and the other phone says "Another phone scratched first".
 - **Do:** Turn on flight mode on a phone and scratch.
 - **Show:** "No connection. Trying again… (your scratch is kept)". Turn flight mode off
   and the scratch goes through, once.
@@ -337,37 +284,19 @@ any order, upside down, with backs.*
 
 ## How the demo is made
 
-`demo/make_demo.py` builds the demo through the site's own code, as people would have
-used it:
+`demo/make_demo.py` uses the site's own code: accounts, courses and rosters go into the
+database; RATs are imported from `demo/rats/`; sheets are built with pdflatex; tRATs are
+played through the same check the phones use; scans are simulated (`tests/scan_sim.py`:
+filled in, turned, shifted, noisy, shuffled) and **read by the real reader**, so flagged
+rows and crops are genuine; review is done as a TA would, except three sheets left on
+RAT 2; last year's course runs a whole semester and is archived.
 
-- **Accounts, courses and rosters** are made in the database: the people above, and
-  made-up students in numbered teams.
-- **The RATs** are imported from the Markdown files in `demo/rats/` (one is a `.zip`
-  with a figure), as *Import .md / .zip* does.
-- **The sheets** are built with pdflatex, as *Finalise* does: team by team, each
-  team's sheet before its students' sheets.
-- **The tRATs** are played out: each team "scratches" through the same check the
-  phones use, right first time about two times in three.
-- **The scans** are simulated. The real PDF's pages are filled in like a class would
-  (each student right with their own probability; a few change an answer or skip a
-  row), turned, shifted, made a little noisy, shuffled and saved as one scanned PDF
-  (`tests/scan_sim.py`). Then they are **uploaded and read by the site's real reader**,
-  so the flagged rows and crops are what the reader really saw.
-- **The review** is done as a TA would do it: flagged rows answered and accepted,
-  except on RAT 2, where three sheets are left for the story.
-- **Last year's course** goes through a whole semester and is then archived. That
-  takes its TAs off it and deletes Frida's account.
-
-Where to look in the code: `yarats/web/workflow.py` (a RAT's seven steps, and when it
-can be closed), `trat.py`, `scratch.py` and `tratpages.py` (the tRAT), `results.py`
-(the scores table, totals and weighting), `store.py` (`archive_course`, `_drop_staff`,
-`_forget_if_courseless`: what archiving does to staff and accounts), `admin.py`
-(*Accounts*, *Staff*). The decisions and their reasons are in
-[docs/decisions.md](../docs/decisions.md).
+Where to look in the code: `yarats/web/workflow.py` (a RAT's steps), `trat.py`,
+`scratch.py`, `tratpages.py` (the tRAT), `results.py` (scores and weighting), `store.py`
+(`archive_course`, `_drop_staff`, `_forget_if_courseless`), `admin.py` (*Accounts*,
+*Staff*). Reasons are in [docs/decisions.md](../docs/decisions.md).
 
 **Not in the demo yet:**
 
-- The Canvas file is still made from the scores CSV outside the site
-  ([docs/canvas.md](../docs/canvas.md)).
-- The demo runs over plain HTTP on a laptop. The campus server, with HTTPS and
-  backups, doesn't exist yet.
+- Getting scores into Canvas, a manual import ([docs/canvas.md](../docs/canvas.md)).
+- HTTPS and backups: the demo runs over plain HTTP on a laptop.

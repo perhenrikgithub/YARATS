@@ -1,9 +1,8 @@
 # Decisions and why
 
-The choices that shaped YARATS, each with its reason, so nobody has to rediscover them.
-What the site does is in [website.md](website.md); what may come is in
-[roadmap.md](roadmap.md). The old plan files (2026-11 and 2026-12) were removed on
-2026-12-17; they are in git history before that date.
+The choices that shaped YARATS, with their reasons. What the site does:
+[website.md](website.md); what may come: [roadmap.md](roadmap.md). The old plan files are
+in git history before 2026-12-17.
 
 ## Stack
 
