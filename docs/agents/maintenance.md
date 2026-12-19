@@ -1,6 +1,6 @@
 > **For AI coding agents, not for people.** The checklist an AI agent works through to
 > keep YARATS up to date: dependencies, the Docker image, vendored front-end code, the
-> yearly checks. People: README.md ("Keeping it up to date") and docs/deploy.md.
+> yearly checks. People: docs/ai-development.md and docs/deploy.md.
 
 # Keeping YARATS up to date
 
@@ -158,7 +158,7 @@ After the update:
    move the scan block. The golden tests check the reading, not the look.
 3. **The restore drill** (operations.md): on a test VM or locally from a copy of the
    production backup folder, with the human's permission (it is students' data).
-4. **These documents.** Run the commands in AGENTS.md and the README as written; fix
+4. **These documents.** Run the commands in AGENTS.md, README.md and tests/README.md as written; fix
    whatever has drifted. Check that `docs/agents/codebase.md` still matches the code
    (module list, tables, test counts).
 5. **Ask the human** to do their yearly item on *Keeping the site running* in the site

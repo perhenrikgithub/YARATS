@@ -1,33 +1,24 @@
 # Recovering iRAT scores from the paper sheets
 
-If the YARATS server and all its backups are lost, the iRAT scores can still be worked
-out from the filled-in paper sheets (or scans of them). This folder holds the script
-that does it, `recover.py`, and this guide.
+If the server and all its backups are lost, `recover.py` works out the iRAT scores from
+scans of the paper sheets.
 
-**How it works.** Each iRAT sheet's QR code holds that sheet's answer key: the course, the
-RAT, the student's username, the order the questions and options were printed in, and which
-options give the point. `recover.py` reads every scanned page the way the site does (corner
-squares, QR code, filled-in bubbles), opens its answer key, and scores the sheet. It needs
-nothing but the scans: no database, no server, no key and no internet connection.
-
-(The answer key in the QR is encrypted with a key that is public, in the code. That only
-keeps it from being read at a glance or by a phone's camera; it is not a secret.)
+**How it works.** Each sheet's QR code holds its answer key: course, RAT, the student's
+username, the printed order of questions and options, and which options give the point.
+`recover.py` reads each page as the site does and scores it. It needs only the scans: no
+database, server, key or internet. (The QR's key is encrypted with a public key: hidden
+from a glance or a phone camera, not secret.)
 
 ## What you need
 
-The sheets, scanned at 300 dpi: PDFs (one or many, any order, with or without the back
-sides) or page images (PNG, JPG, TIFF). Black and white or greyscale is fine. Lower
-resolutions often work, but 300 dpi is what it is tested with.
+The sheets scanned at 300 dpi, as PDFs (any order, backs or not) or images (PNG, JPG,
+TIFF). Black and white or greyscale.
 
 ## Path A: on the server
 
-Use this when the server still works but the database is lost or damaged, or on a new
-server set up as in [docs/deploy.md](../docs/deploy.md). The production image has the
-script and everything it needs.
-
-In the folder with `compose.yaml` (the repository on the server), put the scans in
-`data/recovery/scans/` (the container sees `data/` as `/data`) and let the containers'
-user write there:
+When the server works but the database is lost, or on a new server set up as in
+[docs/deploy.md](../docs/deploy.md). In the folder with `compose.yaml`, put the scans in
+`data/recovery/scans/` (`/data` in the container):
 
 ```sh
 mkdir -p data/recovery/scans          # then copy the scans in
@@ -47,16 +38,12 @@ docker compose run --rm --no-deps app python recovery/recover.py \
     --out /data/recovery/scores.csv /data/recovery/scans
 ```
 
-The results are then in `data/recovery/` on the server. Scans uploaded to the site and
-not yet deleted are in `data/uploads/` (one PDF per upload): they can be read the same
-way, with `/data/uploads` in place of `/data/recovery/scans`.
-
-Delete `data/recovery/` when you're done: the scores and scans are students' data.
+Results land in `data/recovery/`. Scans still in the site are in `data/uploads/`; read
+them the same way. Delete `data/recovery/` when done: it is students' data.
 
 ## Path B: on any computer, from a copy of the code
 
-Use this when the server is gone. You need Python 3.10 or newer
-([python.org](https://www.python.org/downloads/)); nothing else (no LaTeX).
+When the server is gone. Needs Python 3.10+ ([python.org](https://www.python.org/downloads/)), no LaTeX.
 
 1. Get the code: `git clone https://github.com/perhenrikgithub/YARATS.git`, or on GitHub
    *Code → Download ZIP* and unpack it. Open a terminal in its folder.
@@ -75,8 +62,7 @@ Use this when the server is gone. You need Python 3.10 or newer
    python recovery/recover.py --out scores.csv scans/
    ```
 
-The scans can be given as files (`a.pdf b.pdf`), folders (every PDF and image in them)
-or patterns (`scans/*.pdf`). It prints each file as it reads it, then a summary.
+Scans can be files, folders or patterns (`scans/*.pdf`). It prints progress, then a summary.
 
 ## What it writes
 

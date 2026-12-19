@@ -62,22 +62,14 @@ columns for Canvas are settled. The file written:
 In Canvas: **Grades > Import**, choose the file. Canvas shows every change before
 saving and marks lowered grades in red; then **Save Changes**.
 
-What Canvas does with the file (from Instructure's guide and university help
-pages): read-only and reserved columns are ignored; existing assignments are
-recognised by the id in parentheses; a column without an id creates a new
-assignment, unless the course uses grading periods; grades in a closed grading
-period can't be changed; posting policy and comments can't be changed by import.
-Files with special characters should be UTF-8, which is what YARATS writes.
+What Canvas does with the file: read-only columns are ignored; assignments are matched
+by the id in parentheses; a column without an id creates a new assignment (unless the
+course uses grading periods); closed grading periods, posting policy and comments can't
+be changed by import. YARATS writes UTF-8.
 
 ## Weighting
 
-The weighting is done in YARATS, not in Canvas (decided 2026-12-02): the scores CSV
-has each student's total first, then each RAT's iRAT, tRAT and total (see
-[website.md](website.md), *Scores*). Import only the columns you want graded.
-Every RAT counts: a student without a sheet gets 0, and a cancelled tRAT counts the
-student's iRAT score.
-
-Getting the scores into Canvas stays a manual step (decided 2026-12-05): download the
-CSV from the site and import it under Grades > Import, or convert it with
-`python -m yarats.canvas upload` as above. The site has no gradebook upload or Canvas
-link.
+YARATS does the weighting, not Canvas: the scores CSV has each student's total, then
+each RAT's iRAT, tRAT and total ([website.md](website.md), *Scores*). Import only the
+columns you want graded. Getting them into Canvas stays manual
+([decisions.md](decisions.md#canvas)).

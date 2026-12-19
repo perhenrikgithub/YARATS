@@ -1,8 +1,8 @@
 # Roadmap
 
-Features that are planned or might come, roughly in order of how likely they are. None
-is started unless it says so. When one is built, remove it here and describe it in
-[website.md](website.md) (and the reason for any choice in [decisions.md](decisions.md)).
+Planned and possible features, most likely first. None is started unless it says so.
+When one is built, move it to [website.md](website.md) (and its reasons to
+[decisions.md](decisions.md)).
 
 ## Before the first real class
 
