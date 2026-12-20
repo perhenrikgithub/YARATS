@@ -11,7 +11,10 @@ A TA opens the tRAT; while it is open, anyone with a team's link can scratch on 
 team's card, from any number of phones. The live view counts the time up from the
 opening; with a time limit (`trat_minutes`), the phones count down to it and stay at
 00:00 once it is reached, and with `trat_autoclose` the tRAT closes then (checked
-whenever a phone or the live view asks, so within a poll of the limit). The server decides every scratch
+whenever a phone or the live view asks, so within a poll of the limit). A team is done
+once every question's answer is found; the live view counts the teams that are done,
+and with `trat_close_when_done` the tRAT closes once every team is done (checked after
+each scratch and whenever the live view asks). The server decides every scratch
 (Store.scratch): a scratch the phone made without knowing of another phone's newer
 one is refused, and the phone is shown the card as it is now. Before the tRAT is
 opened and after it is closed, the link shows no card. A tRAT can be cancelled (no
@@ -94,6 +97,19 @@ class Card:
     def devices(self) -> int:
         return len({s["device"] for s in self.scratches if s["device"]})
 
+    @property
+    def done(self) -> bool:
+        """Every question's answer is found: the team has nothing left to scratch."""
+        return bool(self.rows) and all(r["found"] for r in self.rows)
+
+    @property
+    def done_at(self) -> str | None:
+        """When the team found its last answer (None while not done)."""
+        if not self.done:
+            return None
+        return max(next(s["at"] for s in r["scratches"] if s["right"] and s["void_at"] is None)
+                   for r in self.rows)
+
 
 class Trat:
     def __init__(self, store: Store):
@@ -159,7 +175,18 @@ class Trat:
         """expire() from the RAT's row alone."""
         t = self.timer_of(row)
         if t and t["autoclose"] and t["left"] == 0:
-            return self.store.close_trat_at_limit(row["id"], row["trat_opened_at"])
+            return self.store.close_trat_by_itself(row["id"], row["trat_opened_at"])
+        return False
+
+    def close_if_all_done(self, view: RatView, cards: list[Card] | None = None) -> bool:
+        """Close the tRAT if it closes when every team is done and every team is; True if
+        it was closed now."""
+        row = view.row
+        if row["trat_state"] != "open" or not row["trat_close_when_done"]:
+            return False
+        cards = self.cards(view) if cards is None else cards
+        if cards and all(k.done for k in cards):
+            return self.store.close_trat_by_itself(row["id"], row["trat_opened_at"])
         return False
 
     def version(self, rat_row: Row, card_row: Row) -> str:
@@ -187,10 +214,10 @@ class Trat:
         """The card as a phone sees it: per question its letters, what was scratched
         (and whether it was right), and how many scratches the server has (`seen`, to
         send back with the next scratch). No card unless the tRAT is open; never a
-        letter's answer before it is scratched."""
+        letter's answer before it is scratched. `done`: every answer is found."""
         state = view.row["trat_state"] or "waiting"
         out = {"team": card.team, "title": view.rat.title, "state": state,
-               "points": card.grade.points, "max": card.grade.max_points}
+               "points": card.grade.points, "max": card.grade.max_points, "done": card.done}
         if state != "open":
             return out
         out.update(self.left(view.row))                     # seconds; the phone counts down from it

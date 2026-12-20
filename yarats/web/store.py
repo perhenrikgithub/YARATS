@@ -844,8 +844,9 @@ class Store:
             if state == "open":
                 c.execute(update(RA).where(RA.c.id == rat_id).values(trat_opened_at=now()))
 
-    def close_trat_at_limit(self, rat_id: str, opened_at: str) -> bool:
-        """Close a tRAT whose time is up, if it is still the same opening; True if this closed it."""
+    def close_trat_by_itself(self, rat_id: str, opened_at: str) -> bool:
+        """Close a tRAT by itself (its time is up, or every team is done), if it is still the
+        same opening; True if this closed it."""
         with self._write() as c:
             done = c.execute(update(RA).where(RA.c.id == rat_id, RA.c.trat_state == "open",
                                               RA.c.trat_opened_at == opened_at)
@@ -854,11 +855,12 @@ class Store:
                 self._audit(c, "rat", rat_id, "trat_state", "open", "closed", None)
             return bool(done)
 
-    def set_trat_timer(self, rat_id: str, minutes: int | None, autoclose: bool,
+    def set_trat_timer(self, rat_id: str, minutes: int | None, autoclose: bool, when_done: bool = False,
                        user: int | None = None) -> None:
         with self._write() as c:
             self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id,
-                                {"trat_minutes": minutes, "trat_autoclose": autoclose}, user)
+                                {"trat_minutes": minutes, "trat_autoclose": autoclose,
+                                 "trat_close_when_done": when_done}, user)
 
     def set_in_scores(self, rat_id: str, in_scores: bool, user: int | None = None) -> None:
         with self._write() as c:

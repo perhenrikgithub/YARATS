@@ -114,9 +114,10 @@
     for (const q of card.questions) root.append(question(q));
   }
 
-  // every question answered, or the TA closed the tRAT: the score is saved on the server
+  // every question answered (`done`; the tRAT may have closed since), or the TA closed
+  // the tRAT: the score is saved on the server
   function finished() {
-    const all = card.state === "open";
+    const all = card.done || card.state === "open";
     return h("section", { class: "finished" },
       h("i", { class: "fa-solid " + (all ? "fa-trophy" : "fa-flag-checkered"), "aria-hidden": "true" }),
       h("h2", null, all ? `Nice job, Team ${card.team}!` : "The tRAT is closed."),

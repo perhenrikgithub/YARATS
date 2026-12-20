@@ -2,14 +2,15 @@
 the students' sheets, in the same PDF (builds.py).
 
     POST /rats/<id>/trat/open       teams may scratch (TAs); its clock starts
-    POST /rats/<id>/trat/timer      a time limit in minutes (empty: none), and whether the
-                                    tRAT closes by itself when it is reached
+    POST /rats/<id>/trat/timer      a time limit in minutes (empty: none), whether the tRAT
+                                    closes by itself when it is reached, and whether it
+                                    closes by itself once every team is done
     POST /rats/<id>/trat/close      no more scratches; the scores count
     POST /rats/<id>/trat/cancel     the tRAT won't count: each student's iRAT score counts
                                     for it too (opening it again undoes this); not once it
                                     is closed (completed)
-    GET  /rats/<id>/trat            the live view: every team's card, and each student's
-                                    tRAT score
+    GET  /rats/<id>/trat            the live view: every team's card (marked once the team
+                                    is done, with how many are), and each student's tRAT score
     GET  /rats/<id>/trat/cards      the cards alone, for the live view to fetch every few seconds
     POST /rats/<id>/trat/void       a mis-tap: the scratch no longer counts (with why)
     POST /rats/<id>/trat/score      one student's tRAT score by hand (with why), or back
@@ -38,13 +39,14 @@ def _live(c: Context, view: RatView) -> dict:
     students = sorted(states, key=lambda st: (st["student"]["team"] or "", st["student"]["name"]))
     return {"cards": cards, "scores": scores, "students": students, "hand": c.store.trat_scores(view.id),
             "max": c.trat.max_points(view), "scratching": sum(bool(k.scratches) for k in cards),
-            "timer": c.trat.timer(view)}
+            "done": sum(k.done for k in cards), "timer": c.trat.timer(view)}
 
 
 def _view(c: Context, request: Request, rat_id: str) -> RatView:
-    """The RAT, its tRAT closed first if its time is up and it closes by itself."""
+    """The RAT, its tRAT closed first if it closes by itself and its time is up or every
+    team is done."""
     view = c.rat_for(request, rat_id)
-    return c.rats.get(view.id) if c.trat.expire(view) else view
+    return c.rats.get(view.id) if c.trat.expire(view) or c.trat.close_if_all_done(view) else view
 
 
 @router.post("/rats/{rat_id}/trat/open")
@@ -60,7 +62,8 @@ def open_trat(request: Request, rat_id: str):
 
 
 @router.post("/rats/{rat_id}/trat/timer")
-def trat_timer(request: Request, rat_id: str, minutes: str = Form(""), autoclose: str = Form("")):
+def trat_timer(request: Request, rat_id: str, minutes: str = Form(""), autoclose: str = Form(""),
+               whendone: str = Form("")):
     c = ctx(request)
     view = c.rat_for(request, rat_id)
     if view.state != "printed" or not c.store.team_sheets(view.id):
@@ -70,7 +73,7 @@ def trat_timer(request: Request, rat_id: str, minutes: str = Form(""), autoclose
         raise HTTPException(422, f"The time limit must be a whole number of minutes from 1 to {MAX_MINUTES}, "
                                  "or empty")
     c.store.set_trat_timer(view.id, int(minutes) if minutes else None, bool(minutes and autoclose),
-                           require_user(request)["id"])
+                           bool(whendone), require_user(request)["id"])
     return back(f"/rats/{view.id}/trat")
 
 

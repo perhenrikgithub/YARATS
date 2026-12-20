@@ -47,7 +47,9 @@ the code, the code wins: fix this file in the same change.
 3. **Print**: download (`downloads` row). The RAT page's timeline: `workflow.py`.
 4. **Class**: the iRAT on paper. The tRAT: a TA opens it (`tratpages.py`), teams scratch
    (`scratch.py` + `static/scratch.js` → `trat.Trat.scratch` → `Store.scratch`), the
-   live view watches, an optional timer (`trat.timer`, lazy auto-close in `expire`),
+   live view watches (done teams marked, `Card.done`), an optional timer (`trat.timer`,
+   lazy auto-close in `expire`), optional closing once every team is done
+   (`close_if_all_done`, after a right scratch and on the live view's poll),
    a TA closes or cancels it.
 5. **Scan**: upload PDFs on the course or RAT page → `uploads.Uploads.add` → one
    worker thread reads page by page (`scan/pdf.py` → `scan/read.py`) → `take`.
