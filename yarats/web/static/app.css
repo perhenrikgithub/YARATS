@@ -627,6 +627,10 @@ dialog.settings section.danger .actions .btn { flex: 0 0 auto; }
 .tcard header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .tcard header b { font-size: 17px; }
 .tpoints { font-size: 20px; font-weight: 700; }
+.tcard header .badge { margin-right: auto; font-size: 12px; padding: 2px 8px; }
+.tcard.done { border-color: var(--ok); }
+.alldone { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.alldone form { margin-left: auto; }
 .tpoints small { font-size: 13px; color: var(--muted); font-weight: 400; }
 .trows { list-style: none; margin: 8px 0; padding: 0; }
 .trows li { display: flex; align-items: center; gap: 8px; min-height: 28px; border-top: 1px solid var(--line); }

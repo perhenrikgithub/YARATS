@@ -26,7 +26,8 @@ Tables
                   scratch), "closed" or "cancelled" (the iRAT counts for it); `in_scores`
                   false: left out of the scores' download by hand; `trat_minutes`: the
                   tRAT's time limit, counted from `trat_opened_at`, and
-                  `trat_autoclose`: it closes by itself then; `results`: once the
+                  `trat_autoclose`: it closes by itself then; `trat_close_when_done`:
+                  it closes by itself once every team has found every answer; `results`: once the
                   course is archived, how many chose each option of each iRAT question
                   (web/stats.py snapshot), kept when the sheets and answers go; `delete_at`:
                   an admin asked for the RAT (built sheets) to be deleted, which happens
@@ -187,6 +188,8 @@ class Rat(Base):
     trat_opened_at = Column(String)                       # the tRAT was last opened at
     trat_minutes = Column(Integer)                        # its time limit (None: none)
     trat_autoclose = Column(Boolean, nullable=False, default=False, server_default="0")   # closes at the time
+    trat_close_when_done = Column(Boolean, nullable=False, default=False,
+                                  server_default="0")    # closes when every team is done
     created = Column(String, nullable=False, default=now)
     closed_at = Column(String)
     number = Column(Integer)                              # RAT 4: the 4 (older RATs: read from the title)

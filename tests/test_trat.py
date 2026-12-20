@@ -113,7 +113,8 @@ def test_the_card_waits_for_the_tra_to_open_and_closes(site):
     assert staff.post(f"/rats/{rid}/trat/close").status_code == 200
     out = phone.get(f"/t/{token}/card").json()
     assert len(out.pop("v")) == 16                                                  # the card's version
-    assert out == {"team": "1", "title": site["rat"].title, "state": "closed", "points": 1, "max": 10}
+    assert out == {"team": "1", "title": site["rat"].title, "state": "closed", "points": 1, "max": 10,
+                   "done": False}
     assert scratch(phone, token, 2, "A", 0)["result"] == "closed"
     assert [(a["field"], a["new"]) for a in site["c"].store.audit("rat", rid)][:2] == [
         ("trat_state", "closed"), ("trat_state", "open")]
@@ -544,3 +545,63 @@ def test_the_time_limit_and_closing_by_itself(site):
     staff.post(f"/rats/{rid}/trat/timer", data={"minutes": "", "autoclose": "1"})    # no limit, so no closing
     row = site["c"].store.rat(rid)
     assert (row["trat_minutes"], row["trat_autoclose"]) == (None, False)
+
+
+def _finish(site, phone, team, but_last=False):
+    """Scratch the right letter on every question of a team's card (all but the last)."""
+    token, n = site["links"][team]["token"], len(site["cards"][team].questions)
+    out = None
+    for position in range(1, n if but_last else n + 1):
+        out = scratch(phone, token, position, letters(site, team, position)[0], 0)
+    return out
+
+
+def test_teams_done_and_closing_when_every_team_is_done(site):
+    phone, staff, rid, c = site["phone1"], site["staff"], site["rat"].id, site["c"]
+    staff.post(f"/rats/{rid}/trat/open")
+    out = _finish(site, phone, "1")
+    assert out["card"]["done"] is True and out["card"]["state"] == "open"
+    assert phone.get(f"/t/{site['links']['2']['token']}/card").json()["done"] is False
+    live = staff.get(f"/rats/{rid}/trat").text
+    assert "· 1 done" in live and live.count('class="card tcard done"') == 1 and "card ok alldone" not in live
+
+    _finish(site, phone, "2")                       # every team done, the setting off: the TA is told
+    _finish(site, phone, "3")
+    live = staff.get(f"/rats/{rid}/trat").text
+    assert "· 3 done" in live and "card ok alldone" in live and live.count(">Done ") == 3
+    assert c.store.rat(rid)["trat_state"] == "open"
+
+    staff.post(f"/rats/{rid}/trat/timer", data={"minutes": "", "whendone": "1"})   # on: the view closes it
+    assert c.store.rat(rid)["trat_close_when_done"] is True
+    live = staff.get(f"/rats/{rid}/trat").text
+    assert c.store.rat(rid)["trat_state"] == "closed" and "card ok alldone" not in live
+    assert "closes by itself when every team is done" in live and 'name="whendone" value="1" checked' in live
+    log = c.store.audit("rat", rid)
+    assert (log[0]["field"], log[0]["new"], log[0]["user_id"]) == ("trat_state", "closed", None)
+    card = phone.get(f"/t/{site['links']['1']['token']}/card").json()
+    assert (card["state"], card["done"]) == ("closed", True)   # the phone still says "Nice job"
+
+    last = len(site["cards"]["3"].questions)        # a mis-tap voided: team 3 isn't done, so it stays open
+    card3 = next(r["id"] for r in c.store.team_sheets(rid) if r["team"] == "3")
+    sid = next(s["id"] for s in c.store.scratches(team_sheet_id=card3) if s["position"] == last)
+    staff.post(f"/rats/{rid}/trat/void", data={"scratch": sid, "reason": "a mis-tap"})
+    staff.post(f"/rats/{rid}/trat/open")
+    staff.get(f"/rats/{rid}/trat")
+    assert c.store.rat(rid)["trat_state"] == "open"
+    out = scratch(phone, site["links"]["3"]["token"], last, letters(site, "3", last)[0], 1)
+    assert out["result"] == "right" and out["card"]["state"] == "closed"   # the last scratch closes it
+    assert out["card"]["done"] is True
+
+
+def test_closing_when_done_waits_for_every_team(site):
+    phone, staff, rid, c = site["phone1"], site["staff"], site["rat"].id, site["c"]
+    staff.post(f"/rats/{rid}/trat/timer", data={"minutes": "", "whendone": "1"})
+    staff.post(f"/rats/{rid}/trat/open")
+    _finish(site, phone, "1")
+    _finish(site, phone, "2")
+    out = _finish(site, phone, "3", but_last=True)  # team 3 has one question left
+    assert out["card"]["state"] == "open" and out["card"]["done"] is False
+    assert c.store.rat(rid)["trat_state"] == "open"
+    assert "· 2 done" in staff.get(f"/rats/{rid}/trat").text
+    staff.post(f"/rats/{rid}/trat/timer", data={"minutes": ""})                    # off again
+    assert c.store.rat(rid)["trat_close_when_done"] is False

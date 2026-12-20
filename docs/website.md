@@ -182,7 +182,11 @@ question on both, or on one only), is set in the editor while it is a draft.
   every phone the others' scratches. Only the first scratch earns the point. When the
   card is done it says so, with the score.
 - **The staff** (the RAT's page): open and close the tRAT, a live view of every team's
-  card with a timer (an optional time limit, and *Close the tRAT by itself*), void a
+  card with a timer (an optional time limit, and *Close the tRAT by itself*), each card
+  marked *Done* (with the time) once the team has found every answer, *X done* in the
+  summary, and a banner with *Close the tRAT* once every team is done (the tab's title
+  says so too). Optionally *Close the tRAT by itself when every team is done*: a team
+  that never scratches keeps it open, so it is off by default. Void a
   mis-tap (logged with a reason), set one student's tRAT score by hand (for one who sat
   with another team), or **cancel** the tRAT, so each student's iRAT score counts for it.
   Closing the RAT closes its tRAT; a closed tRAT can be opened again.

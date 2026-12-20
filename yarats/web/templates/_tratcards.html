@@ -1,10 +1,17 @@
-{# Every team's card, for the live view (fetched again every few seconds). Needs view, state, cards, max, scratching. #}
-<p class="meta tsummary" data-state="{{ state or '' }}">{{ cards|length }} team{{ 's' if cards|length != 1 }} · {{ scratching }} with scratches
+{# Every team's card, for the live view (fetched again every few seconds). Needs view, state, cards, max, scratching, done. #}
+{% if state == "open" and cards and done == cards|length %}
+<div class="card ok alldone"><b>Every team is done.</b>
+  <span>Close the tRAT so the scores count.</span>
+  <form method="post" action="/rats/{{ view.id }}/trat/close"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn small primary" type="submit"><i class="fa-solid fa-stop" aria-hidden="true"></i>Close the tRAT</button></form>
+</div>
+{% endif %}
+<p class="meta tsummary" data-state="{{ state or '' }}">{{ cards|length }} team{{ 's' if cards|length != 1 }} · {{ scratching }} with scratches · {{ done }} done
   {% if state == "open" %}· <span class="badge ok">Open</span>{% elif state == "closed" %}· <span class="badge muted">Closed</span>{% elif state == "cancelled" %}· <span class="badge warn">Cancelled</span>{% else %}· <span class="badge info">Not opened yet</span>{% endif %}</p>
 <div class="tcards">
 {% for k in cards %}
-  <article class="card tcard" id="team-{{ k.team }}">
-    <header><b>Team {{ k.team }}</b>
+  <article class="card tcard{{ ' done' if k.done }}" id="team-{{ k.team }}">
+    <header><b>Team {{ k.team }}</b>{% if k.done %}<span class="badge ok" title="{{ k.done_at|localtime }}"><i class="fa-solid fa-check" aria-hidden="true"></i>Done {{ (k.done_at|localtime).split(' at ')[-1] }}</span>{% endif %}
       <span class="tpoints">{{ k.grade.points }}<small>/{{ k.grade.max_points }}</small></span></header>
     <p class="meta">{% if k.scratches %}{{ k.devices }} phone{{ 's' if k.devices != 1 }}{% else %}no scratches yet{% endif %}</p>
     <ol class="trows">

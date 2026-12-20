@@ -102,6 +102,10 @@ in git history before 2026-12-17.
 - **Only the first scratch earns the point**, as on the paper cards.
 - **No team change per RAT**: a student who sat with another team gets a tRAT score set
   by hand. No scratching for a team by a TA; voiding a mis-tap is allowed.
+- **Every team done** (2026-12-20): the live view marks done teams and says when every
+  team is; closing then is opt-in per RAT (*when every team is done*), off by default,
+  since an absent team would keep it open and a closed tRAT stops a TA letting a team
+  scratch again after a void. No e-mail or push: the TA has the live view open in class.
 - **Load** (2026-12-14, the campus VM, 2 vCPUs): a class of 15–20 teams is well within
   it; one Python process is the limit, and a burst of 60 scratches at the same instant
   takes 1–3 s. Numbers in [deploy.md](deploy.md).

@@ -156,6 +156,9 @@ const toast = (w) => w.document.getElementById("toast").textContent;
   const { w } = setup({ team: "4", title: "RAT 3", state: "closed", points: 2, max: 3 }, async () => ({}));
   assert.match(w.document.querySelector(".finished").textContent, /closed\.You got 2 of 3 points/);
   w.close();
+  const d = setup({ team: "4", title: "RAT 3", state: "closed", done: true, points: 3, max: 3 }, async () => ({}));
+  assert.match(d.w.document.querySelector(".finished").textContent, /Nice job, Team 4!You got 3 of 3 points/);
+  d.w.close();                                    // done, then closed by itself: still the team's "Nice job"
   const c = setup({ team: "4", title: "RAT 3", state: "cancelled", points: 0, max: 3 }, async () => ({}));
   assert.match(c.w.document.getElementById("card").textContent, /cancelled.*iRAT score counts/);
   c.w.close();

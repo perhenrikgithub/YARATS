@@ -194,7 +194,11 @@ You need the RAT 3 PDF from part 2, printed or on screen, and one or two phones 
 - **Show:** A mis-tap the TA saw is undone, and the void is logged with who and why.
 - **Do:** Answer all of team 1's questions.
 - **Show:** The phone says **"Nice job, Team 1! You got X of 10 points. Your score is
-  saved. You may close this tab now."**
+  saved. You may close this tab now."** In the live view, team 1's card is marked
+  **Done**, with the time, and the summary counts the teams that are done. Once every
+  team is done, a banner says so with a *Close the tRAT* button (and the tab's title
+  changes); with *Close the tRAT by itself when every team is done* ticked under
+  **Time limit**, it closes on its own.
 - **Do:** **Close the tRAT**.
 - **Show:** Every phone says the tRAT is closed, with the team's score. The *Students*
   list fills in: each student gets their team's score.

@@ -8,7 +8,9 @@ while the tRAT is open.
     GET  /t/<...>/card?v=<v>     the card as JSON; the phone asks every few seconds,
                                  sending the version (`v`) of the card it has: if
                                  nothing changed, {"v", "same": true, "left"?} only
-    POST /t/<...>/scratch        JSON {question, letter, seen} -> {result, card}
+    POST /t/<...>/scratch        JSON {question, letter, seen} -> {result, card}; a right
+                                 scratch may finish the last team's card, which closes a
+                                 tRAT set to close when every team is done
 
 Every card carries its version (`v`, Trat.version). Most polls find nothing new; those
 are answered from the RAT's row and three counts, without parsing the RAT or building
@@ -150,5 +152,7 @@ def scratch(request: Request, credential: str, body: ScratchIn):
                             device=request.cookies.get(DEVICE))
     if result == "invalid":
         raise HTTPException(422, "No such question or letter on this card")
+    if result == "right":                                        # the last team done?
+        c.trat.close_if_all_done(view)
     view = replace(view, row=c.store.rat(view.id) or view.row)   # closed meanwhile?
     return {"result": result, "card": _public(c, view, row)}
