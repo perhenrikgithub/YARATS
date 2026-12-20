@@ -9,7 +9,7 @@
     <li class="{{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>
       <a href="{{ links[s.key] }}">
         <span class="dot" aria-hidden="true">{% if s.done %}<i class="fa-solid fa-check"></i>{% else %}{{ loop.index }}{% endif %}</span>
-        <span class="st"><b>{{ s.title }}</b><small>{{ s.detail }}</small></span></a>
+        <span class="st"><b>{{ s.title }}</b><small>{{ s.detail }}{% if s.here %} <span class="here">here</span>.{% endif %}</small></span></a>
     </li>
   {% endfor %}
   </ol>
