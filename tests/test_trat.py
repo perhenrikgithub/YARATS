@@ -605,3 +605,56 @@ def test_closing_when_done_waits_for_every_team(site):
     assert "· 2 done" in staff.get(f"/rats/{rid}/trat").text
     staff.post(f"/rats/{rid}/trat/timer", data={"minutes": ""})                    # off again
     assert c.store.rat(rid)["trat_close_when_done"] is False
+
+
+def test_a_message_to_the_teams_phones(site):
+    phone, staff, rid, c = site["phone1"], site["staff"], site["rat"].id, site["c"]
+    token = site["links"]["1"]["token"]
+    card = phone.get(f"/t/{token}/card").json()
+    assert "message" not in card
+    live = staff.get(f"/rats/{rid}/trat").text
+    assert "Message to the teams' phones" in live and "On the phones since" not in live
+
+    r = staff.post(f"/rats/{rid}/trat/message", data={"text": "  Starting\n in 2   minutes "})
+    assert r.status_code == 200
+    row = c.store.rat(rid)
+    assert row["trat_message"] == "Starting in 2 minutes" and row["trat_message_at"]
+    again = phone.get(f"/t/{token}/card", params={"v": card["v"]}).json()     # a new version: the whole card
+    assert "same" not in again and again["state"] == "waiting"                 # before it opens too
+    assert again["message"] == {"text": "Starting in 2 minutes", "at": row["trat_message_at"]}
+    assert phone.get(f"/t/{token}/card", params={"v": again["v"]}).json()["same"] is True
+    page = phone.get(f"/t/{token}").text
+    assert '"text": "Starting in 2 minutes"' in page and 'id="message"' in page
+    live = staff.get(f"/rats/{rid}/trat").text
+    assert "On the phones since" in live and "<b>Starting in 2 minutes</b>" in live
+
+    staff.post(f"/rats/{rid}/trat/open")
+    staff.post(f"/rats/{rid}/trat/message", data={"text": "5 minutes left"})
+    right, _ = letters(site, "1", 1)
+    out = scratch(phone, token, 1, right, 0)                                    # every team, every answer
+    assert out["card"]["message"]["text"] == "5 minutes left"
+    assert phone.get(f"/t/{site['links']['3']['token']}/card").json()["message"]["text"] == "5 minutes left"
+    staff.post(f"/rats/{rid}/trat/message", data={"text": "<b>Hand in</b> & go"})
+    assert "<b>Hand in</b>" not in staff.get(f"/rats/{rid}/trat").text               # escaped
+    staff.post(f"/rats/{rid}/trat/close")
+    card = phone.get(f"/t/{token}/card").json()
+    assert card["message"]["text"] == "<b>Hand in</b> & go"                    # closed: still there
+
+    v = phone.get(f"/t/{token}/card").json()["v"]
+    staff.post(f"/rats/{rid}/trat/message", data={"text": ""})                 # cleared
+    card = phone.get(f"/t/{token}/card", params={"v": v}).json()
+    assert "same" not in card and "message" not in card
+    row = c.store.rat(rid)
+    assert (row["trat_message"], row["trat_message_at"]) == (None, None)
+    log = [a for a in c.store.audit("rat", rid) if a["field"] == "trat_message"]
+    assert [a["new"] for a in log] == [None, "<b>Hand in</b> & go", "5 minutes left", "Starting in 2 minutes"]
+    assert all(a["user_id"] for a in log)                                      # who sent it
+
+
+def test_a_message_too_long_or_from_outside(site):
+    staff, rid, c = site["staff"], site["rat"].id, site["c"]
+    r = staff.post(f"/rats/{rid}/trat/message", data={"text": "x" * 141})
+    assert r.status_code == 422 and c.store.rat(rid)["trat_message"] is None
+    assert staff.post(f"/rats/{rid}/trat/message", data={"text": "x" * 140}).status_code == 200
+    r = site["phone1"].post(f"/rats/{rid}/trat/message", data={"text": "hi"})     # no account: refused
+    assert r.status_code >= 400 and c.store.rat(rid)["trat_message"] == "x" * 140

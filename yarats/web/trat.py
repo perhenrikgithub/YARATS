@@ -14,7 +14,10 @@ opening; with a time limit (`trat_minutes`), the phones count down to it and sta
 whenever a phone or the live view asks, so within a poll of the limit). A team is done
 once every question's answer is found; the live view counts the teams that are done,
 and with `trat_close_when_done` the tRAT closes once every team is done (checked after
-each scratch and whenever the live view asks). The server decides every scratch
+each scratch and whenever the live view asks). The staff can send the phones a line
+(`trat_message`, at most MESSAGE_LENGTH characters: "5 minutes left"); every phone shows
+it, whatever the tRAT's state, from its next poll until it is replaced or cleared. The
+server decides every scratch
 (Store.scratch): a scratch the phone made without knowing of another phone's newer
 one is refused, and the phone is shown the card as it is now. Before the tRAT is
 opened and after it is closed, the link shows no card. A tRAT can be cancelled (no
@@ -46,6 +49,7 @@ from .store import Row, Store
 
 TOKEN_CHARS = string.ascii_letters + string.digits      # no "-" or "_": they would need escaping in LaTeX
 TOKEN_LENGTH = 22                                       # about 131 bits
+MESSAGE_LENGTH = 140                                    # one line on a phone, two at most
 
 
 def digest(secret: str) -> str:
@@ -65,6 +69,12 @@ def lookup_key(credential: str) -> str | None:
     if is_valid(credential):
         return digest(normalise(credential))
     return None
+
+
+def clean_message(text: str) -> str:
+    """A message for the phones as one line: every run of spaces, tabs and line breaks
+    becomes one space."""
+    return " ".join(text.split())
 
 
 def card_of(row: Row) -> TeamCard:
@@ -191,13 +201,14 @@ class Trat:
 
     def version(self, rat_row: Row, card_row: Row) -> str:
         """A short fingerprint of everything a phone's card shows (public()) except the
-        seconds left: the tRAT's state and time settings, the card's scratches and voids,
-        and the RAT itself (its scoring and title: every save raises its `revision`). A
+        seconds left: the tRAT's state and time settings, the staff's message, the card's
+        scratches and voids, and the RAT itself (its scoring and title: every save raises its `revision`). A
         phone sends the version it has; if nothing changed, the answer is "same" and the
         card isn't built (scratch.py). It is read before the card is built, so a card is
         never older than its version."""
         parts = (card_row["id"], rat_row["trat_state"], rat_row["trat_opened_at"], rat_row["trat_minutes"],
-                 rat_row["trat_autoclose"], rat_row["revision"], self.store.scratch_counts(card_row["id"]))
+                 rat_row["trat_autoclose"], rat_row["revision"], rat_row["trat_message"],
+                 rat_row["trat_message_at"], self.store.scratch_counts(card_row["id"]))
         return hashlib.blake2s(repr(parts).encode(), digest_size=8).hexdigest()
 
     def left(self, rat_row: Row) -> dict:
@@ -214,10 +225,13 @@ class Trat:
         """The card as a phone sees it: per question its letters, what was scratched
         (and whether it was right), and how many scratches the server has (`seen`, to
         send back with the next scratch). No card unless the tRAT is open; never a
-        letter's answer before it is scratched. `done`: every answer is found."""
+        letter's answer before it is scratched. `done`: every answer is found. `message`:
+        the staff's line ({"text", "at"}), in every state, if there is one."""
         state = view.row["trat_state"] or "waiting"
         out = {"team": card.team, "title": view.rat.title, "state": state,
                "points": card.grade.points, "max": card.grade.max_points, "done": card.done}
+        if view.row["trat_message"]:
+            out["message"] = {"text": view.row["trat_message"], "at": view.row["trat_message_at"]}
         if state != "open":
             return out
         out.update(self.left(view.row))                     # seconds; the phone counts down from it

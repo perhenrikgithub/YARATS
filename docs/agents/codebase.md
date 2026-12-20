@@ -49,7 +49,8 @@ the code, the code wins: fix this file in the same change.
    (`scratch.py` + `static/scratch.js` → `trat.Trat.scratch` → `Store.scratch`), the
    live view watches (done teams marked, `Card.done`), an optional timer (`trat.timer`,
    lazy auto-close in `expire`), optional closing once every team is done
-   (`close_if_all_done`, after a right scratch and on the live view's poll),
+   (`close_if_all_done`, after a right scratch and on the live view's poll), a
+   message to every phone (`rats.trat_message`, carried in the card and its version),
    a TA closes or cancels it.
 5. **Scan**: upload PDFs on the course or RAT page → `uploads.Uploads.add` → one
    worker thread reads page by page (`scan/pdf.py` → `scan/read.py`) → `take`.

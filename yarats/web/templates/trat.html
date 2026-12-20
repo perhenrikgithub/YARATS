@@ -61,6 +61,29 @@
 </details>
 {% endif %}
 
+{% if view.state == "printed" and cards %}{% set msg = view.row.trat_message %}
+<div class="card tmessage" id="message">
+  <form method="post" action="/rats/{{ view.id }}/trat/message">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="tmsg"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Message to the teams' phones</label>
+    <input id="tmsg" name="text" maxlength="{{ message_length }}" list="tmsg-ideas" required autocomplete="off"
+           placeholder="e.g. 5 minutes left">
+    <datalist id="tmsg-ideas"><option value="5 minutes left"><option value="2 minutes left"><option value="1 minute left">
+      <option value="Time is up: hand in your sheets"></datalist>
+    <button class="btn small primary" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i>Send</button>
+  </form>
+  {% if msg %}
+  <form method="post" action="/rats/{{ view.id }}/trat/message" class="now">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="text" value="">
+    <span>On the phones since {{ (view.row.trat_message_at|localtime).split(' at ')[-1] }}: <b>{{ msg }}</b></span>
+    <button class="btn small" type="submit"><i class="fa-solid fa-xmark" aria-hidden="true"></i>Clear</button>
+  </form>
+  {% endif %}
+  <p class="fine">Every team's phone shows it at the top within a few seconds, and buzzes where it can, until you send
+    another or clear it. One line, up to {{ message_length }} characters.</p>
+</div>
+{% endif %}
+
 <section id="cards" data-src="/rats/{{ view.id }}/trat/cards" data-state="{{ state or '' }}">
   {% include "_tratcards.html" %}
 </section>

@@ -15,7 +15,7 @@ const open = (over = {}) => ({ team: "4", title: "RAT 3", state: "open", points:
 
 function setup(card, server) {
   const dom = new JSDOM(`<!doctype html><body>
-    <header><div id="timer" hidden></div><div id="score"></div></header><p id="net" hidden></p>
+    <header><div id="timer" hidden></div><div id="score"></div></header><p id="message" hidden></p><p id="net" hidden></p>
     <main id="card" data-poll="3600"></main><div id="toast" hidden></div>
     <script type="application/json" id="data">${JSON.stringify(card)}</script></body>`,
   { runScripts: "outside-only", url: "http://x/t/TOKEN", pretendToBeVisual: true });
@@ -162,6 +162,40 @@ const toast = (w) => w.document.getElementById("toast").textContent;
   const c = setup({ team: "4", title: "RAT 3", state: "cancelled", points: 0, max: 3 }, async () => ({}));
   assert.match(c.w.document.getElementById("card").textContent, /cancelled.*iRAT score counts/);
   c.w.close();
+}
+
+// the staff's message: shown in every state; a new one flashes and buzzes, a cleared one goes
+{
+  const msg = (text, at) => ({ message: { text, at } });
+  let next = { team: "4", title: "RAT 3", state: "waiting", points: 0, max: 3, v: "2",
+               ...msg("5 minutes left", "2026-12-20T11:40:00+00:00") };
+  const { w } = setup({ team: "4", title: "RAT 3", state: "waiting", points: 0, max: 3, v: "1",
+                        ...msg("Starting soon", "2026-12-20T11:30:00+00:00") }, async () => next);
+  const buzz = [];
+  Object.defineProperty(w.navigator, "vibrate", { value: (p) => buzz.push(p), configurable: true });
+  const el = w.document.getElementById("message");
+  assert.equal(el.hidden, false);
+  assert.match(el.textContent, /Starting soon/);
+  assert.ok(!el.classList.contains("new") && buzz.length === 0);     // there when the page opened: not new
+  w.document.dispatchEvent(new w.Event("visibilitychange"));
+  await settle();
+  assert.match(el.textContent, /5 minutes left/);
+  assert.ok(el.classList.contains("new") && buzz.length === 1);
+  next = { ...next, v: "3", state: "open", questions: [q(1)] };       // the card changes, the message doesn't
+  w.document.dispatchEvent(new w.Event("visibilitychange"));
+  await settle();
+  assert.equal(buzz.length, 1);
+  next = { team: "4", title: "RAT 3", state: "open", points: 0, max: 3, v: "4", questions: [q(1)] };
+  w.document.dispatchEvent(new w.Event("visibilitychange"));
+  await settle();
+  assert.equal(el.hidden, true);
+  w.close();
+  const none = setup(open(), async () => ({}));
+  assert.equal(none.w.document.getElementById("message").hidden, true);
+  none.w.close();
+  const tricky = setup(open(msg("<b>hi</b>", "2026-12-20T11:30:00+00:00")), async () => ({}));
+  assert.equal(tricky.w.document.querySelector("#message .text").textContent, "<b>hi</b>");   // text, never HTML
+  tricky.w.close();
 }
 
 // a time limit: the phone counts down, stays at 00:00, and has none without a limit
