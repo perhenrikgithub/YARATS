@@ -4,8 +4,6 @@
                 "rat": "#rats"} %}
 <section class="card setup" aria-labelledby="setup-head">
   <h2 id="setup-head"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>Set up the course</h2>
-  <p class="meta">Before the first RAT: the roster from Canvas, so every student gets a sheet, and any TAs who
-    help in class. This goes away once the course has a roster and a RAT.</p>
   <ol class="steps-bar setup-steps" aria-label="Setting up the course">
   {% for s in setup %}
     <li class="{{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>

@@ -232,10 +232,10 @@ class Courses:
             {"key": "roster", "title": "Add the roster", "done": bool(students),
              "detail": (f"{len(students)} student{'s' if len(students) != 1 else ''} in {teams} "
                         f"team{'s' if teams != 1 else ''}") if students
-             else "Required. The students and their teams, from Canvas."},
+             else "Required. Add them here."},
             {"key": "staff", "title": "Add TAs", "done": bool(tas),
              "detail": f"{tas} TA{'s' if tas != 1 else ''}" if tas
-             else "Optional. They print, scan and review sheets."},
+             else "Optional. Add them here."},
             {"key": "rat", "title": "Make the first RAT", "done": bool(rats),
              "detail": "Write it in the editor, copy it or import it."},
         ]
