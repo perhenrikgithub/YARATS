@@ -8,6 +8,11 @@ When one is built, move it to [website.md](website.md) (and its reasons to
 
 - **A restore drill** on the server, and **the privacy review** with the department
   (the checklist in [deploy.md](deploy.md), *Before real students' data goes in*).
+- **Test the score import in Canvas** on the real class in January 2027: download the
+  scores CSV (or `python -m yarats.canvas upload`), import it under Grades > Import, and
+  check that Canvas matches students and assignments and shows the right scores. Not yet
+  tried on a real Canvas course (no test class). Until it is, check the preview Canvas
+  shows before saving.
 
 ## Planned
 

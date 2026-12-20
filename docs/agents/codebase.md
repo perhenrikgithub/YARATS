@@ -117,7 +117,7 @@ The library (`yarats/`, no web, no database):
 | `qrkey.py` | the QR's answer key ("Y2"): `Record` (course, RAT, login, per row: question, option order, points) packed to bits, sealed with AES-GCM under `PUBLIC_KEY` (public on purpose; nonce from the sheet id, 8-byte tag) (`seal`/`open_blob`), base32; `Keyring`: the old per-site keys, read only; `qr_modules`/`tikz_path`: the QR made with OpenCV, drawn by LaTeX |
 | `grading.py` | answers → points, with adjustments (`accepted`, `counts`) |
 | `trat.py` | team cards (`plan_card`), card grading (first scratch), team sheet LaTeX (`render_card(s)`) |
-| `canvas.py` | Canvas CSVs in (gradebook, groups) and out |
+| `canvas.py` | Canvas CSVs in (gradebook, groups) and out; the import is untested against real Canvas (roadmap: Before the first real class) |
 | `stats.py` | how the class answered each iRAT question: `tally` (counts per option id), `question_stats` (shares of those who answered, whole percents; `FLAGS`: easy > 90 %, hard < 50 %, with their hover text) |
 | `report/` | the results as files (no names ever): `model` (Options, Report, pick), `tables` (CSV, JSON), `latex` (Beamer deck and handout, a pgfplots chart per question, the sources zip; `latex/yarats-results.sty`), `images` (PNG via pypdfium2), `powerpoint` (python-pptx, native charts; formulas as LaTeX pictures) |
 | `scan/` | the reader: `fit` (4 ArUco markers → homography → flat, evened image), `measure` (bubble darkness vs the sheet's empty level), `rules` (thresholds, row classification, review reasons), `read`, `pdf` (one outcome per page), `images` (overlay, crops), `calibrate` (report on tests/scans) |
