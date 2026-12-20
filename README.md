@@ -1,6 +1,6 @@
-# YARATS — Yet Another RAT System
+# YARATS | Yet Another RAT System
 
-YARATS runs Readiness Assurance Tests (RATs) for team-based learning courses. Students take
+YARATS runs Readiness Assurance Tests (RATs) for team-based learning courses (<a href="https://en.wikipedia.org/wiki/Team-based_learning">TBL on Wikipedia</a>). Students take
 the individual test (iRAT) on a personal paper sheet and the team test (tRAT) on a phone.
 TAs scan the stack on a campus printer, check what the reader wasn't sure of, and
 download the scores for Canvas.
