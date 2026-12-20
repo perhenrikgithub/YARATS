@@ -1,11 +1,14 @@
 {% extends "scratch_base.html" %}
 {% block title %}Team {{ card.team }} · tRAT{% endblock %}
 {% block content %}
+<div class="top">
 <header class="cardhead">
   <div><b class="team">Team {{ card.team }}</b><small>{{ card.title }}</small></div>
   <div class="timer" id="timer" hidden title="Time left"></div>
   <div class="score" id="score" aria-live="polite"></div>
 </header>
+<p id="message" class="message" hidden role="status" aria-live="polite"></p>
+</div>
 <p id="net" class="net" hidden role="status"></p>
 <main id="card" data-poll="{{ poll }}"></main>
 <div id="toast" class="toast" role="status" aria-live="assertive" hidden></div>

@@ -862,6 +862,12 @@ class Store:
                                 {"trat_minutes": minutes, "trat_autoclose": autoclose,
                                  "trat_close_when_done": when_done}, user)
 
+    def set_trat_message(self, rat_id: str, text: str | None, user: int | None = None) -> None:
+        """The line shown on the teams' phones (None: none), stamped with when it was sent."""
+        with self._write() as c:
+            self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id, {"trat_message": text}, user)
+            c.execute(update(RA).where(RA.c.id == rat_id).values(trat_message_at=now() if text else None))
+
     def set_in_scores(self, rat_id: str, in_scores: bool, user: int | None = None) -> None:
         with self._write() as c:
             self._update_logged(c, RA, "rat", rat_id, RA.c.id == rat_id, {"in_scores": in_scores}, user)

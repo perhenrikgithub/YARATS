@@ -11,7 +11,10 @@
 // nothing changed the server says only that ("same", and the seconds left), which is
 // most fetches and saves the server building the card. With a time limit, the card says how many seconds
 // are left (`left`); the phone counts down from it, and stays at 00:00 once it is
-// reached (the tRAT may close by itself then, or when the TA closes it).
+// reached (the tRAT may close by itself then, or when the TA closes it). The staff may
+// send the phones a line ("5 minutes left", `message`); it shows under the header in
+// every state, and when a new one arrives the bar flashes and the phone buzzes (where
+// the browser lets it).
 "use strict";
 
 (() => {
@@ -20,6 +23,7 @@
   const netEl = document.getElementById("net");
   const toastEl = document.getElementById("toast");
   const timerEl = document.getElementById("timer");
+  const messageEl = document.getElementById("message");
   const base = location.pathname.replace(/\/+$/, "");
   const POLL = (Number(root.dataset.poll) || 3) * 1000;
   const ARMED_MS = 4000;
@@ -30,6 +34,8 @@
   let pending = null;        // {n, letter, seen}: sent, no answer yet
   let toastTimer = null;
   let deadline = null;       // when the time is up, by this phone's clock (null: no time limit)
+  let messageAt = null;      // when the message this phone shows was sent (null: none)
+  let started = false;       // drawn once: a message arriving after that is new
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -81,8 +87,29 @@
     timerEl.classList.toggle("up", s === 0);
   }
 
+  // ---- the staff's message ------------------------------------------------------------
+  function showMessage() {
+    if (!messageEl) return;
+    const m = card.message;
+    if (!m) { messageEl.hidden = true; messageEl.textContent = ""; messageAt = null; return; }
+    if (m.at === messageAt && !messageEl.hidden) return;
+    messageAt = m.at;
+    const t = new Date(m.at);
+    messageEl.textContent = "";
+    messageEl.append(h("i", { class: "fa-solid fa-bullhorn", "aria-hidden": "true" }),
+      h("span", { class: "text" }, m.text),
+      isNaN(t) ? null : h("small", null, `${two(t.getHours())}:${two(t.getMinutes())}`));
+    messageEl.hidden = false;
+    if (!started) return;
+    messageEl.classList.remove("new");
+    void messageEl.offsetWidth;                   // restart the flash
+    messageEl.classList.add("new");
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  }
+
   // ---- drawing ---------------------------------------------------------------------
   function render() {
+    showMessage();
     scoreEl.textContent = "";
     if (card.state === "open" || card.state === "closed") {
       scoreEl.append(h("b", null, card.points), h("span", null, ` of ${card.max}`),
@@ -242,6 +269,7 @@
   }
 
   render();
+  started = true;
   syncTimer();
   setInterval(poll, POLL);
   setInterval(tickTimer, 1000);

@@ -5,6 +5,8 @@ the students' sheets, in the same PDF (builds.py).
     POST /rats/<id>/trat/timer      a time limit in minutes (empty: none), whether the tRAT
                                     closes by itself when it is reached, and whether it
                                     closes by itself once every team is done
+    POST /rats/<id>/trat/message    a line for every team's phone ("5 minutes left"), shown
+                                    until replaced; empty clears it
     POST /rats/<id>/trat/close      no more scratches; the scores count
     POST /rats/<id>/trat/cancel     the tRAT won't count: each student's iRAT score counts
                                     for it too (opening it again undoes this); not once it
@@ -24,6 +26,7 @@ from fastapi.responses import HTMLResponse
 from .auth import csrf_protect, require_user, role_in
 from .context import Context, ctx
 from .rats import RatView
+from .trat import MESSAGE_LENGTH, clean_message
 from .views import back, page
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
@@ -77,6 +80,20 @@ def trat_timer(request: Request, rat_id: str, minutes: str = Form(""), autoclose
     return back(f"/rats/{view.id}/trat")
 
 
+@router.post("/rats/{rat_id}/trat/message")
+def trat_message(request: Request, rat_id: str, text: str = Form("")):
+    c = ctx(request)
+    view = c.rat_for(request, rat_id)
+    if view.state != "printed" or not c.store.team_sheets(view.id):
+        raise HTTPException(409, "This RAT has no tRAT to send a message to")
+    text = clean_message(text)
+    if len(text) > MESSAGE_LENGTH:
+        raise HTTPException(422, f"Keep the message to {MESSAGE_LENGTH} characters: it is one line on a "
+                                 "phone")
+    c.store.set_trat_message(view.id, text or None, require_user(request)["id"])
+    return back(f"/rats/{view.id}/trat")
+
+
 @router.post("/rats/{rat_id}/trat/close")
 def close_trat(request: Request, rat_id: str):
     c = ctx(request)
@@ -108,6 +125,7 @@ def live_view(request: Request, rat_id: str):
         return back(f"/rats/{view.id}")
     return page(request, c, "trat.html", view=view, rat=view.rat, course=c.store.course(view.course_id),
                 state=view.row["trat_state"], role=role_in(c.store, require_user(request), view.course_id),
+                message_length=MESSAGE_LENGTH,
                 **_live(c, view))
 
 

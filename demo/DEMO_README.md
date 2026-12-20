@@ -188,6 +188,9 @@ You need the RAT 3 PDF from part 2, printed or on screen, and one or two phones 
 - **Show:** The live view counts up from the opening, and the phones count down to the
   limit. They stay at 00:00 when it runs out, unless *Close the tRAT by itself* is
   ticked: then the tRAT closes on its own.
+- **Do:** In the live view, **Message to the teams' phones** › "5 minutes left" › *Send*.
+- **Show:** Within a few seconds every phone shows it under the header; the bar flashes
+  and the phone buzzes (Android). *Clear* takes it off again.
 - **Show:** The PDF has, after each team's QR sheet, a **question-only sheet** (teams of
   4: one sheet per two students, the QR sheet counted) so the team can share two and two.
 - **Do:** On the computer, a team card › **Void a scratch**, with a reason.

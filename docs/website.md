@@ -180,13 +180,18 @@ question on both, or on one only), is set in the editor while it is a draft.
 - **The phone** (`/t/<token>`, no account) works only while the tRAT is open. Any phone
   with the link can scratch: two taps per scratch, the server decides each one and shows
   every phone the others' scratches. Only the first scratch earns the point. When the
-  card is done it says so, with the score.
+  card is done it says so, with the score. A message from the staff shows under the
+  header, in every state (before opening and after closing too); a new one flashes and
+  buzzes the phone where the browser allows it.
 - **The staff** (the RAT's page): open and close the tRAT, a live view of every team's
   card with a timer (an optional time limit, and *Close the tRAT by itself*), each card
   marked *Done* (with the time) once the team has found every answer, *X done* in the
   summary, and a banner with *Close the tRAT* once every team is done (the tab's title
   says so too). Optionally *Close the tRAT by itself when every team is done*: a team
-  that never scratches keeps it open, so it is off by default. Void a
+  that never scratches keeps it open, so it is off by default. **Message to the teams'
+  phones**: one line, up to 140 characters ("5 minutes left"; a few suggestions come
+  with the box), shown on every team's phone within a poll until it is replaced or
+  cleared, and logged with who sent it. Void a
   mis-tap (logged with a reason), set one student's tRAT score by hand (for one who sat
   with another team), or **cancel** the tRAT, so each student's iRAT score counts for it.
   Closing the RAT closes its tRAT; a closed tRAT can be opened again.

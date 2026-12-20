@@ -106,6 +106,11 @@ in git history before 2026-12-17.
   team is; closing then is opt-in per RAT (*when every team is done*), off by default,
   since an absent team would keep it open and a closed tRAT stops a TA letting a team
   scratch again after a void. No e-mail or push: the TA has the live view open in class.
+- **A message to every team** (2026-12-20): one line from the live view to every team's
+  phone, carried by the poll the phones make anyway (part of the card's version), so it
+  costs no extra requests. One message per RAT, replaced or cleared, not a chat: no
+  per-team messages and nothing from the teams back. It stays after the tRAT closes, so
+  "hand in your sheets" still shows. Kept with the RAT and logged like other settings.
 - **Load** (2026-12-14, the campus VM, 2 vCPUs): a class of 15–20 teams is well within
   it; one Python process is the limit, and a burst of 60 scratches at the same instant
   takes 1–3 s. Numbers in [deploy.md](deploy.md).
