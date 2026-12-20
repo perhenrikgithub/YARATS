@@ -2,8 +2,8 @@
 
 YARATS runs Readiness Assurance Tests (RATs) for team-based learning courses (<a href="https://en.wikipedia.org/wiki/Team-based_learning">TBL on Wikipedia</a>). Students take
 the individual test (iRAT) on a personal paper sheet and the team test (tRAT) on a phone.
-TAs scan the stack on a campus printer, check what the reader wasn't sure of, and
-download the scores for Canvas.
+TAs scan the stack on a campus printer, review what the reader/auto-grader wasn't sure of, and
+download the scores (to be imported into Canvas or elsewhere).
 
 YARATS was built with AI coding agents and is meant to be maintained by them. See
 [docs/ai-development.md](docs/ai-development.md).
@@ -16,24 +16,28 @@ YARATS was built with AI coding agents and is meant to be maintained by them. Se
 
 ## Features
 
-- **Personal iRAT sheets.** Each student gets their own A4 sheet with name, team and a QR
+- **Personal iRAT sheets** Each student gets their own A4 sheet with name, team and a QR
   code. Questions and options are shuffled per student.
-- **Scanning that copes with real paper.** Upload the printer's PDF in any page order or
-  orientation. Only rows with one clear mark are scored automatically. The rest go to a
-  TA with a zoomed crop and a reason.
-- **Fast review.** One flagged sheet at a time, answered from the keyboard. Several TAs
-  can review at once.
-- **The tRAT on phones.** Each team scans a QR code and scratches answers as on a paper
-  scratch card. No accounts or app. The server decides every scratch, and only the first
-  earns the point.
-- **A RAT editor in the browser.** Math (KaTeX), images, live preview, a sample sheet built
-  with the real LaTeX, and Markdown import and export.
-- **Scores and results.** iRAT/tRAT weighting per course, best-n totals, a CSV for Canvas,
-  and per-question results as slides, handouts or CSV.
-- **Courses, roles and privacy.** Course admins and TAs per course. Archiving a course
+- **Autograding** Each iRAT sheet is scanned and read by the server. Autograded by OCR with 
+  confidence scores. Uncertain answers are flagged for review by a TA.
+- **Fast review** Only flagged questions are reviewed. Quickly answered (by TA) from the keyboard. 
+- **The tRAT scratch card online (on phones)** Each team scans a QR code and scratches answers
+  (no accounts). Only first answers count (no double commit).
+- **A RAT editor in the browser** Math (KaTeX), images, live preview, sample sheet, and Markdown 
+  import and export.
+- **Scores and results** iRAT/tRAT weighting per course, best-n totals, a CSV for Canvas,
+  and per-question results as slides (for <a href="https://en.wikipedia.org/wiki/Team-based_learning#Clarification_session">Clarification session</a>).
+- **Courses and roles** Course admins and TAs per course. Archiving a course
   keeps its questions and deletes its students' data.
-- **Built to survive.** Hourly backups, and iRAT scores can be recovered from the paper
+- **Backup** Auto backup, and iRAT scores can be recovered from the paper
   sheets alone if the server and its backups are lost.
+
+<p align="center">
+  <img src="docs/images/review-what-was-seen.png" alt="What the scanner saw: a student's answer grid with two marks on questions 2 and 5, both flagged" width="320">
+  &nbsp;
+  <img src="docs/images/review-focus.png" alt="Manual review of the same sheet: the flagged rows zoomed in, with buttons for each option and Blank" width="300">
+</p>
+<p align="center"><em>Review: what the scanner saw (left), and a TA settling the flagged questions (right).</em></p>
 
 ## Quick start
 
@@ -60,13 +64,13 @@ The command-line tools (`yarats-build`, `yarats-scan-pdf`) are described in
 
 | Topic | Read |
 |---|---|
-| Using the site | [docs/website.md](docs/website.md), and the site's *Help* tab |
+| Using the site | [docs/website.md](docs/website.md) (there is also a *Help* tab on the site) |
 | Running it on a server | [docs/deploy.md](docs/deploy.md) |
 | Changing and maintaining it | [docs/ai-development.md](docs/ai-development.md) |
-| The tests | [tests/README.md](tests/README.md) |
+| Testsuite | [tests/README.md](tests/README.md) |
 | RAT files, rosters, answer keys | [docs/rat-file-format.md](docs/rat-file-format.md) |
-| The sheet and how it is read | [docs/sheet-layout.md](docs/sheet-layout.md) |
+| The sheet layout design and how it is read | [docs/sheet-layout.md](docs/sheet-layout.md) |
 | Canvas in and out | [docs/canvas.md](docs/canvas.md) |
-| Scores when the server is gone | [recovery/README.md](recovery/README.md) |
+| Recovery | [recovery/README.md](recovery/README.md) |
 | Why it is built this way | [docs/decisions.md](docs/decisions.md) |
 | What may come next | [docs/roadmap.md](docs/roadmap.md) |
