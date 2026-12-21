@@ -18,6 +18,9 @@
       <span class="word">YARATS</span>
     </a>
     {% if user %}
+    <button type="button" class="menubtn" aria-label="Menu" aria-expanded="false" aria-controls="topmenu"><i
+        class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    <div class="menu" id="topmenu">
     <nav class="tabs" aria-label="Main">
       <a href="/" class="{{ 'on' if tab == 'courses' }}"><i class="fa-solid fa-layer-group"
           aria-hidden="true"></i>Courses</a>
@@ -30,7 +33,8 @@
       <span class="who-am-i"><i class="fa-solid fa-circle-user" aria-hidden="true"></i>{{ user.name }}
         {%- if user.site_admin %} (site admin){% elif my_roles %} ({{ ((['TA'] if 'ta' in my_roles else []) + (['admin'] if 'admin' in my_roles else []))|join('/') }}){% endif %}</span>
       <button type="submit"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Sign out</button></form>
-      {% endif %}
+    </div>
+    {% endif %}
   </header>
   <main>
     {% if course and user %}
