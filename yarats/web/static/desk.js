@@ -281,3 +281,13 @@ class Review {
 }
 
 function initReview(el) { return new Review(el); }
+
+/* the hamburger button that opens the top menu on narrow screens */
+(() => {
+  const top = $(".top"), btn = $(".menubtn");
+  if (!top || !btn) return;
+  const set = open => { top.classList.toggle("open", open); btn.setAttribute("aria-expanded", open); };
+  btn.addEventListener("click", () => set(!top.classList.contains("open")));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") set(false); });
+  document.addEventListener("click", e => { if (!top.contains(e.target)) set(false); });
+})();
