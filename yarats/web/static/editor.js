@@ -509,9 +509,14 @@ class RatEditor {
     const lengths = res.team_length ? `iRAT sheet: ${res.length} · Team sheet: ${res.team_length}` : `Sheet: ${res.length}`;
     out.replaceChildren(h("p", { class: "meta ready" }, h("i", { class: "fa-solid fa-file-pdf", "aria-hidden": "true" }),
       lengths));
+    if (res.too_long?.length) {
+      out.prepend(h("div", { class: "card error latexerr" }, h("b", {}, `${res.too_long_text}.`),
+        " The sheets can't be built before that. ",
+        ...res.too_long.flatMap((n) => [h("a", { href: `#q-${this.doc.questions[n - 1].id}` }, `Go to question ${n}`), " "])));
+    }
     const dialog = document.getElementById("ed-pdf");
     if (!dialog) return;
-    $("#ed-pdf-length", dialog).textContent = lengths;
+    $("#ed-pdf-length", dialog).textContent = res.too_long?.length ? `${res.too_long_text}. ${lengths}` : lengths;
     $("#ed-pdf-who", dialog).textContent = res.team_length
       ? "As LaTeX prints them: the iRAT sheet for “Sample Student”, then the team sheet. Its QR code opens nothing."
       : "As LaTeX prints it, for “Sample Student”.";

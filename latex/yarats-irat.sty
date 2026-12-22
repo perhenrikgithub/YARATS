@@ -33,8 +33,13 @@
 %   \end{iratsheet}
 %
 % Each sheet starts on an odd page (front of a new A4 sheet when printed duplex).
-% Warnings: sheet longer than front + back; option count of a question differs
-% from its grid row; number of questions differs from the grid.
+% From its second page on, each page says whose it is, in the top margin (\irat@running).
+% A question never splits: one that doesn't fit goes on to the next column.
+% Warnings: sheet longer than front + back; a question taller than a whole column (its end
+% is cut off); option count of a question differs from its grid row; number of questions
+% differs from the grid. For yarats/web/builds.py, the log also has a line per sheet,
+% "YARATS-SHEET-PAGES=<pages>", and one per question that is too tall,
+% "YARATS-TOO-LONG-<irat|trat>=<its number on the sheet>".
 
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{yarats-irat}[2026/11/16 v2 YARATS iRAT sheet]
@@ -205,9 +210,36 @@
      {YARATS iRAT};
 \end{tikzpicture}}
 
+% ---------- later pages: whose they are ------------------------------------------
+% \irat@startrunning{Kari Nordmann}: from here to \irat@stoprunning, every page but the
+% first has "Kari Nordmann · page 2" in its top margin (nothing else moves).
+\newcount\irat@startpage
+\global\let\irat@running\@empty
+\newcommand\irat@startrunning[1]{%
+  \global\irat@startpage=\value{page}%
+  \protected@xdef\irat@running{#1}}
+\newcommand\irat@stoprunning{\global\let\irat@running\@empty}
+\AddToShipoutPictureFG{%
+  \ifx\irat@running\@empty\else\ifnum\value{page}>\irat@startpage
+    \AtPageUpperLeft{\begin{tikzpicture}[x=1mm,y=-1mm,overlay]
+      \node[inner sep=0pt,anchor=base west,font=\normalfont\fontsize{8}{9}\selectfont,text=black!70]
+        at (12,8) {\irat@running\ \textperiodcentered\ page
+                   \the\numexpr\value{page}-\irat@startpage+1\relax};
+    \end{tikzpicture}}%
+  \fi\fi}
+
+% ---------- questions that don't fit -----------------------------------------------
+% Questions are set in \irat@qbox first, to know how tall they are.
+\newsavebox\irat@qbox
+\newcommand\irat@checktall[2]{%   #1: irat or trat; #2: the question's number on the sheet
+  \ifdim\dimexpr\ht\irat@qbox+\dp\irat@qbox\relax>\textheight
+    \typeout{YARATS-TOO-LONG-#1=#2}%
+    \PackageWarning{yarats-irat}{Question #2 is taller than a column:
+      its end is cut off}%
+  \fi}
+
 % ---------- sheet environment -------------------------------------------------
 \newcounter{iratq}
-\newcount\irat@startpage
 
 \newenvironment{iratsheet}[1][]{%
   \twocolumn                                   % starts a new page
@@ -248,9 +280,10 @@
     \noexpand\def\noexpand\irat@qrpath{\unexpanded\expandafter{\irat@qrpath}}%
     \noexpand\def\noexpand\irat@qrn{\unexpanded\expandafter{\irat@qrn}}}%
   \AddToShipoutPictureFG*{\AtPageUpperLeft{\irat@drawargs\irat@drawfront}}%
-  \irat@startpage=\value{page}%
+  \irat@startrunning{\irat@name\ifx\irat@team\empty\else\ \textperiodcentered\ Team \irat@team\fi}%
   \setcounter{iratq}{0}%
   \vspace*{\dimexpr\irat@bodyTop mm-12mm-\topskip\relax}%   reserve the scan block
+  \penalty0                                    % a first question too tall for the rest goes to the next column
 }{%
   \par
   \ifnum\value{iratq}=\irat@nq\else
@@ -262,6 +295,8 @@
       A4 sheet (front and back)}%
   \fi
   \clearpage
+  \typeout{YARATS-SHEET-PAGES=\the\numexpr\value{page}-\irat@startpage\relax}%
+  \irat@stoprunning
 }
 
 % ---------- questions -----------------------------------------------------------
@@ -273,7 +308,7 @@
   {\centering\includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{#1}\par}}
 \newenvironment{iratquestion}[2][]{%
   \stepcounter{iratq}%
-  \par\noindent\begin{minipage}{\linewidth}%
+  \par\begin{lrbox}{\irat@qbox}\begin{minipage}{\linewidth}%
   \raggedright                    % no stretched word gaps in the narrow columns
   \textbf{\theiratq.}~#2\par
   \if\relax\detokenize{#1}\relax\else\vspace{0.6ex}#1\vspace{0.2ex}\fi
@@ -281,7 +316,9 @@
                     itemsep=0.2ex,parsep=0pt,topsep=0.6ex,partopsep=0pt]%
 }{%
   \xdef\irat@gotopt{\the\value{enumi}}%
-  \end{enumerate}\end{minipage}\par\vspace{2.2ex plus 0.5ex minus 0.5ex}
+  \end{enumerate}\end{minipage}\end{lrbox}%
+  \irat@checktall{irat}{\theiratq}%
+  \noindent\usebox\irat@qbox\par\vspace{2.2ex plus 0.5ex minus 0.5ex}
   \ifnum\irat@gotopt=\csname irat@opt@\theiratq\endcsname\relax\else
     \PackageWarning{yarats-irat}{Sheet \irat@sheetid, question \theiratq:
       \irat@gotopt\space options typeset, grid row has \csname irat@opt@\theiratq\endcsname}%

@@ -27,7 +27,9 @@ database is ever lost, the paper sheets can still be scored (recovery/recover.py
 
 A sheet longer than two pages is fine: each student's sheet starts on a new A4 sheet
 (LaTeX adds a blank page after an odd one), so 3 pages print as 4, two A4 sheets.
-Only the first page is scanned.
+Only the first page is scanned. A question never splits over two columns, so one taller
+than a whole column can't be printed: a build measures every question first (too_long) and
+stops, naming them; the preview shows them too.
 
 A RAT with a tRAT gets its team sheets in the same PDF, each team's sheet before its
 students' sheets (a stack per team): one per team on those sheets, each with its QR
@@ -87,6 +89,14 @@ RUNNING = 2                       # builds at once
 COURSE_BUILDS = 3                 # builds of one course asked for and not done
 MAX_TEX = 100 * 1000 * 1000       # bytes of LaTeX in one build (300 students: under 10 MB)
 SHEET_SECONDS = 4                 # pdflatex's time per sheet, at most (usually about 0.4)
+
+
+def too_long_text(numbers: list[int]) -> str:
+    """What to tell an admin about questions that can't be printed whole."""
+    one, listed = len(numbers) == 1, ", ".join(map(str, numbers[:-1]))
+    which = f"Question {numbers[0]} is" if one else f"Questions {listed} and {numbers[-1]} are"
+    return (f"{which} too long to print: a question has to fit in one column of a page, with its options "
+            f"and image. Shorten {'it' if one else 'them'}")
 
 
 def extra_sheets(team_size: int) -> int:
@@ -185,11 +195,9 @@ class Builds:
                               for q in card.questions])})
         return cards, rows
 
-    def preview(self, rat_id: str, base_url: str = "http://localhost:8000") -> dict:
-        """Build the sample sheets now: {"ok": True, "pages", "length", and with a tRAT
-        "team_pages", "team_length"} or {"ok": False, "error", "question" (its number in
-        the editor, if the error is in one), "log"}."""
-        view = self.rats.get(rat_id)
+    def _sample(self, view, base_url: str) -> str:
+        """LaTeX of one sample sheet, the questions and options in the order written, and
+        with a tRAT a sample team sheet after it."""
         rat = view.rat
         sid = new_sheet_id()
 
@@ -200,35 +208,58 @@ class Builds:
                          written(rat.irat_questions))
         sheet.qr = qr_text(sid, self._sealer(view)(sheet))    # a QR of the real size
         team = view.row["has_trat"] and rat.trat_questions
-        source = render_document(rat, [sheet])
-        if team:                                    # the iRAT sheet, then a team sheet
-            where = base_url.rstrip("/").split("://", 1)[-1] + "/t"
-            card = render_card(rat, TeamCard("1", 0, written(rat.trat_questions)),
-                               "PREVIEW: not a team sheet", "", where)
-            source = ("\\documentclass[11pt]{article}\n\\usepackage{yarats-trat}\n\\begin{document}\n\n"
-                      + render_sheet(rat, sheet) + f"\n{IRAT_END}\n\n" + card + "\n\n\\end{document}\n")
+        if not team:
+            return render_document(rat, [sheet])
+        where = base_url.rstrip("/").split("://", 1)[-1] + "/t"
+        card = render_card(rat, TeamCard("1", 0, written(rat.trat_questions)),
+                           "PREVIEW: not a team sheet", "", where)
+        return ("\\documentclass[11pt]{article}\n\\usepackage{yarats-trat}\n\\begin{document}\n\n"
+                + render_sheet(rat, sheet) + "\n\n" + card + "\n\n\\end{document}\n")
+
+    def too_long(self, view) -> list[int]:
+        """The questions that don't fit in one column of a page, by their number in the
+        editor. A question is as tall in any order of its options, so one sample tells."""
+        rat = view.rat
+        with tempfile.TemporaryDirectory(dir=self.folder) as tmp:
+            tex = Path(tmp) / "sheet.tex"
+            tex.write_text(self._sample(view, "http://localhost"), encoding="utf-8")
+            copy_images(rat, self.images / view.id, Path(tmp))
+            compile_pdf(tex, background=True, timeout=TIMEOUT)
+            log = tex.with_suffix(".log").read_text(errors="replace")
+        return _too_long(log, rat, merged_order(rat.irat_questions, rat.trat_questions, list(rat.questions)))
+
+    def preview(self, rat_id: str, base_url: str = "http://localhost:8000") -> dict:
+        """Build the sample sheets now: {"ok": True, "pages", "length", "too_long" (the
+        numbers of the questions that don't fit in a column), "too_long_text" (what to say
+        about them), and with a tRAT "team_pages", "team_length"} or {"ok": False, "error",
+        "question" (its number in the editor, if the error is in one), "log"}."""
+        view = self.rats.get(rat_id)
+        rat, team = view.rat, view.row["has_trat"] and view.rat.trat_questions
+        source = self._sample(view, base_url)
         out = self.folder / "preview"
         out.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=out) as tmp:
             tex = Path(tmp) / "sheet.tex"
             tex.write_text(source, encoding="utf-8")
             copy_images(rat, self.images / rat_id, Path(tmp))
+            order = merged_order(rat.irat_questions, rat.trat_questions, list(rat.questions))
             try:
                 pdf = compile_pdf(tex)
             except RuntimeError as e:
-                order = merged_order(rat.irat_questions, rat.trat_questions, list(rat.questions))
                 return {"ok": False, **_latex_error(str(e), source, rat.irat_questions,
                                                     rat.trat_questions if team else [], order)}
             log = tex.with_suffix(".log").read_text(errors="replace")
+            numbers = _too_long(log, rat, order)
+            long = {"too_long": numbers, "too_long_text": too_long_text(numbers) if numbers else ""}
             shutil.move(str(pdf), self.preview_pdf(rat_id))
         total = page_count(self.preview_pdf(rat_id))
         if not team:
-            return {"ok": True, "pages": total, "length": length_text(total)}
-        m = re.search(r"YARATS-IRAT-PAGES=(\d+)", log)
-        pages = int(m.group(1)) if m else 1
+            return {"ok": True, **long, "pages": total, "length": length_text(total)}
+        pages = (_sheet_pages(log) or [1])[0]
         first = pages + 1 if pages % 2 == 0 else pages + 2              # the team sheet starts on a front
         team_pages = max(1, total - first + 1)
-        return {"ok": True, "pages": pages, "length": length_text(pages), "team_pages": team_pages,
+        return {"ok": True, **long, "pages": pages, "length": length_text(pages),
+                "team_pages": team_pages,
                 "team_length": f"{team_pages} page{'s' if team_pages != 1 else ''}"
                                + ("" if team_pages <= 2 else f": {(team_pages + 1) // 2} A4 sheets per team")}
 
@@ -236,20 +267,22 @@ class Builds:
         return self.folder / "preview" / f"{rat_id}.pdf"
 
     def length(self, build_id: int) -> str:
-        """How long the students' sheets in a finished build are. LaTeX warns for each
-        sheet that needs more than one A4 sheet (yarats-irat.sty), so the log says
-        how many do; the shuffled order can push only some of them over."""
+        """How long the students' sheets in a finished build are, from the pages LaTeX logs
+        for each (yarats-irat.sty): the shuffled order can push only some of them over one
+        A4 sheet. A build from before that line was logged only says which are over."""
         path, sheets = self.pdf(build_id), self.store.build_sheet_count(build_id)
         if path is None or not sheets:
             return ""
         log = path.with_suffix(".log")
         text = log.read_text(errors="replace") if log.is_file() else ""
-        over = text.count("needs more than one")                  # the log may wrap the rest
+        a4 = [(pages + 1) // 2 for pages in _sheet_pages(text)]
+        over = sum(n > 1 for n in a4) if a4 else text.count("needs more than one")   # the log may wrap
         if not over:
             return "one A4 sheet per student"
-        a4 = -(-page_count(path) // (2 * sheets))                  # ceil: A4 sheets per student
         if over >= sheets:
-            return f"{max(a4, 2)} A4 sheets per student: print two-sided, keep each student's sheets together"
+            count = ("More than one A4 sheet" if not a4 else f"{a4[0]} A4 sheets" if len(set(a4)) == 1
+                     else f"{min(a4)} to {max(a4)} A4 sheets")
+            return f"{count} per student: print two-sided, keep each student's sheets together"
         return (f"{over} of {sheets} students' sheets run over one A4 sheet (their question order is "
                 "longer): keep each student's sheets together")
 
@@ -281,6 +314,8 @@ class Builds:
                base_url: str) -> None:
         try:
             view = self.rats.get(rat_id)
+            if numbers := self.too_long(view):
+                raise RatFileError(too_long_text(numbers))
             seal = self._sealer(view)
             sheets = [plan_sheet(view.rat, s, seal=seal) for s in students]
             cards, rows = ([], []) if not view.row["has_trat"] else self._team_cards(view, sheets, missing,
@@ -317,7 +352,17 @@ class Builds:
             self._progress.pop(build_id, None)
 
 
-IRAT_END = r"\typeout{YARATS-IRAT-PAGES=\the\numexpr\value{page}-1\relax}"   # after the sheet's \clearpage
+def _sheet_pages(log: str) -> list[int]:
+    """The pages of each iRAT sheet in a LaTeX log (yarats-irat.sty)."""
+    return [int(n) for n in re.findall(r"^YARATS-SHEET-PAGES=(\d+)", log, re.M)]
+
+
+def _too_long(log: str, rat, order: list[str]) -> list[int]:
+    """The questions taller than a column in the log of the sample sheets (questions in the
+    order written), by their number in the editor (`order`)."""
+    lists = {"irat": rat.irat_questions, "trat": rat.trat_questions}
+    found = re.findall(r"^YARATS-TOO-LONG-(irat|trat)=(\d+)", log, re.M)
+    return sorted({order.index(lists[where][int(n) - 1]) + 1 for where, n in found})
 
 
 def _latex_error(message: str, source: str, irat: list[str], trat: list[str], order: list[str]) -> dict:
