@@ -34,6 +34,14 @@ in git history before 2026-12-17.
   site admins create courses. Feide was not needed to start; OIDC can be added to
   `auth.py` without changing the tables.
 - **Staff added by one-time password links**, so the site sends no e-mail.
+- **A password link is worth no more than its maker's role** (2026-12-22, after a security
+  audit). A course's admin makes links only for TAs on courses they run, and the link is
+  checked again when it is used. Otherwise an admin could make a link for a new TA, keep it,
+  and take over the account once it had gained another course. The price: a site admin has to
+  help another admin, or a TA on two courses, who forgets the password.
+- **Limits must not lock out the class** (2026-12-22). A campus shares one address, and anyone
+  can type a colleague's e-mail. So wrong passwords are counted per e-mail and address
+  together; a crowded address refuses only wrong passwords, and a right team code always works.
 
 ## Canvas
 
@@ -128,6 +136,16 @@ in git history before 2026-12-17.
 
 - **A course ends archived** (RATs kept for copying, students' data deleted) **or
   deleted**, 24 hours after asking. Accounts stay.
+- **A closed RAT is final** (2026-12-22): its images are gone, so nobody could check a
+  changed answer. Answers, marks and tRAT scores are refused after closing, and there is no
+  reopening. Adjusting a question's scoring stays, for a wrong key found late: it treats the
+  whole class alike and needs a reason.
+- **A roster can't rename another course's students** (2026-12-22): students are shared by
+  their Canvas id, so the name and login stay while someone is on another course.
+- **One course can't take the server from the rest** (2026-12-22): requests, imports, drafts,
+  images, scans and builds have limits far above what a class needs, and builds and uploads
+  take turns. The numbers are beside the code that uses them (`yarats/web/limits.py` names
+  the places).
 - **Deleting a RAT with built sheets waits a day**, and once its PDF was downloaded,
   asks for its number to be typed (2026-12-15).
 - **Migrations collapsed into `0013_initial`** (2026-12-06), before any real data;

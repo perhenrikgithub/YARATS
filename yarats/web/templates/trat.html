@@ -91,15 +91,16 @@
 <section id="students">
   <h2>Students</h2>
   <p class="meta">Each student gets their team's score once the tRAT is closed, unless they are missing an iRAT sheet, in
-    which case they get 0 for the tRAT as well. You can also set a score here by hand (for example, if a student sat
-    with another team).</p>
+    which case they get 0 for the tRAT as well.{% if view.state == "printed" %} You can also set a score here by hand (for example, if a student sat
+    with another team).{% endif %}</p>
   <ul class="list actionlist tstudents">
   {% for st in students %}{% set sc = scores[st.student.id] %}{% set h = hand.get(st.student.id) %}
     <li><span class="who"><b>{{ st.student.name }}</b><small>Team {{ st.student.team or "–" }}</small></span>
       <span class="rowactions">
         <span class="tscore">{% if sc.points is not none %}<b>{{ sc.points }}</b>/{{ max }}{% else %}<span class="meta">after closing</span>{% endif %}
           <small class="meta">{{ sc.how }}</small></span>
-        {% if h %}
+        {% if view.state != "printed" %}
+        {% elif h %}
           <form method="post" action="/rats/{{ view.id }}/trat/score"><input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="student_id" value="{{ st.student.id }}">
             <button class="btn small" type="submit" title="Set by {{ h.name }} {{ h.at|localtime }}">Back to the team's score</button></form>
@@ -108,7 +109,7 @@
                   aria-controls="hand-{{ loop.index }}">Set by hand</button>
         {% endif %}
       </span>
-      {% if not h %}
+      {% if not h and view.state == "printed" %}
       <form method="post" action="/rats/{{ view.id }}/trat/score" class="manual" id="hand-{{ loop.index }}" hidden>
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="student_id" value="{{ st.student.id }}">
         <label>Score <input name="points" type="number" min="0" max="{{ max }}" required> of {{ max }}</label>

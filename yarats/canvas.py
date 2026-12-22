@@ -83,7 +83,10 @@ class Gradebook:
 
 def _rows(path: str | Path) -> list[list[str]]:
     with open(path, encoding="utf-8-sig", newline="") as f:      # Excel adds a BOM
-        return list(csv.reader(f))
+        try:
+            return list(csv.reader(f))
+        except csv.Error as e:                                    # a cell of more than 128 KB
+            raise RatFileError(f"not a CSV file that can be read ({e})") from e
 
 
 def _number(text: str) -> float | None:

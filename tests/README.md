@@ -26,7 +26,8 @@ docker build --target test -t yarats-test . && docker run --rm yarats-test   # i
   404), the editor, Markdown import and export, the tRAT with two phones racing for the
   same scratch, timers, backups and restoring.
 - **Security.** Formulas can't make LaTeX read server files; links and codes are hashed;
-  rate limits.
+  rate limits that don't lock out the class; oversized and hostile files are refused or read
+  in reasonable time.
 - **Recovery.** A 300 dpi scan of a built class scored with no database.
 
 ## Rules

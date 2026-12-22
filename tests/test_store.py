@@ -115,3 +115,21 @@ def test_status():
     assert Status.of(True, [3], False) is Status.NEEDS_TA
     assert Status.of(True, [], False) is Status.TO_ACCEPT
     assert Status.of(True, [], True) is Status.DONE
+
+
+def test_a_roster_doesnt_rename_students_of_another_course(tmp_path):
+    from yarats.ratfile import Student
+    from yarats.web.store import Store
+    store = Store(tmp_path / "y.db")
+    for cid in ("a", "b"):
+        store.add_course(cid, cid.upper())
+    store.save_students("a", [Student("s1", "Kari Nordmann", "kari", "1"), Student("s2", "Ola", "ola", "1")])
+    store.save_students("b", [Student("s1", "Someone Else", "other", "7")])
+    a, b = store.enrollments("a")["s1"], store.enrollments("b")["s1"]
+    assert (a["name"], a["login"], a["team"]) == ("Kari Nordmann", "kari", "1")
+    assert (b["name"], b["team"]) == ("Kari Nordmann", "7")                    # the team is the course's own
+    store.save_students("a", [Student("s1", "Renamed", "kari", "2"), Student("s2", "Ola Ås", "ola", "1")])
+    now = store.enrollments("a")
+    assert (now["s1"]["name"], now["s1"]["team"]) == ("Kari Nordmann", "2")
+    assert now["s2"]["name"] == "Ola Ås"                                        # only on this course: updated
+    assert [r["field"] for r in store.audit("enrollment", "a/s1")] == ["team", None]

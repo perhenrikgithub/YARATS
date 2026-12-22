@@ -1,6 +1,7 @@
 """Accounts across courses: one TA on two courses; archiving a course takes its TAs off
 it and deletes an account left without a course; a site admin's Accounts page; the
-role next to the name at the top."""
+role next to the name at the top; password links that work only while their maker could
+still make them."""
 import re
 
 import pytest
@@ -10,7 +11,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
 from yarats.web.app import create_app
-from yarats.web.auth import hash_password
+from yarats.web.auth import hash_password, new_invite
 
 from .conftest import PASSWORD, sign_in
 
@@ -122,3 +123,102 @@ def test_the_role_shows_next_to_the_name(site):
     admin = TestClient(site["app"])
     sign_in(admin, "site@example.org", site_admin=True)
     assert "(site admin)" in admin.get("/").text
+
+
+# ---- password links -------------------------------------------------------------------------
+def link_in(page: str) -> str | None:
+    m = re.search(r'value="http[^"]+?(/invite/[^"]+)"', page)
+    return m and m.group(1)
+
+
+def use(app, path: str) -> int:
+    """Set a password with a link; the answer's status (303: it worked)."""
+    c = TestClient(app)
+    token = re.search(r'name="csrf" value="([^"]+)"', c.get("/login").text).group(1)
+    new = "a brand new password"
+    form = {"password": new, "again": new, "csrf": token}
+    return c.post(path, data=form, follow_redirects=False).status_code
+
+
+@pytest.fixture
+def boss(site):
+    c = TestClient(site["app"])
+    sign_in(c, "boss@example.org")
+    return c
+
+
+def test_a_link_stops_working_when_the_person_gets_another_course(site, boss):
+    store, tina = site["store"], site["users"]["tina"]
+    path = link_in(boss.post(f"/courses/a-2026h/staff/{tina}/link").text)
+    store.set_role("b-2026h", tina, "ta")                       # a course Boss doesn't run
+    assert TestClient(site["app"]).get(path).status_code == 404
+    assert use(site["app"], path) == 404
+    assert login(site["app"], "tina@example.org").status_code == 303           # her password stands
+
+
+def test_a_link_stops_working_when_the_person_becomes_admin(site, boss):
+    store, tina = site["store"], site["users"]["tina"]
+    path = link_in(boss.post(f"/courses/a-2026h/staff/{tina}/link").text)
+    store.set_role("a-2026h", tina, "admin")
+    assert use(site["app"], path) == 404
+    store.set_role("a-2026h", tina, "ta")
+    store.update_user(tina, site_admin=True)
+    assert use(site["app"], path) == 404
+
+
+def test_a_link_stops_working_when_its_maker_leaves(site, boss):
+    store, u = site["store"], site["users"]
+    store.set_role("b-2026h", u["boss"], "ta")                  # keeps the account
+    path = link_in(boss.post(f"/courses/a-2026h/staff/{u['tina']}/link").text)
+    store.set_role("a-2026h", u["boss"], None)
+    assert use(site["app"], path) == 404
+    store.set_role("a-2026h", u["boss"], "admin")
+    assert use(site["app"], path) == 303                         # and works while they run the course
+
+
+def test_a_site_admins_link_works_for_anyone(site):
+    root = site["store"].add_user("root@example.org", "Root", hash_password(PASSWORD), site_admin=True)
+    assert use(site["app"], new_invite(site["store"], site["users"]["boss"], root)) == 303
+
+
+def test_only_a_site_admin_makes_a_link_for_another_admin(site, boss):
+    store, u = site["store"], site["users"]
+    store.set_role("a-2026h", u["tina"], "admin")
+    r = boss.post(f"/courses/a-2026h/staff/{u['tina']}/link")
+    assert r.status_code == 403 and "is an admin" in r.text and "/invite/" not in r.text
+    page = boss.get("/courses/a-2026h/staff").text
+    assert f"/staff/{u['tina']}/link" not in page and f"/staff/{u['boss']}/link" in page
+    assert link_in(boss.post(f"/courses/a-2026h/staff/{u['boss']}/link").text)         # their own
+
+
+def test_adduser_ends_the_links_an_account_has(site, tmp_path, boss):
+    from yarats.web.__main__ import main
+    path = link_in(boss.post(f"/courses/a-2026h/staff/{site['users']['tina']}/link").text)
+    main(["--data", str(tmp_path / "data"), "adduser", "tina@example.org", "--password", "another password"])
+    assert use(site["app"], path) == 404
+
+
+def test_an_account_on_no_course_is_out_of_a_course_admins_reach(site, boss):
+    store = site["store"]
+    nils = store.add_user("nils@example.org", "Nils", hash_password(PASSWORD))          # by adduser
+    r = boss.post("/courses/a-2026h/staff", data={"email": "nils@example.org", "role": "ta"})
+    assert r.status_code == 403 and "Ask a site admin" in r.text
+    for role in ("ta", "remove"):
+        assert boss.post(f"/courses/a-2026h/staff/{nils}", data={"role": role}).status_code == 404
+    assert store.user(nils)["name"] == "Nils" and store.roles(nils) == {}
+
+
+def test_someone_added_to_a_second_course_before_their_first_sign_in(site, boss):
+    """The first course's link no longer works, and the second admin is told what to do."""
+    store, app = site["store"], site["app"]
+    first = link_in(boss.post("/courses/a-2026h/staff", data={"email": "ny@example.org", "name": "Ny",
+                                                              "role": "ta"}).text)
+    other = TestClient(app)
+    sign_in(other, "berit@example.org", course="b-2026h", role="admin")
+    r = other.post("/courses/b-2026h/staff", data={"email": "ny@example.org", "role": "ta"})
+    assert "Ask a site admin for a link" in r.text and "/invite/" not in r.text
+    assert use(app, first) == 404
+    root = TestClient(app)
+    sign_in(root, "root@example.org", site_admin=True)
+    ny = store.user_by_email("ny@example.org")["id"]
+    assert use(app, link_in(root.post(f"/courses/b-2026h/staff/{ny}/link").text)) == 303

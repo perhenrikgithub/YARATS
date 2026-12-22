@@ -24,12 +24,17 @@ a TA on two courses sees both on the home page, and loses only the role on a cou
 that is archived.
 
 Adding someone who has no account creates one and gives a one-time link (shown
-once) for them to set a password. An admin can make a new link only for someone
-who works on no course they don't administer, so no admin can take over an
-account that reaches further than their own courses.
+once) for them to set a password. A course admin can make a link only for a TA who
+works on no course they don't administer, so no admin can take over an account that
+reaches further than their own courses, or another admin's (auth.may_set_password).
+A link is checked the same way when it is used, so it stops working once its maker
+could no longer make it. An account on no course at all (made by adduser) is put on
+one by a site admin only, and only someone on the course's staff can be changed or
+removed there.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 import tempfile
@@ -43,6 +48,7 @@ from .auth import (
     ROLES,
     can_create,
     csrf_protect,
+    may_set_password,
     new_invite,
     require_site_admin,
     require_user,
@@ -51,7 +57,8 @@ from .auth import (
     tidy_name,
 )
 from .context import ctx
-from .courses import DEFAULT_ICON, ICONS, pending_roster
+from .courses import DEFAULT_ICON, ICONS, drop_rosters, pending_roster
+from .limits import disk_full
 from .ratdoc import rat_problems
 from .rats import course_slug
 from .sheets import surname_key
@@ -93,17 +100,30 @@ def add_staff(request: Request, course_id: str, email: str = Form(""), name: str
     person = c.store.user_by_email(email)
     if person and not me["site_admin"] and c.store.roles(person["id"]).get(course_id) == "admin":
         return _staff_page(request, course_id, 403, error=f"{person['name']} is admin here already.")
+    if person and not me["site_admin"] and not person["site_admin"] and not c.store.roles(person["id"]):
+        return _staff_page(request, course_id, 403, error=f"{person['name']} has an account that is on no "
+                           "course yet. Ask a site admin to add them.")
     link = None
     if person is None:
         if not name:
             return _staff_page(request, course_id, 422, error="Give the person's name too.")
         uid = c.store.add_user(email, name, by=me["id"])
-        link = new_invite(c.store, uid, me["id"])
         note = f"{name} has an account now. Send them this link to set a password (valid 7 days):"
     else:
         uid = person["id"]
         note = f"{person['name']} already has an account and can sign in."
     c.store.set_role(course_id, uid, role, by=me["id"])
+    if person is None:
+        link = new_invite(c.store, uid, me["id"])
+    elif not person["password_hash"]:                # added before, by someone else, and never signed in
+        if may_set_password(c.store, me, person):
+            link = new_invite(c.store, uid, me["id"])
+            note = (f"{person['name']} has an account but hasn't set a password yet. Send them this link "
+                    "(valid 7 days):")
+        else:
+            note = (f"{person['name']} has an account but hasn't set a password yet, and works on courses "
+                    "you don't run. Ask a site admin for a link: one they were sent before may have "
+                    "stopped working.")
     return _staff_page(request, course_id, link=link and str(request.base_url).rstrip("/") + link, note=note)
 
 
@@ -121,6 +141,8 @@ def change_staff(request: Request, course_id: str, user_id: int, role: str = For
         return _staff_page(request, course_id, 409, error="A course needs at least one admin. Make someone "
                            "else admin first.")
     person = c.store.user(user_id)
+    if person is None or course_id not in c.store.roles(user_id):
+        raise HTTPException(404, "Not found")
     if c.store.set_role(course_id, user_id, None if role == "remove" else role, by=me["id"]):
         return _staff_page(request, course_id, note=f"{person['name']} worked on no other course, so their "
                            "account is deleted. Adding them again makes a new one.")
@@ -135,11 +157,12 @@ def password_link(request: Request, course_id: str, user_id: int):
     person = c.store.user(user_id)
     if person is None or course_id not in c.store.roles(user_id):
         raise HTTPException(404, "Not found")
-    reaches = set(c.store.roles(user_id))
-    if not me["site_admin"] and (person["site_admin"] or any(role_in(c.store, me, cid) != "admin"
-                                                             for cid in reaches)):
-        return _staff_page(request, course_id, 403, error=f"{person['name']} also works on courses you "
-                           "don't run. Ask a site admin for a new link.")
+    if not may_set_password(c.store, me, person):
+        why = ("also works on courses you don't run"
+               if any(role_in(c.store, me, cid) != "admin" for cid in c.store.roles(user_id))
+               else "is an admin")
+        return _staff_page(request, course_id, 403, error=f"{person['name']} {why}. Ask a site admin for a "
+                           "new link.")
     link = str(request.base_url).rstrip("/") + new_invite(c.store, user_id, me["id"])
     return _staff_page(request, course_id, link=link,
                        note=f"Send {person['name']} this link to set a new password (valid 7 days). "
@@ -181,7 +204,9 @@ def _pending(c, token: str) -> Path:
 def roster_preview(request: Request, course_id: str, roster: UploadFile = File(...)):
     """What the roster file would change, before anything is saved."""
     c = ctx(request)
-    c.course(request, course_id, need="admin")
+    _course, me = c.course(request, course_id, need="admin")
+    if full := disk_full(c.data):
+        raise HTTPException(409, full)
     suffix = ".csv" if (roster.filename or "").lower().endswith(".csv") else ".json"
     raw = roster.file.read(MAX_FILE + 1)
     try:
@@ -207,7 +232,9 @@ def roster_preview(request: Request, course_id: str, roster: UploadFile = File(.
         "teams": len({s.team for s in students if s.team}), "count": len(students),
         "no_team": [s for s in students if not s.team], "file": roster.filename,
     }
-    token = secrets.token_urlsafe(12)
+    owner = hashlib.sha256(f"{course_id} {me['id']}".encode()).hexdigest()[:16]
+    drop_rosters(c.data, owner)
+    token = f"{owner}-{secrets.token_urlsafe(12)}"
     pending = _pending(c, token)
     pending.parent.mkdir(parents=True, exist_ok=True)
     pending.write_text(json.dumps({"course": course_id, "students": [s.__dict__ for s in students]}))
@@ -279,10 +306,11 @@ def create_course(request: Request, code: str = Form(""), semester: str = Form("
     email = admin_email.strip().lower()
     if email:
         person = c.store.user_by_email(email)
-        if person is None:
-            uid = c.store.add_user(email, tidy_name(admin_name) or email, by=me["id"])
+        if person is None or not person["password_hash"]:
+            uid = person["id"] if person else c.store.add_user(email, tidy_name(admin_name) or email,
+                                                               by=me["id"])
             link = str(request.base_url).rstrip("/") + new_invite(c.store, uid, me["id"])
-            note += f" {tidy_name(admin_name) or email} is its admin."
+            note += f" {person['name'] if person else tidy_name(admin_name) or email} is its admin."
         else:
             uid = person["id"]
             note += f" {person['name']} is its admin."

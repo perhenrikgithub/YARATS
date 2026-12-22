@@ -51,9 +51,11 @@ from .auth import csrf_protect, require_user, role_in
 from .context import Context, ctx
 from .courses import local_time
 from .db import now
+from .limits import disk_full
 from .ratdoc import (
     IMAGE,
     MAX_IMAGE,
+    MAX_IMAGES,
     DocError,
     RatIn,
     apply,
@@ -117,7 +119,11 @@ def new_rat(request: Request, course_id: str):
     """A new draft with the next free number, opened in the editor."""
     c = ctx(request)
     course, user = c.course(request, course_id, need="admin")
-    return RedirectResponse(f"/rats/{create_draft(c, course, user)}/edit", status_code=303)
+    try:
+        rat_id = create_draft(c, course, user)
+    except DocError as e:
+        raise _http(e) from None
+    return RedirectResponse(f"/rats/{rat_id}/edit", status_code=303)
 
 
 @router.get("/courses/{course_id}/rats/copy", response_class=HTMLResponse)
@@ -141,9 +147,12 @@ def copy_rat(request: Request, course_id: str, source: str = Form(...)):
     if src is None:
         raise HTTPException(404, "Not found")
     questions = src["copies"]
-    rat_id = create_draft(c, course, user, src["topic"], questions,
-                          copied_from={"id": source, "where": src["where"]},
-                          has_trat=src["has_trat"])
+    try:
+        rat_id = create_draft(c, course, user, src["topic"], questions,
+                              copied_from={"id": source, "where": src["where"]},
+                              has_trat=src["has_trat"])
+    except DocError as e:
+        raise _http(e) from None
     for q in questions:
         if q.get("image") and (images_dir(c, source) / q["image"]).is_file():
             images_dir(c, rat_id).mkdir(parents=True, exist_ok=True)
@@ -276,6 +285,12 @@ def unlock(request: Request, rat_id: str, confirm: str = Form("")):
 def upload_image(request: Request, rat_id: str, image: UploadFile = File(...)):
     c = ctx(request)
     c.rat_for(request, rat_id, need="admin")
+    if full := disk_full(c.data):
+        raise HTTPException(409, full)
+    folder = images_dir(c, rat_id)
+    if folder.is_dir() and sum(1 for _ in folder.iterdir()) >= MAX_IMAGES:
+        raise HTTPException(409, f"This RAT has had {MAX_IMAGES} images, the most it can keep. Copy "
+                                 "its questions to a new RAT to add more")
     data = image.file.read(MAX_IMAGE + 1)
     if len(data) > MAX_IMAGE:
         raise HTTPException(413, f"The image is larger than {MAX_IMAGE // 2**20} MB")
@@ -287,7 +302,6 @@ def upload_image(request: Request, rat_id: str, image: UploadFile = File(...)):
     if ext is None:
         raise HTTPException(422, "Only PNG, JPG and PDF images can be added (save others as PNG first)")
     name = f"{secrets.token_hex(8)}.{ext}"
-    folder = images_dir(c, rat_id)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_bytes(data)
     return {"name": name, "url": image_url(rat_id, name)}

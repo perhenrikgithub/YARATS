@@ -29,12 +29,14 @@ from __future__ import annotations
 
 import re
 
-from .ratmd import IMAGE, to_markdown
+from .ratmd import IMAGE, to_markdown, trim
 
-OPTION = re.compile(r"^\s*\{\s*\d*\s*\}\s*(true|fake|false|correct|wrong)\s*:\s?(.*)$", re.I)
+# No two neighbouring parts of a pattern may match the same characters (as in \s*\d*\s* or
+# .*?\s*$): on a long line of spaces that takes quadratic time, and stops the whole site.
+OPTION = re.compile(r"^\s*\{\s*(?:\d+\s*)?\}\s*(true|fake|false|correct|wrong)\s*:\s?(.*)$", re.I)
 QUESTION = re.compile(r"^#\s*$")
 FRONT = re.compile(r"^---\s*$")
-FIELD = re.compile(r"^([A-Za-z]+)\s*:\s*(.*?)\s*$")
+FIELD = re.compile(r"^([A-Za-z]+)\s*:(.*)$")
 TITLE = re.compile(r"^\s*RAT\s*(\d+)\s*(?:[:·.\-–—]\s*)?(.*)$", re.I)
 LATEX = [(re.compile(r"\\textbf\{([^{}]*)\}"), r"**\1**"),
          (re.compile(r"\\(?:emph|textit)\{([^{}]*)\}"), r"*\1*"),
@@ -67,7 +69,7 @@ def convert(text: str) -> str:
             for line in lines[1:end]:
                 m = FIELD.match(line)
                 if m:
-                    fields[m.group(1).lower()] = _unquote(m.group(2))
+                    fields[m.group(1).lower()] = _unquote(m.group(2).strip())
             lines = lines[end + 1:]
     title = fields.get("title", "")
     m = TITLE.match(title)
@@ -90,20 +92,18 @@ def _question(lines: list[str]) -> dict | None:
         m = OPTION.match(line)
         if m:
             oid = chr(ord("a") + len(options))
-            options.append({"id": oid, "text": _latex(m.group(2).strip())})
+            options.append({"id": oid, "lines": [_latex(m.group(2).strip())]})
             if m.group(1).lower() in ("true", "correct") and correct is None:
                 correct = oid
         elif options:
             if line.strip():                                # continues the option above
-                options[-1]["text"] += "\n" + _latex(line.strip())
+                options[-1]["lines"].append(_latex(line.strip()))
         elif IMAGE.match(line) and image is None:
             image = IMAGE.match(line).group(1)
         else:
             text.append(_latex(line.rstrip()))
-    while text and not text[0].strip():
-        text.pop(0)
-    while text and not text[-1].strip():
-        text.pop()
+    text = trim(text)
     if not text and not options:
         return None
+    options = [{"id": o["id"], "text": "\n".join(o["lines"])} for o in options]
     return {"text": "\n".join(text), "options": options, "correct": correct, "image": image, "note": ""}

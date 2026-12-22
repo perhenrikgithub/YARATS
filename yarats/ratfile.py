@@ -18,6 +18,7 @@ from .latex_text import bad_math, unbalanced_dollars
 from .layout import LETTERS, load_layout
 
 FORMAT = "yarats/rat-v1"
+MAX_STUDENTS, MAX_NAME = 3000, 200               # in one roster; characters in a name, login or team
 MAX_QUESTIONS = load_layout().max_questions     # what the answer grid holds
 MIN_OPTIONS, MAX_OPTIONS = 2, len(LETTERS)
 
@@ -202,19 +203,31 @@ class Student:
         return (0, int(t), "") if t.isdecimal() else (1, 0, t)
 
 
+def check_roster(students: list[Student]) -> list[Student]:
+    """The roster, if no sheet or page would suffer from it: at most MAX_STUDENTS students,
+    and ids, names, logins and teams of at most MAX_NAME characters; else RatFileError."""
+    if len(students) > MAX_STUDENTS:
+        raise RatFileError(f"{len(students)} students: a roster has at most {MAX_STUDENTS}")
+    for n, s in enumerate(students, 1):
+        if any(len(v or "") > MAX_NAME for v in (s.id, s.name, s.student_no, s.team)):
+            raise RatFileError(f"student {n} has an id, name, login or team of more than {MAX_NAME} "
+                               "characters")
+    return students
+
+
 def load_roster(path: str | Path) -> list[Student]:
     """A Canvas group roster export (.csv, see canvas.py), or roster JSON:
     {"students": [{"id", "name", "student_no", "team"}]}, where team is a number
     (1, 2, ...); the JSON is for tests and offline use."""
     if str(path).lower().endswith(".csv"):
         from .canvas import roster_from_groups
-        return roster_from_groups(path)
+        return check_roster(roster_from_groups(path))
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
-    students = [Student(s["id"], s["name"], str(s["student_no"]),
+    students = [Student(str(s["id"]), str(s["name"]), str(s["student_no"]),
                         None if s.get("team") is None else str(s["team"]))
                 for s in data["students"]]
     ids = [s.id for s in students]
     if len(set(ids)) != len(ids):
         raise RatFileError("roster: duplicate student ids")
-    return students
+    return check_roster(students)

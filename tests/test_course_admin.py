@@ -117,13 +117,13 @@ def test_a_build_shows_how_far_it_is(site, filled_rat, monkeypatch):
     sign_in(watcher, "boss@example.com", course="ttm4100-2027v", role="admin")
     seen, pages, real = [], {}, builds_module.compile_pdf
 
-    def compile_and_look(tex, background=False, progress=None):
+    def compile_and_look(tex, background=False, progress=None, **kw):
         def step(done):
             progress(done)
             seen.append(builds.progress(store.builds("test-rat")[0]["id"]))
             if done == 2:
                 pages[2] = watcher.get("/rats/test-rat").text
-        return real(tex, background=background, progress=step)
+        return real(tex, background=background, progress=step, **kw)
 
     monkeypatch.setattr(builds_module, "compile_pdf", compile_and_look)
     c.post("/rats/test-rat/build")

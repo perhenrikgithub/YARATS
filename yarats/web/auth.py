@@ -6,7 +6,9 @@ cookie also holds the user's session generation (users.session_gen): signing out
 setting a new password, moves it on, which ends every session of that user, on every
 device, a stolen cookie's too. Nobody types a password for someone else:
 adding a person (or resetting their password) makes a one-time link, valid for
-INVITE_DAYS, that the admin passes on; the person sets their own password there.
+INVITE_DAYS, that the admin passes on; the person sets their own password there. The
+link works only as long as whoever made it could still make it (may_set_password), so
+it can't be kept to take over an account that has gained other courses since.
 
 Roles are per course (course_staff): "admin" (course responsible: adds staff and
 RATs, closes RATs) or "ta" (uploads, reviews). A site admin may create courses and
@@ -22,6 +24,16 @@ Sign-in is open to the internet, and an argon2 check takes 64 MiB: at most HASHI
 checks run at once (more wait their turn, without taking a thread; past WAITING, the
 answer is 429), and every attempt is counted before its check, so a burst from one
 address can't slip past the throttles.
+
+The throttles must not lock out the real user. A campus shares one address, and anyone
+can type a colleague's e-mail:
+    BY_PAIR     per e-mail and address: what stops guessing one account's password
+    BY_EMAIL    per e-mail, all addresses together (looser): guessing from many addresses.
+                A browser that has signed in to the account before (KNOWN, a signed
+                cookie) isn't held up by it, and has a BY_PAIR count of its own
+    BY_ADDRESS  per address: trying many accounts. Past it, a right password still works;
+                only the answer to a wrong one is 429. An e-mail without an account then
+                costs no argon2 check, but takes as long, so the answer tells nothing
 """
 from __future__ import annotations
 
@@ -37,6 +49,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from starlette.concurrency import run_in_threadpool
 
 from .store import Row, Store
@@ -48,6 +61,9 @@ SAFE = {"GET", "HEAD", "OPTIONS"}
 ROLES = ("admin", "ta")
 HASHING = 4                 # argon2 checks at once (64 MiB each)
 WAITING = 64                # sign-ins waiting for one; more get 429
+KNOWN = "yarats_known"      # cookie: this browser has signed in to this account before
+KNOWN_DAYS = 180
+MAX_EMAIL = 254             # the longest an e-mail address can be
 
 _hasher = PasswordHasher()
 
@@ -83,12 +99,34 @@ def _digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def new_invite(store: Store, user_id: int, by: int | None) -> str:
+def new_invite(store: Store, user_id: int, by: int) -> str:
     """A one-time link (path) for setting a password; only its hash is stored."""
     token = secrets.token_urlsafe(24)
     expires = (datetime.now(timezone.utc) + timedelta(days=INVITE_DAYS)).isoformat(timespec="seconds")
     store.add_invite(_digest(token), user_id, expires, by)
     return f"/invite/{token}"
+
+
+def may_set_password(store: Store, maker: Row | None, person: Row) -> bool:
+    """Whether `maker` may make a password link for `person`: a site admin for anyone, an
+    admin for themselves and for someone who is only a TA, only on courses the admin runs."""
+    if maker is None or not maker["active"]:
+        return False
+    if maker["site_admin"] or maker["id"] == person["id"]:
+        return True
+    roles = store.roles(person["id"])
+    return (not person["site_admin"] and bool(roles)
+            and all(role == "ta" and role_in(store, maker, cid) == "admin" for cid, role in roles.items()))
+
+
+def _invited(store: Store, token: str) -> Row | None:
+    """Whose password the link sets; None if it is unknown, used or expired, or if whoever
+    made it could no longer make it (the person has other courses now, or the maker left)."""
+    inv = store.invite(_digest(token))
+    person = store.user(inv["user_id"]) if inv else None
+    if person is None or not may_set_password(store, store.user(inv["created_by"] or 0), person):
+        return None
+    return person
 
 
 # ---- who is signed in, and what they may do ---------------------------------------
@@ -183,7 +221,10 @@ def template_context(request: Request) -> dict:
 # ---- failed sign-ins -----------------------------------------------------------------
 class Throttle:
     """At most `limit` failures per key within `window` seconds. Keys with nothing left
-    in the window are forgotten, so made-up keys don't pile up in memory."""
+    in the window are forgotten, and at most MAX_KEYS are kept (the oldest go first), so
+    made-up keys don't pile up in memory."""
+
+    MAX_KEYS = 50_000
 
     def __init__(self, limit: int, window: float):
         self.limit, self.window = limit, window
@@ -202,6 +243,8 @@ class Throttle:
 
     def fail(self, key: str) -> None:
         self._failures[key].append(time.monotonic())
+        while len(self._failures) > self.MAX_KEYS:
+            del self._failures[next(iter(self._failures))]
 
     def undo(self, key: str) -> None:
         """Take back the last fail() (an attempt counted before it was checked, that succeeded)."""
@@ -218,7 +261,7 @@ class Throttle:
             del self._failures[key]
 
 
-BY_EMAIL, BY_ADDRESS = Throttle(5, 15 * 60), Throttle(30, 15 * 60)
+BY_PAIR, BY_EMAIL, BY_ADDRESS = Throttle(5, 15 * 60), Throttle(50, 15 * 60), Throttle(30, 15 * 60)
 
 
 # ---- pages: sign in, sign out, set a password -----------------------------------------
@@ -240,39 +283,74 @@ def login_page(request: Request, next: str = "/"):
 
 _hashing: anyio.Semaphore | None = None          # made on first use, in the server's event loop
 _waiting = 0
+_check_took = 0.05                               # seconds, the last argon2 check
 
 
-def _sign_in_check(store: Store, email: str, password: str) -> Row | None:
-    user = store.user_by_email(email)
-    return user if check_password(user, password) else None
+def _signer(request: Request) -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(request.app.state.secret_key, salt="yarats-known-browser")
+
+
+def _known_browser(request: Request, user: Row | None) -> str | None:
+    """This browser's random id, if it has signed in to this account before (KNOWN)."""
+    try:
+        uid, browser = _signer(request).loads(request.cookies.get(KNOWN, ""), max_age=KNOWN_DAYS * 86400)
+    except (BadSignature, TypeError, ValueError):
+        return None
+    return browser if user is not None and uid == user["id"] else None
+
+
+def _sign_in_check(user: Row | None, password: str) -> bool:
+    global _check_took
+    start = time.monotonic()
+    ok = check_password(user, password)
+    _check_took = time.monotonic() - start
+    return ok
 
 
 @router.post("/login", response_class=HTMLResponse)
 async def login(request: Request, email: str = Form(""), password: str = Form(""), next: str = Form("/")):
     """Async, so that sign-ins waiting for an argon2 check hold no thread (HASHING)."""
     global _hashing, _waiting
+
+    def refused(status: int) -> HTMLResponse:
+        return _page(request, "login.html", status, next=_safe_next(next), email=email[:MAX_EMAIL],
+                     error="Too many attempts. Wait a quarter of an hour and try again." if status == 429
+                     else "Wrong e-mail or password.")
+
     address = request.client.host if request.client else "?"
-    key = email.strip().lower()
-    if BY_EMAIL.blocked(key) or BY_ADDRESS.blocked(address) or _waiting >= WAITING:
-        return _page(request, "login.html", 429, next=_safe_next(next), email=email,
-                     error="Too many attempts. Wait a quarter of an hour and try again.")
-    BY_EMAIL.fail(key)                             # counted now; taken back if it succeeds
-    BY_ADDRESS.fail(address)
+    key = email.strip().lower()[:MAX_EMAIL]        # what is typed is kept in memory: not megabytes of it
+    account = await run_in_threadpool(store_of(request).user_by_email, key)
+    known = _known_browser(request, account)
+    counts = [(BY_PAIR, f"{known or address} {key}")]
+    if not known:
+        counts += [(BY_EMAIL, key), (BY_ADDRESS, address)]
+    if _waiting >= WAITING or any(t.blocked(k) for t, k in counts if t is not BY_ADDRESS):
+        return refused(429)
+    crowded = not known and BY_ADDRESS.blocked(address)
+    if crowded and (account is None or not account["password_hash"]):
+        BY_PAIR.fail(counts[0][1])                 # as for an account that exists
+        await anyio.sleep(_check_took)
+        return refused(429)
+    for throttle, k in counts:                     # counted now; taken back if it succeeds
+        throttle.fail(k)
     if _hashing is None:
         _hashing = anyio.Semaphore(HASHING)
     _waiting += 1
     try:
         async with _hashing:
-            user = await run_in_threadpool(_sign_in_check, store_of(request), email, password)
+            ok = await run_in_threadpool(_sign_in_check, account, password)
     finally:
         _waiting -= 1
-    if user is None:
-        return _page(request, "login.html", 401, next=_safe_next(next), email=email,
-                     error="Wrong e-mail or password.")
-    BY_EMAIL.undo(key)
-    BY_ADDRESS.undo(address)
-    _sign_in(request, user)
-    return RedirectResponse(_safe_next(next), status_code=303)
+    if not ok:
+        return refused(429 if crowded else 401)
+    for throttle, k in counts:
+        throttle.undo(k)
+    _sign_in(request, account)
+    response = RedirectResponse(_safe_next(next), status_code=303)
+    response.set_cookie(KNOWN, _signer(request).dumps([account["id"], known or secrets.token_urlsafe(12)]),
+                        max_age=KNOWN_DAYS * 86400, path="/login", httponly=True, samesite="lax",
+                        secure=request.app.state.https)
+    return response
 
 
 def _sign_in(request: Request, user: Row) -> None:
@@ -293,24 +371,23 @@ def logout(request: Request):
 
 @router.get("/invite/{token}", response_class=HTMLResponse)
 def invite_page(request: Request, token: str):
-    inv = store_of(request).invite(_digest(token))
-    if inv is None:
-        return _page(request, "set_password.html", 404, error="This link has expired or has been used. "
-                     "Ask the course's admin for a new one.", person=None)
-    return _page(request, "set_password.html", person=store_of(request).user(inv["user_id"]), error="")
+    person = _invited(store_of(request), token)
+    if person is None:
+        return _page(request, "set_password.html", 404, error="This link has expired, has been used or no "
+                     "longer works. Ask the course's admin or a site admin for a new one.", person=None)
+    return _page(request, "set_password.html", person=person, error="")
 
 
 @router.post("/invite/{token}", response_class=HTMLResponse)
 def set_password(request: Request, token: str, password: str = Form(""), again: str = Form("")):
     store = store_of(request)
-    inv = store.invite(_digest(token))
-    if inv is None:
+    person = _invited(store, token)
+    if person is None:
         return invite_page(request, token)
-    person = store.user(inv["user_id"])
     problem = password_problem(password, again)
     if problem:
         return _page(request, "set_password.html", 422, person=person, error=problem)
-    store.use_invites(person["id"], hash_password(password))       # ends their other sessions
+    store.new_password(person["id"], hash_password(password), by=person["id"])   # ends their other sessions
     _sign_in(request, store.user(person["id"]))
     return RedirectResponse("/", status_code=303)
 

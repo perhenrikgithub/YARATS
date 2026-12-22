@@ -658,3 +658,48 @@ def test_a_message_too_long_or_from_outside(site):
     assert staff.post(f"/rats/{rid}/trat/message", data={"text": "x" * 140}).status_code == 200
     r = site["phone1"].post(f"/rats/{rid}/trat/message", data={"text": "hi"})     # no account: refused
     assert r.status_code >= 400 and c.store.rat(rid)["trat_message"] == "x" * 140
+
+
+def test_wrong_codes_from_the_classroom_dont_stop_the_teams(site, monkeypatch):
+    """Every phone in the room has the campus network's one address."""
+    from yarats.web import scratch as phones
+    from yarats.web.auth import Throttle
+    monkeypatch.setattr(phones, "LOOKUPS", Throttle(3, 600))
+    site["staff"].post(f"/rats/{site['rat'].id}/trat/open")
+    phone, link = site["phone1"], site["links"]["1"]
+    codes = [phone.get(f"/t/wrong{n}/card").status_code for n in range(5)]
+    assert codes == [404] * 3 + [429] * 2
+    assert phone.get(f"/t/{link['token']}/card").status_code == 200
+    assert phone.get(f"/t/{link['code']}/card").status_code == 200
+    right, _ = letters(site, "1", 1)
+    assert scratch(phone, link["token"], 1, right, 0)["result"] == "right"
+
+
+def test_nothing_by_hand_changes_a_closed_rats_scores(site):
+    c, staff, rid = site["c"], site["staff"], site["rat"].id
+    staff.post(f"/rats/{rid}/trat/open")
+    _, wrong = letters(site, "1", 1)
+    scratch(site["phone1"], site["links"]["1"]["token"], 1, wrong[0], 0)
+    first, other, *_ = [s.sheet_id for s in c.store.answer_key(rid).sheets]
+    staff.post(f"/sheet/{first}/no-sheet", data={"kind": "score", "points": "3"})
+    staff.post(f"/rats/{rid}/trat/score", data={"student_id": "s2", "points": "1", "reason": "x"})
+    page = staff.get(f"/rats/{rid}/trat").text
+    assert "Set by hand" in page and "Void a scratch" in page
+    c.store.set_trat_state(rid, "closed", None)
+    c.store.update_rat(rid, state="closed")
+
+    before = course_scores(c, site["course"])
+    void = {"scratch": c.store.scratches(rat_id=rid)[0]["id"], "reason": "x"}
+    for r in (staff.post(f"/api/sheet/{other}/answer", json={"position": 1, "value": "A"}),
+              staff.post(f"/api/sheet/{other}/accept"),
+              staff.post(f"/sheet/{other}/no-sheet", data={"kind": "score", "points": "10"}),
+              staff.post(f"/sheet/{first}/no-sheet/undo"),
+              staff.post(f"/rats/{rid}/trat/void", data=void),
+              staff.post(f"/rats/{rid}/trat/score", data={"student_id": "s3", "points": "9", "reason": "x"}),
+              staff.post(f"/rats/{rid}/trat/score", data={"student_id": "s2", "points": ""})):
+        assert r.status_code == 409 and "its scores are final" in r.text, r.request.url
+    assert course_scores(c, site["course"]) == before
+    page = staff.get(f"/rats/{rid}/trat").text                              # and nothing offers it
+    assert "Set by hand" not in page and "Void a scratch" not in page
+    assert "/no-sheet/undo" not in staff.get(f"/rats/{rid}").text
+    assert "can't be\n  changed" in staff.get(f"/review/{first}").text

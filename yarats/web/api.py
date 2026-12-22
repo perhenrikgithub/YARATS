@@ -26,6 +26,7 @@ def sheet(request: Request, sid: str):
 def answer(request: Request, sid: str, body: AnswerIn):
     c = ctx(request)
     view, sid = c.sheet_for(request, sid)
+    c.not_closed(view)
     sheet = view.sheets[sid]
     if not 1 <= body.position <= len(sheet.questions):
         raise HTTPException(422, "No such question on this sheet")
@@ -45,6 +46,7 @@ def answer(request: Request, sid: str, body: AnswerIn):
 def accept(request: Request, sid: str):
     c = ctx(request)
     view, sid = c.sheet_for(request, sid)
+    c.not_closed(view)
     pending = view.sheets.state(sid)["pending"]
     if pending:
         qs = ", ".join(map(str, pending))

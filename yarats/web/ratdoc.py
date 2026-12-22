@@ -37,6 +37,8 @@ from .store import Row
 ID = re.compile(r"^[A-Za-z0-9_-]{1,20}$")
 IMAGE = re.compile(r"^[0-9a-f]{16}\.(png|jpg)$")
 MAX_IMAGE = 5 * 1024 * 1024
+MAX_IMAGES = 200             # image files kept for one RAT, unused ones too
+MAX_DRAFTS = 60              # drafts in one course
 
 
 class DocError(ValueError):
@@ -300,8 +302,11 @@ def new_draft_data(course: Row, number: int, rat_id: str) -> dict:
 def create_draft(c: Context, course: Row, user: Row, topic: str = "", questions: list[dict] | None = None,
                  number: int | None = None, date: str = "", copied_from: dict | None = None,
                  has_trat: bool = True) -> str:
-    """A new draft in the course, with `number` if it is free, else the next free one; returns its id."""
+    """A new draft in the course, with `number` if it is free, else the next free one; returns its id.
+    DocError if the course has MAX_DRAFTS drafts."""
     course_id = course["id"]
+    if sum(r["state"] == "draft" for r in c.store.rats(course_id)) >= MAX_DRAFTS:
+        raise DocError(f"The course has {MAX_DRAFTS} drafts already. Delete some first", 409)
     taken = other_numbers(c, course_id, "")
     if not number or number in taken:
         number = max(taken, default=0) + 1

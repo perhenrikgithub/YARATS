@@ -264,7 +264,7 @@ class Store:
                 self._audit(c, "staff", f"{course_id}/{user_id}", "role", old, role, by)
             return not role and self._forget_if_courseless(c, user_id, by)
 
-    def add_invite(self, token_hash: str, user_id: int, expires: str, by: int | None) -> None:
+    def add_invite(self, token_hash: str, user_id: int, expires: str, by: int) -> None:
         with self._write() as c:
             c.execute(insert(IN).values(token_hash=token_hash, user_id=user_id, expires=expires,
                                         created_by=by))
@@ -272,12 +272,12 @@ class Store:
     def invite(self, token_hash: str) -> Row | None:
         return self._one(select(IN).where(IN.c.token_hash == token_hash, IN.c.expires > now()))
 
-    def use_invites(self, user_id: int, password_hash: str) -> None:
-        """Set a password from an invite link; every link of that user stops working,
-        and every session they had ends."""
+    def new_password(self, user_id: int, password_hash: str, by: int | None) -> None:
+        """Set a password (from a link: `by` the user; adduser: None); every link of that
+        user stops working, and every session they had ends."""
         with self._write() as c:
             self._update_logged(c, US, "user", str(user_id), US.c.id == user_id,
-                                {"password_hash": password_hash}, user_id, hidden=("password_hash",))
+                                {"password_hash": password_hash}, by, hidden=("password_hash",))
             c.execute(delete(IN).where(IN.c.user_id == user_id))
             c.execute(update(US).where(US.c.id == user_id).values(session_gen=US.c.session_gen + 1))
 
@@ -297,13 +297,19 @@ class Store:
                       deactivate_others: bool = False, user: int | None = None) -> None:
         """Add or update a course's students (matched on id) and their teams. With
         deactivate_others, students not in the list are marked as having left the
-        course (kept: their sheets and scores stay). What changes is logged."""
+        course (kept: their sheets and scores stay). What changes is logged.
+
+        A student's name and login are shared by all their courses, so someone who is on
+        another course too keeps the ones they have: one course's roster can't rename
+        another's students."""
         at = now()
         students = list(students)
         with self._write() as c:
             before = {r["id"]: r for r in c.execute(
                 select(ST, EN.c.team, EN.c.active).join(EN, EN.c.student_id == ST.c.id)
                 .where(EN.c.course_id == course_id)).mappings()}
+            elsewhere = {r[0] for r in c.execute(
+                select(EN.c.student_id).where(EN.c.course_id != course_id).distinct())}
             for s in students:
                 key = f"{course_id}/{s.id}"
                 old = before.get(s.id)
@@ -311,13 +317,15 @@ class Store:
                     self._audit(c, "enrollment", key, None, None, f"joined: {s.name}, team {s.team or '-'}",
                                 user)
                 else:
-                    for field, was, now_ in (("name", old["name"], s.name),
-                                             ("login", old["login"], s.student_no or ""),
-                                             ("team", old["team"], s.team), ("active", old["active"], True)):
+                    shared = [] if s.id in elsewhere else [("name", old["name"], s.name),
+                                                           ("login", old["login"], s.student_no or "")]
+                    for field, was, now_ in (*shared, ("team", old["team"], s.team),
+                                             ("active", old["active"], True)):
                         if was != now_:
                             self._audit(c, "enrollment", key, field, was, now_, user)
-                c.execute(upsert(ST).values(id=s.id, name=s.name, login=s.student_no or "", updated=at)
-                          .on_conflict_do_update(index_elements=["id"], set_={
+                person = upsert(ST).values(id=s.id, name=s.name, login=s.student_no or "", updated=at)
+                c.execute(person.on_conflict_do_nothing(index_elements=["id"]) if s.id in elsewhere
+                          else person.on_conflict_do_update(index_elements=["id"], set_={
                               "name": s.name, "login": s.student_no or "", "updated": at}))
                 c.execute(upsert(EN).values(course_id=course_id, student_id=s.id, team=s.team, section="",
                                             active=True, updated=at)

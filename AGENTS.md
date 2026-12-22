@@ -67,6 +67,8 @@ node tools/screenshot.mjs ...                   # screenshots of a running site 
      CSV downloads go through `views.csv_download`.
    - Course data is reached only through the `Context` lookups, which check the
      user's role and answer 404 to outsiders.
+   - A password link is checked by `auth.may_set_password`, when made and when used.
+   - Whatever a user sends has a limit (`limits.py` and the `MAX_*` it names).
    - Anything printed goes through `latex_text.to_latex` (formulas only with the
      allowlist in `math_commands.py`), and raw values through `latex_text.plain`.
      Never add a way to pass raw LaTeX through.
@@ -88,12 +90,12 @@ node tools/screenshot.mjs ...                   # screenshots of a running site 
 
 ```
 yarats/                  library, no web: build_sheets, key, ratfile, ratmd, latex_text,
-                         math_commands, layout, sheet_ids, grading, trat, canvas, legacy, stats
+                         math_commands, layout, sheet_ids, grading, trat, canvas, legacy, stats, csv_cells
   report/                question results as files: latex (Beamer, pgfplots), images, powerpoint
   scan/                  the reader: fit (markers), measure, rules, read, pdf, images, calibrate
   web/                   the site: app (assembly), routes (see rule 6), services: ratdoc,
                          rats, sheets, status, workflow, results, stats, trat, builds, uploads,
-                         courses, backup, store (all SQL), db (models, migrations), media
+                         courses, backup, store (all SQL), db (models, migrations), media, limits
   web/static/            desk.js (review), editor.js (RAT editor), scratch.js (phone),
                          app.css, KaTeX and Font Awesome (vendored)
   web/templates/         Jinja pages; _*.html are partials

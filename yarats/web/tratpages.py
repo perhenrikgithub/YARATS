@@ -16,7 +16,7 @@ the students' sheets, in the same PDF (builds.py).
     GET  /rats/<id>/trat/cards      the cards alone, for the live view to fetch every few seconds
     POST /rats/<id>/trat/void       a mis-tap: the scratch no longer counts (with why)
     POST /rats/<id>/trat/score      one student's tRAT score by hand (with why), or back
-                                    to the team's score
+                                    to the team's score; neither once the RAT is closed
 """
 from __future__ import annotations
 
@@ -140,6 +140,7 @@ def live_cards(request: Request, rat_id: str):
 def void_scratch(request: Request, rat_id: str, scratch: int = Form(...), reason: str = Form("")):
     c = ctx(request)
     view = c.rat_for(request, rat_id)
+    c.not_closed(view)
     s = next(iter(c.store.scratches_by_id([scratch])), None)
     if s is None or s["rat_id"] != view.id:
         raise HTTPException(404, "Not found")
@@ -154,6 +155,7 @@ def set_score(request: Request, rat_id: str, student_id: str = Form(...), points
               reason: str = Form("")):
     c = ctx(request)
     view = c.rat_for(request, rat_id)
+    c.not_closed(view)
     if student_id not in {s.student.id for s in view.key.sheets}:
         raise HTTPException(404, "Not found")
     top = c.trat.max_points(view)

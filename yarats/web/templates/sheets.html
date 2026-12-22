@@ -46,7 +46,8 @@
     {% if q.scoring_reason %}<small class="meta">· {{ q.scoring_reason }}</small>{% endif %}</li>{% endfor %}</ul>
   <p class="fine"><a href="/rats/{{ rat.id }}/edit">In the editor</a>, under each question's <i>Scoring</i>.</p></div>{% endif %}
 {% if view.state == "closed" %}<div class="card"><b>This RAT is closed.</b> Its scores are final and its scan images
-  have been deleted. Answers can still be changed, and every change is logged.</div>{% endif %}
+  have been deleted, so answers and marks can't be changed any more. An admin can still adjust a question's scoring in
+  the editor.</div>{% endif %}
 {% if reviewed %}<div class="card ok"><b>All flagged sheets are done.</b>
   {% if progress.not_scanned %} {{ progress.not_scanned }} student{{ 's' if progress.not_scanned != 1 }} still without a sheet, below.{% endif %}</div>{% endif %}
 
@@ -154,7 +155,8 @@
   {% for s in sections.no_sheet %}
     <li>{{ who(s) }}
       <span class="rowactions"><span class="badge {{ s.status_badge }}">{{ s.status_label }}{% if s.no_sheet and s.no_sheet.kind == "score" %}: {{ s.points }}/{{ s.max_points }}{% endif %}</span>
-      {% if s.no_sheet %}<form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet/undo"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small" type="submit">Undo</button></form>
+      {% if s.no_sheet and view.state != "printed" %}
+      {% elif s.no_sheet %}<form method="post" action="/sheet/{{ s.sheet_id }}/no-sheet/undo"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small" type="submit">Undo</button></form>
       {% else %}<a class="btn small" href="/review/{{ s.sheet_id }}">Open</a>{% endif %}</span></li>
   {% endfor %}
   </ul>
@@ -173,13 +175,13 @@
   {% if view.state == "printed" %}
   <div class="foot closebox">
     <form method="post" action="/rats/{{ rat.id }}/close"
-          onsubmit="return confirm('Close this RAT? Its scores are final. Its scan images and uploaded PDFs are deleted; scores and answers stay. Keep the paper sheets until the semester is over.')"><input type="hidden" name="csrf" value="{{ csrf }}">
+          onsubmit="return confirm('Close this RAT for good? Its answers and marks can\'t be changed afterwards. Its scan images and uploaded PDFs are deleted; scores and answers stay. Keep the paper sheets until the semester is over.')"><input type="hidden" name="csrf" value="{{ csrf }}">
       {% if stage.closable %}<span class="tip" tabindex="0" data-tip="{{ stage.closable }}">
         <button class="btn" type="submit" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i>Close this RAT</button></span>
       {% else %}<button class="btn primary" type="submit"><i class="fa-solid fa-lock" aria-hidden="true"></i>Close this RAT</button>{% endif %}
     </form>
-    <p class="fine">{% if stage.closable %}{{ stage.closable }}. {% endif %}Close the RAT when its scores are final: its
-      scan images are deleted. Keep the paper sheets until the semester is over.</p>
+    <p class="fine">{% if stage.closable %}{{ stage.closable }}. {% endif %}Close the RAT when its scores are final: answers
+      and marks can't be changed afterwards, and its scan images are deleted. Keep the paper sheets until the semester is over.</p>
   </div>
   {% endif %}
   {% if role == "admin" and discardable and not view.row.delete_at %}

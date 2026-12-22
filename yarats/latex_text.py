@@ -24,6 +24,7 @@ sent to pdflatex can read or write a file on the server.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 from .math_commands import COMMANDS, ENVIRONMENTS
 
@@ -41,23 +42,46 @@ _TEXT_UNICODE = {
     "π": r"$\pi$", "λ": r"$\lambda$", "−": "--",
 }
 
-_MATH = re.compile(
-    r"(?<!\\)\$\$(.+?)(?<!\\)\$\$"     # $$ display $$
-    r"|\\\[(.+?)\\\]"                  # \[ display \]
-    r"|(?<!\\)\$(.+?)(?<!\\)\$"        # $ inline $
-    r"|\\\((.+?)\\\)",                 # \( inline \)
-    re.S,
-)
 
+class _Pairs:
+    """Finds text between an opening and a closing mark, like re.finditer with `open(.+?)close`
+    for each kind, tried in order. That pattern takes quadratic time on marks that are never
+    closed ("\\(" 10 000 times): from each one it looks through all the rest. Here the first
+    one that finds no closing mark settles it for every later one of its kind."""
+
+    def __init__(self, *kinds: tuple[str, str]):
+        self.start = re.compile("|".join(f"({opening})" for opening, _ in kinds), re.S)
+        self.ends = [re.compile(closing, re.S) for _, closing in kinds]
+        self.opens = [re.compile(opening, re.S) for opening, _ in kinds]
+
+    def find(self, s: str) -> Iterator[tuple[int, int, int, str]]:
+        """(start, end, which kind, what is between the marks) for each, left to right."""
+        pos, unclosed = 0, set()
+        while m := self.start.search(s, pos):
+            pos = m.start() + 1
+            for kind, opening in enumerate(self.opens):
+                if kind in unclosed or not (o := opening.match(s, m.start())):
+                    continue
+                end = self.ends[kind].search(s, o.end() + 1)           # at least one character between
+                if end is None:
+                    unclosed.add(kind)
+                    continue
+                yield m.start(), end.end(), kind, s[o.end():end.start()]
+                pos = end.end()
+                break
+
+
+_MATH = _Pairs((r"(?<!\\)\$\$", r"(?<!\\)\$\$"),      # $$ display $$
+               (r"\\\[", r"\\\]"),                    # \[ display \]
+               (r"(?<!\\)\$", r"(?<!\\)\$"),          # $ inline $
+               (r"\\\(", r"\\\)"))                    # \( inline \)
+_DISPLAY = (0, 1)
 
 _LITERAL = {r"\$": ("\x00", r"\$"), r"\*": ("\x01", "*"), "\\`": ("\x02", r"\textasciigrave{}")}
-_FORMAT = re.compile(
-    r"`([^`]+)`"                                   # `code`
-    r"|\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*"             # ***bold italic***
-    r"|\*\*(?=\S)(.+?)(?<=\S)\*\*"                 # **bold**
-    r"|\*(?=[^\s*])(.+?)(?<=[^\s*])\*",              # *italic*
-    re.S,
-)
+_FORMAT = _Pairs((r"`(?=[^`]+`)", r"`"),                               # `code`
+                 (r"\*\*\*(?=\S)", r"(?<=\S)\*\*\*"),                 # ***bold italic***
+                 (r"\*\*(?=\S)", r"(?<=\S)\*\*"),                     # **bold**
+                 (r"\*(?=[^\s*])", r"(?<=[^\s*])\*"))                  # *italic*
 
 
 def _escape_text(s: str) -> str:
@@ -76,18 +100,17 @@ def _escape(s: str) -> str:
 def _format(s: str) -> str:
     """Escape text, turning `code`, **bold** and *italic* into LaTeX."""
     out, pos = [], 0
-    for m in _FORMAT.finditer(s):
-        out.append(_escape(s[pos:m.start()]))
-        code, both, bold, italic = m.groups()
-        if code is not None:
-            out.append(r"\texttt{" + _escape(code) + "}")
-        elif both is not None:
-            out.append(r"\textbf{\emph{" + _format(both) + "}}")
-        elif bold is not None:
-            out.append(r"\textbf{" + _format(bold) + "}")
+    for start, end, kind, inner in _FORMAT.find(s):
+        out.append(_escape(s[pos:start]))
+        if kind == 0:
+            out.append(r"\texttt{" + _escape(inner) + "}")
+        elif kind == 1:
+            out.append(r"\textbf{\emph{" + _format(inner) + "}}")
+        elif kind == 2:
+            out.append(r"\textbf{" + _format(inner) + "}")
         else:
-            out.append(r"\emph{" + _format(italic) + "}")
-        pos = m.end()
+            out.append(r"\emph{" + _format(inner) + "}")
+        pos = end
     out.append(_escape(s[pos:]))
     return "".join(out)
 
@@ -112,26 +135,22 @@ def _bad_in(math: str) -> list[str]:
 
 def bad_math(s: str) -> list[str]:
     """The commands in the text's formulas that the sheets won't run (each once)."""
-    return list(dict.fromkeys(b for m in _MATH.finditer(s) for b in _bad_in(next(g for g in m.groups()
-                                                                                 if g is not None))))
+    return list(dict.fromkeys(b for *_, math in _MATH.find(s) for b in _bad_in(math)))
 
 
 def to_latex(s: str) -> str:
     """Return LaTeX source for one piece of question text. A formula that uses a
     command that isn't allowed (bad_math) is printed as it was written, as text."""
     out, pos = [], 0
-    for m in _MATH.finditer(s):
-        out.append(_escape_text(s[pos:m.start()]))
-        disp1, disp2, inl1, inl2 = m.groups()
-        if _bad_in(next(g for g in m.groups() if g is not None)):
-            out.append(_escape(m.group(0).replace("$", "\x00")).replace("\x00", r"\$"))
-            pos = m.end()
-            continue
-        if disp1 is not None or disp2 is not None:
-            out.append(r"\[" + (disp1 if disp1 is not None else disp2) + r"\]")
+    for start, end, kind, math in _MATH.find(s):
+        out.append(_escape_text(s[pos:start]))
+        if _bad_in(math):
+            out.append(_escape(s[start:end].replace("$", "\x00")).replace("\x00", r"\$"))
+        elif kind in _DISPLAY:
+            out.append(r"\[" + math + r"\]")
         else:
-            out.append("$" + (inl1 if inl1 is not None else inl2) + "$")
-        pos = m.end()
+            out.append("$" + math + "$")
+        pos = end
     out.append(_escape_text(s[pos:]))
     return "".join(out)
 
@@ -149,7 +168,7 @@ def plain(s: str) -> str:
 
 def has_math(s: str) -> bool:
     """Whether the text has a formula ($...$, \\(...\\), $$...$$ or \\[...\\])."""
-    return bool(_MATH.search(s or ""))
+    return next(_MATH.find(s or ""), None) is not None
 
 
 def unbalanced_dollars(s: str) -> bool:

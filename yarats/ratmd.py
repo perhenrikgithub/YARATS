@@ -44,15 +44,18 @@ from dataclasses import dataclass, field
 from .ratfile import MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS
 
 MAX_TEXT = 5000
+MAX_WARNINGS = 100                    # more are only counted
 DEFAULT_OPTIONS = 4
 
+# These run on uploaded text of any shape: no two neighbouring parts of a pattern may match
+# the same characters (.*?\s*$), or a long line of spaces takes quadratic time.
 QUESTION = re.compile(r"^##(?!#)\s?(.*)$")
-ONLY = re.compile(r"\s*\{\s*([it])RAT\s+only\s*\}\s*$", re.I)     # at the end of the ## line
+ONLY = re.compile(r"\{\s*([it])RAT\s+only\s*\}$", re.I)            # at the end of the ## line (stripped)
 RULE = re.compile(r"^---+\s*$")
 OPTION = re.compile(r"^ {0,3}-\s+\[([ xX])\](?:\s(.*))?$")
 NOTE = re.compile(r"^ {0,3}>\s?(.*)$")
-IMAGE = re.compile(r"^\s*!\[[^\]]*\]\(\s*<?([^)<>\s]+)>?\s*\)\s*(?:\{[^}]*\})?\s*$")
-FIELD = re.compile(r"^([A-Za-z_]+)\s*:\s*(.*?)\s*$")
+IMAGE = re.compile(r"^\s*!\[[^\]]*\]\(\s*<?([^)<>\s]+)>?\s*\)\s*(?:\{[^}]*\}\s*)?$")
+FIELD = re.compile(r"^([A-Za-z_]+)\s*:(.*)$")
 FIELDS = ("name", "date", "rat_number", "team_rat")
 YES, NO = {"yes", "true", "on"}, {"no", "false", "off"}
 ESCAPED = re.compile(r"^\\(?=\\*\s*[#>!-])")          # one backslash off: \# -> #, \\# -> \#
@@ -91,15 +94,21 @@ def split_title(title: str) -> tuple[int | None, str]:
 # ---- reading ----------------------------------------------------------------------------
 def _uncomment(text: str) -> str:
     """<!-- comments --> out, keeping the line count for the line numbers in warnings."""
-    return re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+    out, pos = [], 0
+    while (start := text.find("<!--", pos)) >= 0 and (end := text.find("-->", start + 4)) >= 0:
+        out += [text[pos:start], "\n" * text.count("\n", start, end)]
+        pos = end + 3
+    return "".join(out) + text[pos:]
+
+
+def trim(lines: list[str]) -> list[str]:
+    """The lines without the empty ones before and after them."""
+    full = [i for i, line in enumerate(lines) if line.strip()]
+    return lines[full[0]:full[-1] + 1] if full else []
 
 
 def _trim(lines: list[str]) -> str:
-    while lines and not lines[0].strip():
-        lines = lines[1:]
-    while lines and not lines[-1].strip():
-        lines = lines[:-1]
-    return "\n".join(line.rstrip() for line in lines)
+    return "\n".join(line.rstrip() for line in trim(lines))
 
 
 def _cut(text: str, what: str, warn) -> str:
@@ -120,7 +129,7 @@ def top_fields(text: str) -> dict[str, tuple[int, str]]:
         if QUESTION.match(line):
             break
         if (m := FIELD.match(line)) and m.group(1).lower() in FIELDS:
-            out.setdefault(m.group(1).lower(), (no, _unquote(m.group(2)).strip()))
+            out.setdefault(m.group(1).lower(), (no, _unquote(m.group(2).strip()).strip()))
     return out
 
 
@@ -143,7 +152,7 @@ def from_markdown(text: str) -> Imported:
         elif not line.strip() or RULE.match(line):
             continue
         elif (m := FIELD.match(line)) and m.group(1).lower() in FIELDS:
-            key, value = m.group(1).lower(), _unquote(m.group(2)).strip()
+            key, value = m.group(1).lower(), _unquote(m.group(2).strip()).strip()
             if key == "name":
                 topic = value
             elif key == "date" and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
@@ -186,6 +195,8 @@ def from_markdown(text: str) -> Imported:
         for q in kept:
             if q["where"] == "irat":              # without a tRAT, the same as both
                 q["where"] = "both"
+    if len(warnings) > MAX_WARNINGS:
+        warnings[MAX_WARNINGS:] = [f"And {len(warnings) - MAX_WARNINGS} more like these"]
     return Imported(number, topic, date, kept, warnings, has_trat)
 
 
@@ -200,7 +211,7 @@ def _question(n: int, start: int, lines: list[tuple[int, str]], warnings: list[s
     (_, heading), *lines = lines
     where = "both"
     if (m := ONLY.search(heading)):
-        where, heading = ("irat" if m.group(1).lower() == "i" else "trat"), heading[:m.start()]
+        where, heading = ("irat" if m.group(1).lower() == "i" else "trat"), heading[:m.start()].rstrip()
     text.append(heading)
     for no, line in lines:
         if (m := NOTE.match(line)):

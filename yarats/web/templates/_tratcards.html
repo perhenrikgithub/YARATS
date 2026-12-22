@@ -22,7 +22,7 @@
         <span class="pt">{% if not r.counts %}<small>doesn't count</small>{% elif r.found %}{{ 1 if r.point else 0 }}{% endif %}</span></li>
     {% endfor %}
     </ol>
-    {% if k.scratches|rejectattr("void_at")|list %}
+    {% if view.state == "printed" and k.scratches|rejectattr("void_at")|list %}
     <details class="fix">
       <summary>Void a scratch</summary>
       <form method="post" action="/rats/{{ view.id }}/trat/void"

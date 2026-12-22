@@ -298,6 +298,7 @@ def review_page(request: Request, sid: str):
 
 def _not_scanned(request: Request, c: Context, sid: str) -> tuple[RatView, str]:
     view, sid = c.sheet_for(request, sid)
+    c.not_closed(view)
     if c.store.latest_scan(sid):
         raise HTTPException(409, "This sheet has been scanned")
     return view, sid
@@ -339,6 +340,7 @@ def give_all_zero(request: Request, rat_id: str):
 def undo_no_sheet(request: Request, sid: str):
     c = ctx(request)
     view, sid = c.sheet_for(request, sid)
+    c.not_closed(view)
     c.store.clear_no_sheet(sid, require_user(request)["id"])
     return back(f"/rats/{view.id}#no_sheet")
 

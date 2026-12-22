@@ -71,6 +71,13 @@ def pending_roster(data: Path, token: str) -> Path | None:
     return data / "tmp" / f"roster-{token}.json"
 
 
+def drop_rosters(data: Path, owner: str) -> None:
+    """Delete the earlier previews of one person and course (their tokens start with `owner`):
+    each has one waiting at a time."""
+    for f in (data / "tmp").glob(f"roster-{owner}-*.json"):
+        f.unlink(missing_ok=True)
+
+
 def sweep_rosters(data: Path, older_than: float = ROSTER_HOURS * 3600) -> int:
     """Delete roster previews older than `older_than` seconds; returns how many."""
     cutoff, n = time.time() - older_than, 0

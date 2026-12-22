@@ -26,8 +26,8 @@ def site(built_class, tmp_path):
     res, filled_rat = built_class, built_class["rat"]
     app = create_app(tmp_path / "data", rat_path=filled_rat, key_path=res["key"])
     app.state.yarats.store.add_course("other", "OTHER", "2027V", "Another course")
-    auth.BY_EMAIL._failures.clear()
-    auth.BY_ADDRESS._failures.clear()
+    for throttle in (auth.BY_PAIR, auth.BY_EMAIL, auth.BY_ADDRESS):
+        throttle._failures.clear()
     sids = [s["sheet_id"] for s in json.loads(res["key"].read_text())["sheets"]]
     return {"client": lambda: TestClient(app), "sids": sids, "app": app, "res": res, "rat": filled_rat}
 

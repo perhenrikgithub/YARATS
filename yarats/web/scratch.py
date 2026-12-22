@@ -19,7 +19,9 @@ the card, which is most of a poll's work (docs/deploy.md, Load tests).
 No session and no CSRF token here: the link is the credential, and a scratch must be
 sent as JSON, which a form on another site can't do. Each phone gets a random id in a
 cookie (DEVICE), stored with its scratches. Wrong links and codes are throttled per
-address (LOOKUPS).
+address (LOOKUPS); a right one always works, since a class shares one address and a
+student with made-up codes must not stop the other teams. (Guessing gains nothing by
+that: a code is one of 32^8, a link far more.)
 """
 from __future__ import annotations
 
@@ -60,11 +62,11 @@ def _team(request: Request, credential: str):
     """(team sheet, RAT row) for a link or code, or None (the miss is counted). A tRAT
     whose time is up is closed here (Trat.expire_row)."""
     c = ctx(request)
-    if LOOKUPS.blocked(_address(request)):
-        raise HTTPException(429, "Too many wrong codes from here. Wait a few minutes.")
     row = c.trat.lookup(credential)
     rat = c.store.rat(row["rat_id"]) if row else None
     if rat is None:
+        if LOOKUPS.blocked(_address(request)):
+            raise HTTPException(429, "Too many wrong codes from here. Wait a few minutes.")
         LOOKUPS.fail(_address(request))
         return None
     if c.trat.expire_row(rat):                       # its time is up: closed now
