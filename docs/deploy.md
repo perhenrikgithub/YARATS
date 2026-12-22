@@ -86,6 +86,17 @@ site is down for about 30 s). What to update in the code is in
 The script restarts Caddy too, which reads `deploy/Caddyfile` and the certificate only when
 it starts.
 
+### Versions and releases
+
+A release is a git tag `vMAJOR.MINOR.PATCH` on main, made with
+`git tag -a v1.3.0 -m "..." && git push --tags` (or *Create release* on GitHub, with notes).
+Major: an update needs a step by hand, or sheets already printed stop working. Minor: new
+features. Patch: fixes only. `deploy/update.sh` records `git describe --tags` as the
+version (`v1.2.0`, or `v1.2.0-3-gabc1234` three commits after it). Once a day the site asks
+GitHub for the tags (yarats/web/version.py) and the Site page says whether it is up to date
+or how many versions behind; a new major version shows as a problem on the home page's card.
+If the server can't reach GitHub, the page says so and nothing else changes.
+
 ## The certificate (open: renewal)
 
 On `rats.iik.ntnu.no` the certificate comes from NTNU IT (GÉANT TLS ECC 1, HARICA), not

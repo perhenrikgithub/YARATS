@@ -31,7 +31,11 @@
       {% else %}<span class="badge ok"><i class="fa-solid fa-check" aria-hidden="true"></i>OK</span>{% endif %}</h2>
     {% if site.problems %}<p>{{ (site.problems|join(', '))|capitalize }}. Fix this soon.</p>{% endif %}
     <p class="meta">{% if b %}Last backup {{ b.at|localtime }}{% else %}No backups{% endif %}
-      · {{ '%.1f'|format(site.free / 1000 ** 3) }} GB free · version <code>{{ site.version }}</code></p>
+      · {{ '%.1f'|format(site.free / 1000 ** 3) }} GB free · {% set r = site.release %}
+      {%- if r.release %}{{ r.release.tag }}{% if r.release.commits %} + {{ r.release.commits }} commit{{ 's' if r.release.commits != 1 }}{% endif %}
+      {%- if r.behind %}{% set level, n = r.behind %}, {{ n }} {{ level }} version{{ 's' if n != 1 }} behind
+      {%- elif r.newest %}, up to date{% endif %}
+      {%- else %}version <code>{{ site.version }}</code>{% endif %}</p>
   </div>
   <a class="btn" href="/help/site"><i class="fa-solid fa-book" aria-hidden="true"></i>Keeping the site running</a>
 </section>
