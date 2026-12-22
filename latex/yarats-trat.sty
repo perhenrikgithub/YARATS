@@ -25,6 +25,7 @@
 %   \end{tratcopy}
 %
 % Each sheet starts on an odd page (front of a new A4 sheet when printed duplex).
+% From the second page on, the top margin says which team's page it is.
 % Fonts, math and \opt, \iratimage come from yarats-irat.sty.
 
 \NeedsTeXFormat{LaTeX2e}
@@ -47,6 +48,7 @@
   \setcounter{tratq}{0}%
   \clearpage
   \ifodd\value{page}\else\null\clearpage\fi    % fronts always on odd pages
+  \irat@startrunning{Team \trat@team}%
   \twocolumn[{%
     \noindent
     \begin{minipage}[t]{0.68\textwidth}\vspace{0pt}\raggedright
@@ -69,6 +71,7 @@
     \vspace{4mm}\hrule\vspace{5mm}}]%
 }{%
   \par\clearpage
+  \irat@stoprunning
 }
 
 \newenvironment{tratcopy}[1][]{%
@@ -76,6 +79,7 @@
   \setcounter{tratq}{0}%
   \clearpage
   \ifodd\value{page}\else\null\clearpage\fi
+  \irat@startrunning{Team \trat@team}%
   \twocolumn[{%
     \noindent
     {\fontsize{18}{22}\selectfont\bfseries Team \trat@team\par}
@@ -87,19 +91,30 @@
     \vspace{4mm}\hrule\vspace{5mm}}]%
 }{%
   \par\clearpage
+  \irat@stoprunning
 }
+
+% The header leaves the first page's columns shorter: a question taller than they are (not
+% than a whole page) goes on to the second page, past what is left of at most two columns.
+\newcommand\trat@nextcolumn{%
+  \ifdim\dimexpr\ht\irat@qbox+\dp\irat@qbox\relax>\@colht
+    \ifdim\@colht<\textheight \nointerlineskip\null\newpage\fi
+  \fi}
 
 % \begin{tratquestion}[<image>]{<text>} \opt{..} \opt{..} \end{tratquestion}
 \newenvironment{tratquestion}[2][]{%
   \stepcounter{tratq}%
-  \par\noindent\begin{minipage}{\linewidth}%
+  \par\begin{lrbox}{\irat@qbox}\begin{minipage}{\linewidth}%
   \raggedright
   \textbf{\thetratq.}~#2\par
   \if\relax\detokenize{#1}\relax\else\vspace{0.6ex}#1\vspace{0.2ex}\fi
   \begin{enumerate}[label=\textbf{\Alph*},leftmargin=6mm,labelsep=2mm,
                     itemsep=0.2ex,parsep=0pt,topsep=0.6ex,partopsep=0pt]%
 }{%
-  \end{enumerate}\end{minipage}\par\vspace{2.2ex plus 0.5ex minus 0.5ex}
+  \end{enumerate}\end{minipage}\end{lrbox}%
+  \irat@checktall{trat}{\thetratq}%
+  \trat@nextcolumn\trat@nextcolumn
+  \noindent\usebox\irat@qbox\par\vspace{2.2ex plus 0.5ex minus 0.5ex}
 }
 
 \endinput

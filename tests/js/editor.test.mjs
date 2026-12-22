@@ -53,6 +53,17 @@ function setup(start = doc(), reply = null) {
   assert.equal(w.__render("Unclosed $x").html, "Unclosed $x");          // stays text until it is closed
 }
 
+// ---- the sample sheets: a question too long to print is named, with a link to it
+{
+  const { w, ed, $ } = setup();
+  $("#editor").insertAdjacentHTML("beforebegin", '<button id="pv"></button><div id="ed-latex"></div>');
+  w.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, length: "1 page", url: "/x.pdf",
+    too_long: [1], too_long_text: "Question 1 is too long to print" }) });
+  await ed.preview($("#pv"));
+  assert.match($("#ed-latex .latexerr").textContent, /Question 1 is too long to print\. The sheets can't be built/);
+  assert.equal($("#ed-latex a").getAttribute("href"), "#q-q01");
+}
+
 // ---- typing, autosave, structure
 {
   const { w, ed, $, $$, type, puts } = setup();
