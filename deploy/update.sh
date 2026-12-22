@@ -27,6 +27,9 @@ fi
 
 docker compose build --pull
 docker compose up -d --remove-orphans
+# Caddy reads its Caddyfile and certificate only when it starts, and `up` leaves a running
+# Caddy alone when only those files changed.
+docker compose restart caddy
 docker image prune -f >/dev/null
 
 echo "Waiting for the site..."

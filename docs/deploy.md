@@ -83,8 +83,8 @@ Update before each semester and when a security fix comes out, never during a cl
 site is down for about 30 s). What to update in the code is in
 [agents/maintenance.md](agents/maintenance.md).
 
-If the update changed `deploy/Caddyfile`, also run `docker compose restart caddy`: Caddy
-reads the file only when it starts, and the script leaves a running Caddy alone.
+The script restarts Caddy too, which reads `deploy/Caddyfile` and the certificate only when
+it starts.
 
 ## The certificate (open: renewal)
 
