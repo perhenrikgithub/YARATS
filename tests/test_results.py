@@ -173,11 +173,28 @@ def test_the_slides_handout_figures_and_latex_source_are_made(site):
                 "results/figures/q14-chart.tex", "results/figures/q14-answer.tex",
                 "results/results.csv"} <= names
         deck = z.read("results/results.tex").decode()
+        table = z.read("results/results.csv").decode()
     assert r"\visible<2| handout:1>{\input{figures/q01-answer}}" in deck
     assert "figures/q01-chart}" not in deck                              # no chart before the answer
     assert r"Costs 100 \% \& more\_than \#1?" in deck                    # text through to_latex
     assert "Hard" not in deck and "Easy" not in deck                    # flags are for the staff only
     assert all(name not in deck for name in NAMES)
+    assert "option_text" in table and "three" in table
+
+
+def test_the_latex_sources_csv_holds_no_formulas(site, tmp_path):
+    """An option written as a formula is text in the spreadsheet of whoever opens the zip."""
+    from yarats.report import latex
+    monkeyed = [["question", "option"], [1, '=HYPERLINK("http://x","y")'], [2, "-3"]]
+    original, latex.rows = latex.rows, lambda report: monkeyed
+    try:
+        a_class(site)
+        src = site["staff"].get(f"/rats/{site['rat'].id}/results/export?format=latex")
+    finally:
+        latex.rows = original
+    with zipfile.ZipFile(io.BytesIO(src.content)) as z:
+        lines = z.read("results/results.csv").decode().splitlines()
+    assert lines == ["question,option", '1,"\'=HYPERLINK(""http://x"",""y"")"', "2,-3"]
 
 
 def test_archiving_the_course_keeps_the_results_without_names(site):

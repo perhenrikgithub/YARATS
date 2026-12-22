@@ -31,8 +31,8 @@ from .conftest import PASSWORD, sign_in
 def site(built_class, tmp_path):
     res, filled_rat = built_class, built_class["rat"]
     app = create_app(tmp_path / "data", rat_path=filled_rat, key_path=res["key"])
-    auth.BY_EMAIL._failures.clear()
-    auth.BY_ADDRESS._failures.clear()
+    for throttle in (auth.BY_PAIR, auth.BY_EMAIL, auth.BY_ADDRESS):
+        throttle._failures.clear()
     sids = [s["sheet_id"] for s in json.loads(res["key"].read_text())["sheets"]]
     return {"client": lambda: TestClient(app), "app": app, "sids": sids, "data": tmp_path / "data"}
 
@@ -104,9 +104,10 @@ def test_an_attempt_is_counted_before_its_check(site, monkeypatch):
     seen = []
     check = auth._sign_in_check
 
-    def watching(store, email, password):
-        seen.append((len(auth.BY_EMAIL._failures[email]), len(auth.BY_ADDRESS._failures["testclient"])))
-        return check(store, email, password)
+    def watching(user, password):
+        seen.append((len(auth.BY_EMAIL._failures[user["email"]]),
+                     len(auth.BY_ADDRESS._failures["testclient"])))
+        return check(user, password)
 
     monkeypatch.setattr(auth, "_sign_in_check", watching)
     assert _attempt(c, "ta@example.com", "nope").status_code == 401
@@ -141,6 +142,63 @@ def test_the_throttle_forgets_old_keys():
     assert t.blocked("a")
     t.undo("a")
     assert not t.blocked("a")
+
+
+def test_others_wrong_passwords_dont_lock_an_account(site, monkeypatch):
+    """Someone at another address types the TA's e-mail: only they are held up."""
+    sign_in(site["client"](), "ta@example.com", course="test")
+    stranger = TestClient(site["app"], client=("203.0.113.9", 1))
+    assert [_attempt(stranger, "ta@example.com", "nope").status_code for _ in range(6)] == [401] * 5 + [429]
+    assert _attempt(site["client"](), "ta@example.com", PASSWORD).status_code == 303
+
+
+def test_guessing_from_many_addresses_leaves_a_known_browser_in(site, monkeypatch):
+    monkeypatch.setattr(auth, "BY_EMAIL", auth.Throttle(6, 900))
+    mine = site["client"]()
+    sign_in(mine, "ta@example.com", course="test")
+    for n in range(6):
+        _attempt(TestClient(site["app"], client=(f"203.0.113.{n}", 1)), "ta@example.com", "nope")
+    assert _attempt(site["client"](), "ta@example.com", PASSWORD).status_code == 429      # a new browser
+    assert _attempt(mine, "ta@example.com", PASSWORD).status_code == 303
+    mine.headers.pop("X-CSRF-Token")                                    # a new session: the form's token
+    assert _attempt(mine, "someone@example.com", "nope").status_code == 401         # known to one account
+    codes = [_attempt(mine, "ta@example.com", "nope").status_code for _ in range(6)]
+    assert codes == [401] * 5 + [429]                                                     # and limited too
+
+
+def test_a_busy_address_still_lets_the_right_password_in(site, monkeypatch):
+    """A student on the campus network makes 30 wrong sign-ins: the staff there still get in."""
+    monkeypatch.setattr(auth, "BY_ADDRESS", auth.Throttle(3, 900))
+    sign_in(site["client"](), "ta@example.com", course="test")
+    student = site["client"]()
+    checks, check = [], auth._sign_in_check
+    monkeypatch.setattr(auth, "_sign_in_check", lambda *a: checks.append(1) or check(*a))
+    codes = [_attempt(student, f"made-up-{n}@example.com", "nope").status_code for n in range(6)]
+    assert codes == [401] * 3 + [429] * 3 and len(checks) == 3           # no argon2 for the made-up ones
+    assert _attempt(site["client"](), "ta@example.com", "nope").status_code == 429
+    assert _attempt(site["client"](), "ta@example.com", PASSWORD).status_code == 303
+
+
+def test_a_forged_known_browser_cookie_is_ignored(site, monkeypatch):
+    monkeypatch.setattr(auth, "BY_EMAIL", auth.Throttle(1, 900))
+    uid = sign_in(site["client"](), "ta@example.com", course="test")
+    auth.BY_EMAIL.fail("ta@example.com")
+    key = site["app"].state.secret_key
+    for secret, status in (("not the key", 429), (key, 303)):
+        c = site["client"]()
+        signed = auth.URLSafeTimedSerializer(secret, salt="yarats-known-browser").dumps([uid, "browser"])
+        c.cookies.set(auth.KNOWN, signed, path="/login")
+        assert _attempt(c, "ta@example.com", PASSWORD).status_code == status
+
+
+def test_the_throttles_memory_is_bounded(site, monkeypatch):
+    t = auth.Throttle(5, 900)
+    monkeypatch.setattr(t, "MAX_KEYS", 10)
+    for n in range(50):
+        t.fail(str(n))
+    assert list(t._failures) == [str(n) for n in range(40, 50)]
+    _attempt(site["client"](), "x" * 50_000, "nope")
+    assert max(map(len, auth.BY_EMAIL._failures)) <= auth.MAX_EMAIL
 
 
 # ---- GETs from other sites, messages, numbers ------------------------------------------------

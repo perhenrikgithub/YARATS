@@ -83,13 +83,11 @@ def adduser(a) -> None:
         uid = store.add_user(a.email, a.name or a.email, hash_password(password), site_admin=a.site_admin)
     else:
         uid = user["id"]
-        changes = {"password_hash": hash_password(password)}
-        if a.site_admin:
-            changes["site_admin"] = True
-        if a.name:
-            changes["name"] = a.name
-        store.update_user(uid, **changes)
-        store.end_sessions(uid)                    # a new password: signed in nowhere with the old one
+        # the password first: it ends the account's sessions and its unused password links
+        store.new_password(uid, hash_password(password), by=None)
+        changes = {**({"site_admin": True} if a.site_admin else {}), **({"name": a.name} if a.name else {})}
+        if changes:
+            store.update_user(uid, **changes)
     if a.course:
         store.set_role(a.course, uid, a.role)
     print(f"{a.email}: {'site admin' if a.site_admin else 'account'} ready"

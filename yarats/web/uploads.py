@@ -4,6 +4,10 @@ An upload is saved as data/uploads/<id>.pdf and read by one worker thread, so th
 page shows progress while it runs and a closed tab doesn't stop it. After a restart,
 uploads still marked "reading" carry on from the page they had reached.
 
+One worker serves every course, so none may keep it for long: when others wait, an
+upload is read TURN pages at a time and then goes to the back of the queue; an upload
+has at most MAX_PAGES pages, and a course at most MAX_WAITING pages still to be read.
+
 Per page (outcomes from yarats.scan.pdf):
     sheet       stored as a scan, under its RAT (an upload can hold several). A
                 clean or blank sheet is finished at once
@@ -27,11 +31,15 @@ from pathlib import Path
 
 from ..scan import ScanError, read_image
 from ..scan.pdf import SHEET, PageRead, page_count, read_pdf, render_pages
+from .limits import disk_full
 from .media import Media, page_jpeg
 from .store import Store
 
 log = logging.getLogger("yarats.uploads")
 MAX_PDF = 300 * 1024 * 1024
+MAX_PAGES = 3000             # in one PDF (300 students, two-sided: 600 or so)
+MAX_WAITING = 6000           # pages of one course not read yet
+TURN = 50                    # pages read before another upload gets its turn
 
 
 class UploadError(ValueError):
@@ -52,7 +60,7 @@ class Uploads:
 
     # ---- adding ------------------------------------------------------------
     def add(self, course_id: str, filename: str, data: bytes, user: int | None = None) -> int:
-        """Store a PDF and queue it for reading; returns the upload id."""
+        """Store a PDF and queue it for reading; returns the upload id. UploadError says why not."""
         if not data.startswith(b"%PDF"):
             raise UploadError(f"{filename} is not a PDF")
         try:
@@ -61,6 +69,14 @@ class Uploads:
             raise UploadError(f"{filename} could not be opened as a PDF ({e})") from e
         if not pages:
             raise UploadError(f"{filename} has no pages")
+        if pages > MAX_PAGES:
+            raise UploadError(f"{filename} has {pages} pages: at most {MAX_PAGES} in one PDF")
+        waiting = sum(u["pages"] - u["done"] for u in self.store.uploads([course_id])
+                      if u["state"] == "reading")
+        if waiting + pages > MAX_WAITING:
+            raise UploadError(f"{filename} has to wait: {waiting} pages of this course are still being read")
+        if full := disk_full(self.folder):
+            raise UploadError(full)
         uid = self.store.new_upload(course_id, filename, pages, user)
         self.pdf(uid).write_bytes(data)
         self._queue.put(uid)
@@ -114,6 +130,9 @@ class Uploads:
         for p in read_pdf(self.pdf(uid), lambda sid: self.rats.lookup(sid, course), start=u["done"]):
             self.take(uid, p, u["user_id"])
             self.store.upload_progress(uid, p.page)
+            if p.page % TURN == 0 and p.page < u["pages"] and not self._queue.empty():
+                self._queue.put(uid)                  # the others' turn; then on from here
+                return
         rats = self.store.upload_rats(uid)
         if rats:                                  # back sides and unreadable pages: the upload's main RAT
             self.store.set_upload_pages_rat(uid, rats[0])

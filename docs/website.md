@@ -21,8 +21,11 @@ TTM4100 2027V), and each person has a role per course:
 
 Nobody sets a password for someone else. Adding a person without an account (*Staff*
 on the course page) creates one and shows a one-time link, valid 7 days, where they
-choose a password. *New password link* does the same for a forgotten password, for
-someone on no course the admin doesn't run (site admins: anyone). The first account is
+choose a password. *New password link* does the same for a forgotten password. A course's
+admin can make one for a TA who works only on courses that admin runs; for anyone else, an
+admin too, a site admin does. A link stops working when whoever made it could no longer
+make it, for example once the person joins another course. An account on no course yet is
+added to one by a site admin. The first account is
 made with `yarats-web adduser … --site-admin`; `--course ttm4100-2027v --role admin`
 puts an account on a course.
 
@@ -45,7 +48,16 @@ later; until then the course shows when, and an admin can *Keep the course*. An 
 course can still be deleted.
 
 Outsiders get "not found" for a course's pages, scans and images. Every form and API
-call carries a CSRF token. Five wrong passwords block that e-mail for 15 minutes.
+call carries a CSRF token.
+
+Five wrong passwords block that e-mail for 15 minutes from the same network address, and
+fifty from any addresses; a browser that has signed in to the account before is not held
+up by other people's attempts. After 30 wrong passwords from one address, a right one
+still works there, since a whole campus can share an address.
+
+One person can't fill or stall the site: a form takes at most 10 MB, an import 65 MB and
+an upload of scans 1 GB (64 KB without signing in), and no files are taken with less than
+1 GB left on the disk.
 
 ## Students and sheets
 
@@ -53,7 +65,9 @@ call carries a CSRF token. Five wrong passwords block that e-mail for 15 minutes
 Groups › the group set › Import › *Download Course Roster CSV*, or a roster
 .json). The page shows what would change (new students, team changes, students no
 longer in the file, students without a team) before anything is saved. Students
-are matched on their Canvas id; "Team 3" becomes team 3. A student missing from a
+are matched on their Canvas id; "Team 3" becomes team 3. The name and login of a student
+who is on another course too are kept as they are, since the courses share them. A roster
+has at most 3000 students. A student missing from a
 new file is marked as having left: their sheets and scores stay, they get no new
 sheets. A sheet keeps the team printed on it: a new roster changes the teams of
 sheets built afterwards, not of RATs already printed (the course's scores table shows
@@ -92,7 +106,9 @@ change (they were given out of the old maximum and stay as they are).
 draft; what it didn't understand is listed per file with line numbers. *Download
 .md* in the editor gives a RAT back in the same syntax (a `.zip` with `figures/` when
 it has images), and the course page has an empty template. The syntax is in
-`yarats/ratmd.py` and on the site's help page `/help/markdown`.
+`yarats/ratmd.py` and on the site's help page `/help/markdown`. An import is at most 60 MB,
+unpacked too, and one `.md` at most 1 MB; a course has at most 60 drafts, and a RAT 200
+image files.
 
 **Copying a RAT** (course page, admins): *Copy from another course* lists the RATs
 of every course you are admin on, archived ones too, the same course code first; the
@@ -110,7 +126,8 @@ order, a new sheet id) and stores the answer key; the PDF is built with pdflatex
 in the background and can be downloaded by the course's staff. Print it two-sided.
 Students who join later get *Build sheets for N students without one*: only their
 sheets are added. *Build all again* is possible until the first answer is in
-(printed sheets then stop scanning: new ids).
+(printed sheets then stop scanning: new ids). Two builds run at a time on the whole site
+and the others wait; a course can have three under way.
 
 ## Uploading and reviewing
 
@@ -121,7 +138,8 @@ can hold several of the course's RATs: each sheet's QR code says whose it is and
 which RAT. Sheets of another course's RATs are set aside, and so are sheets printed
 from an older build of a RAT (building again gives new sheet ids). When the sheets
 all belong to one RAT the site goes on to its sheet list; otherwise the reading page
-stays and says what each PDF held, also when it held no sheet of the course.
+stays and says what each PDF held, also when it held no sheet of the course. Courses that
+upload at the same time take turns, 50 pages each. A PDF has at most 3000 pages.
 
 Each RAT has its sheet list (`/rats/<rat id>`): every student, by surname, in
 sections, with a progress bar and a **Review** button.
@@ -149,8 +167,9 @@ the rows that differ. The results come as a CSV per RAT.
 
 **Closing a RAT** (admins; bottom of its sheet list), once its scores are final, deletes
 its scan images, and uploaded PDFs that hold nothing of an open RAT any more.
-Answers, readings and the change log stay. A sheet of a closed RAT in a later
-upload is set aside.
+Answers, readings and the change log stay. Closing can't be undone: answers, marks set by
+hand and tRAT scores can't be changed any more. An admin can still adjust a question's
+scoring in the editor. A sheet of a closed RAT in a later upload is set aside.
 
 Scan at 300 dpi, **greyscale**, two-sided. Black-and-white modes erase faint marks, and
 colour made faint pencil lighter on the testbed. The thresholds are calibrated on
@@ -194,10 +213,11 @@ question on both, or on one only), is set in the editor while it is a draft.
   cleared, and logged with who sent it. Void a
   mis-tap (logged with a reason), set one student's tRAT score by hand (for one who sat
   with another team), or **cancel** the tRAT, so each student's iRAT score counts for it.
-  Closing the RAT closes its tRAT; a closed tRAT can be opened again.
+  Closing the RAT closes its tRAT; until then a closed tRAT can be opened again.
 - **Scores** show once the tRAT is closed. A student gets the team printed on their iRAT
   sheet's score; a score set by hand wins.
-- Wrong links and codes are rate limited (30 per address in 10 minutes).
+- Wrong links and codes are rate limited (30 per address in 10 minutes); a right one always
+  works, so one student guessing doesn't stop the class.
 
 ## Question results
 

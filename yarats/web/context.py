@@ -55,6 +55,14 @@ class Context:
         self._writable(request, view.course_id)
         return view
 
+    @staticmethod
+    def not_closed(view: RatView) -> None:
+        """A closed RAT's scores are final: 409 for an answer, a mark or a tRAT score changed
+        by hand. (An admin can still adjust a question's scoring, with a reason.)"""
+        if view.state != "printed":
+            raise HTTPException(409, "This RAT is closed, so its scores are final" if view.state == "closed"
+                                else "This RAT has no sheets in use")
+
     def sheet_for(self, request: Request, sid: str, need: str = "ta") -> tuple[RatView, str]:
         """A sheet's RAT and its normalised id, for someone on its course."""
         sid = normalise(sid)

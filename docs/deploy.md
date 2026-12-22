@@ -83,6 +83,9 @@ Update before each semester and when a security fix comes out, never during a cl
 site is down for about 30 s). What to update in the code is in
 [agents/maintenance.md](agents/maintenance.md).
 
+If the update changed `deploy/Caddyfile`, also run `docker compose restart caddy`: Caddy
+reads the file only when it starts, and the script leaves a running Caddy alone.
+
 ## The certificate (open: renewal)
 
 On `rats.iik.ntnu.no` the certificate comes from NTNU IT (GÉANT TLS ECC 1, HARICA), not
@@ -214,6 +217,7 @@ costs 1.4 ms of CPU instead of 2.75 ms.
 | Backups failed | `docker compose logs backup`: usually the backup disk is full, not mounted, or not owned by uid 1000 |
 | An upload stays "reading" | Restart the app (`docker compose restart app`): reading resumes where it stopped |
 | Sheets don't build | The build's error is on the RAT's page; the LaTeX log is in `data/builds/<id>/` |
+| "The server's disk is almost full" when uploading or building | Less than 1 GB is free: `df -h`, then `docker image prune -f`, close finished RATs, or a larger disk |
 | Everyone shares one rate limit (wrong codes, sign-in) | The app must see visitors' addresses: `FORWARDED_ALLOW_IPS` is set in compose.yaml; check that nothing else proxies in front of Caddy |
 
 ## Data protection
@@ -237,7 +241,13 @@ their sheets. With the department, decide and write down:
   after signing in, on signing out (on every device) and when the password is changed;
   CSRF tokens on every form and API call; argon2 password hashes, at most 4 checked at
   once (64 MiB each), so a flood of sign-ins can't use up the memory; rate limits on
-  sign-in and on team codes.
+  sign-in and on team codes, which refuse wrong attempts without locking out a campus that
+  shares one address.
+- A one-time password link works only while whoever made it could still make it. Setting a
+  password with `adduser` ends the person's links and sessions too.
+- Request sizes are limited in Caddy and in the app (`yarats/web/limits.py`; 64 KB for
+  someone not signed in); no files are taken with under 1 GB free on the disk; pdflatex is
+  stopped if it takes too long.
 - pdflatex runs with `-no-shell-escape`; a PDF page larger than A2 is rendered smaller;
   CSV downloads neutralise cells a spreadsheet would run as a formula.
 - Question text can't make LaTeX read or write files: formulas take only an allowlist of

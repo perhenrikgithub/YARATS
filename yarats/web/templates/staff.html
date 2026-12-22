@@ -27,10 +27,11 @@
       </form>{% endif %}
       {% else %}<span class="badge {{ 'info' if s.role == 'admin' else 'muted' }}">{{ 'Admin' if s.role == 'admin' else 'TA' }}</span>{% endif %}
       {% if manage %}
+      {% if me.site_admin or s.role == 'ta' or s.id == me.id %}
       <form method="post" action="/courses/{{ course.id }}/staff/{{ s.id }}/link">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn small" type="submit" title="A one-time link for setting a new password">
-          <i class="fa-solid fa-key" aria-hidden="true"></i>New password link</button></form>
+          <i class="fa-solid fa-key" aria-hidden="true"></i>New password link</button></form>{% endif %}
       {% if me.site_admin or s.role == 'ta' %}
       <form method="post" action="/courses/{{ course.id }}/staff/{{ s.id }}"
             data-confirm="Remove {{ s.name }} from {{ course.code }} {{ course.semester }}? {{ 'They work on no other course, so their account is deleted.' if (staff_courses.get(s.id, 0) <= 1 and not s.site_admin) else 'They keep their account for their other courses.' }}">
@@ -69,11 +70,12 @@
     <dd>Prints the sheets, runs the Team RAT in class, uploads scans, reviews flagged sheets, gives 0 or a score to
       students without a sheet, closes RATs and downloads the scores. Can see the staff, but not do anything to change it.</dd>
     <dt><span class="badge info">Admin</span></dt>
-    <dd>The course responsible. Everything a TA can do, and also adds and removes TAs, makes new password links,
+    <dd>The course responsible. Everything a TA can do, and also adds and removes TAs, makes their new password links,
       uploads the student roster, writes and finalises RATs, sets the scores' weighting, and creates and archives
       courses.</dd>
     <dt><span class="badge muted">Site admin</span></dt>
-    <dd>Not set here. Admin on every course. The only one who makes, changes or removes admins, and deletes courses.</dd>
+    <dd>Not set here. Admin on every course. The only one who makes, changes or
+      removes admins, makes new password links for them, and deletes courses.</dd>
   </dl>
   <p class="fine">A course always keeps at least one admin.</p>
 </aside>

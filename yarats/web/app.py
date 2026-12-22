@@ -26,6 +26,7 @@ Services:
     status.py   statuses and sections
     store.py    reads and writes, the audit log; db.py: the tables and migrations
     media.py    scan images on disk
+    limits.py   how large a request may be, how full the disk
 
 A refused request (HTTPException, a form that doesn't validate) is an error page for
 the browser and JSON for scripts and the API (http_error, validation_error).
@@ -45,7 +46,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import admin, api, auth, editor, mdfiles, pages, scores, scratch, statpages, tratpages
+from . import admin, api, auth, editor, limits, mdfiles, pages, scores, scratch, statpages, tratpages
 from .builds import Builds
 from .context import Context
 from .courses import Courses, local_time
@@ -107,6 +108,11 @@ async def http_error(request: Request, exc: StarletteHTTPException):
         404: "There is nothing here, or it isn't on a course you work on."}.get(exc.status_code, ""))
 
 
+async def too_large(request: Request, limit: int):
+    """A request body over its limit (limits.BodyLimit), refused before it is read."""
+    return await http_error(request, StarletteHTTPException(413, limits.message(limit)))
+
+
 async def validation_error(request: Request, exc: RequestValidationError):
     """A form or request with a field missing or of the wrong kind."""
     if not wants_page(request):
@@ -162,8 +168,10 @@ def create_app(data_dir: str | Path, rat_path: str | Path | None = None, key_pat
 
     app = FastAPI(title="YARATS", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.yarats = Context(store, media, rats, uploads, builds, courses, Trat(store), templates, data)
+    app.state.secret_key, app.state.https = secret_key(data), https
+    app.add_middleware(limits.BodyLimit, refuse=too_large)      # innermost: it needs the session
     app.add_middleware(FreshPages)
-    app.add_middleware(SessionMiddleware, secret_key=secret_key(data), session_cookie="yarats_session",
+    app.add_middleware(SessionMiddleware, secret_key=app.state.secret_key, session_cookie="yarats_session",
                        max_age=auth.SESSION_HOURS * 3600, same_site="lax", https_only=https)
     app.add_exception_handler(auth.NotSignedIn, auth.not_signed_in)
     app.add_exception_handler(StarletteHTTPException, http_error)

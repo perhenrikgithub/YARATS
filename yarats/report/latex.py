@@ -32,6 +32,7 @@ from pathlib import Path
 
 from .. import LATEX_DIR
 from ..build_sheets import compile_pdf
+from ..csv_cells import csv_cell
 from ..latex_text import plain, to_latex
 from ..stats import QuestionStats
 from .model import Report
@@ -201,7 +202,7 @@ def write_sources(report: Report, folder: Path) -> None:
     (folder / "handout.tex").write_text(slides(report, handout=True), encoding="utf-8")
     shutil.copyfile(LATEX_DIR / STY, folder / STY)
     buf = io.StringIO()
-    csv.writer(buf).writerows(rows(report))
+    csv.writer(buf).writerows([csv_cell(v) for v in row] for row in rows(report))
     (folder / "results.csv").write_text(buf.getvalue(), encoding="utf-8")
     (folder / "README.txt").write_text(README, encoding="utf-8")
 

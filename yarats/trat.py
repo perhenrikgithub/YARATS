@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import random
 import secrets
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from .build_sheets import SHEET_DONE_TEX, render_sheet
@@ -103,6 +104,11 @@ def grade_card(rat: Rat, card: TeamCard, scratched: dict[int, list[str]]) -> Car
 
 # ---- the printed team sheets -----------------------------------------------------------
 def render_card(rat: Rat, card: TeamCard, url: str, code: str, where: str, extra: int = 0) -> str:
+    """card_parts as one text."""
+    return "".join(card_parts(rat, card, url, code, where, extra))
+
+
+def card_parts(rat: Rat, card: TeamCard, url: str, code: str, where: str, extra: int = 0) -> Iterator[str]:
     """One team's sheet, and `extra` sheets with its questions only. `url` goes in the
     QR code; `where` is the address to type the code at (shown under the QR code), e.g.
     "yarats.example.no/t". Without a `code` (a preview), the sheet says PREVIEW there."""
@@ -113,8 +119,10 @@ def render_card(rat: Rat, card: TeamCard, url: str, code: str, where: str, extra
     sheet = [r"\begin{tratsheet}[", f"  {head},",
              f"  url={{{plain(url)}}}, code={{{shown}}}, where={{{to_latex(where)}}}]",
              *body, r"\end{tratsheet}"]
-    copies = [[f"\\begin{{tratcopy}}[{head}]", *body, r"\end{tratcopy}"] for _ in range(extra)]
-    return "\n\n".join("\n".join(part) for part in [sheet, *copies])
+    yield "\n".join(sheet)
+    copy = "\n\n" + "\n".join([f"\\begin{{tratcopy}}[{head}]", *body, r"\end{tratcopy}"])
+    for _ in range(extra):
+        yield copy
 
 
 def _questions(rat: Rat, card: TeamCard) -> list[str]:
@@ -130,20 +138,22 @@ def _questions(rat: Rat, card: TeamCard) -> list[str]:
     return lines
 
 
-def render_cards(rat: Rat, cards: list[tuple[TeamCard, str, str, int]], where: str,
-                 sheets: list[KeySheet] = ()) -> str:
-    """One LaTeX document: team by team, the team's sheet and its extra sheets
+def cards_parts(rat: Rat, cards: list[tuple[TeamCard, str, str, int]], where: str,
+                sheets: list[KeySheet] = ()) -> Iterator[str]:
+    """One LaTeX document, piece by piece: team by team, the team's sheet and its extra sheets
     ((card, url, code, extra) in `cards`) and then its students' iRAT sheets (`sheets`,
     in team order), so a stack is ready to hand to a team. Sheets of a team without a
     card stay in their place; cards of a team without sheets come last."""
     by_team = {card.team: (card, url, code, extra) for card, url, code, extra in cards}
-    parts = []
+    done = "\n" + SHEET_DONE_TEX + "\n\n"
+    yield "\\documentclass[11pt]{article}\n\\usepackage{yarats-trat}\n\\begin{document}\n\n"
     for s in sheets:
         if s.student.team in by_team:
             card, url, code, extra = by_team.pop(s.student.team)
-            parts.append(render_card(rat, card, url, code, where, extra))
-        parts.append(render_sheet(rat, s))
-    parts += [render_card(rat, card, url, code, where, extra) for card, url, code, extra in by_team.values()]
-    return ("\\documentclass[11pt]{article}\n\\usepackage{yarats-trat}\n"
-            "\\begin{document}\n\n" + "\n\n".join(p + "\n" + SHEET_DONE_TEX for p in parts)
-            + "\n\n\\end{document}\n")
+            yield from card_parts(rat, card, url, code, where, extra)
+            yield done
+        yield render_sheet(rat, s) + done
+    for card, url, code, extra in by_team.values():
+        yield from card_parts(rat, card, url, code, where, extra)
+        yield done
+    yield "\\end{document}\n"

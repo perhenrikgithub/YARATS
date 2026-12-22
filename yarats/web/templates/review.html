@@ -11,6 +11,8 @@
 </div>
 {% if open_elsewhere %}<div class="card alert"><b>{{ open_elsewhere }} has this sheet open.</b>
   Check with them before you change anything, or <a href="/rats/{{ rat.id }}/review?after={{ sid }}">go to the next sheet</a>.</div>{% endif %}
+{% if view.state == "closed" %}<div class="card"><b>This RAT is closed.</b> Its scores are final, so the answers can't be
+  changed.</div>{% endif %}
 <div id="review" data-sid="{{ sid }}" data-rat="{{ rat.id }}" data-flagged="{{ 1 if index else 0 }}" data-left="{{ progress.flagged_left }}"></div>
 <details class="log">
   <summary>Change log ({{ changes|length }})</summary>

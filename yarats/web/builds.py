@@ -9,6 +9,9 @@ and the RAT counts as printed.
               added, the others stay as they are
 
 Files: data/builds/<build id>/sheets.tex and .pdf (the log too, when LaTeX fails).
+RUNNING builds run at once, whatever the course (the others wait their turn, shown as
+building), at most COURSE_BUILDS of one course are asked for at a time, and a document
+over MAX_TEX or taking too long is given up: one RAT must not take the server from the rest.
 While pdflatex runs, `progress` says how many sheets (team sheets included) are done:
 it writes a line after each one (build_sheets.SHEET_DONE). 300 sheets take minutes.
 
@@ -45,7 +48,16 @@ import threading
 from collections import Counter
 from pathlib import Path
 
-from ..build_sheets import compile_pdf, copy_images, plan_sheet, render_document, render_sheet, sealer
+from ..build_sheets import (
+    TIMEOUT,
+    compile_pdf,
+    copy_images,
+    document_parts,
+    plan_sheet,
+    render_document,
+    render_sheet,
+    sealer,
+)
 from ..key import AnswerKey, KeyQuestion, KeySheet
 from ..layout import load_layout
 from ..qrkey import qr_text
@@ -53,7 +65,8 @@ from ..ratfile import RatFileError, Student, merged_order
 from ..ratmd import split_title
 from ..scan.pdf import page_count
 from ..sheet_ids import new_sheet_id, qr_payload
-from ..trat import TeamCard, plan_card, render_card, render_cards
+from ..trat import TeamCard, cards_parts, plan_card, render_card
+from .limits import disk_full
 from .store import Store
 from .trat import digest, new_credentials, team_order
 
@@ -70,6 +83,11 @@ def length_text(pages: int) -> str:
             + f": {sheets} A4 sheets per student")
 
 log = logging.getLogger("yarats.builds")
+RUNNING = 2                       # builds at once
+COURSE_BUILDS = 3                 # builds of one course asked for and not done
+MAX_TEX = 100 * 1000 * 1000       # bytes of LaTeX in one build (300 students: under 10 MB)
+SHEET_SECONDS = 4                 # pdflatex's time per sheet, at most (usually about 0.4)
+
 
 def extra_sheets(team_size: int) -> int:
     """The question-only sheets a team gets besides its QR sheet: one sheet for every two
@@ -84,6 +102,7 @@ class Builds:
         self.images = folder.parent / "images"                          # data/images/<rat id>/
         folder.mkdir(parents=True, exist_ok=True)
         store.fail_unfinished_builds()
+        self._slots = threading.BoundedSemaphore(RUNNING)
         self._threads: dict[int, threading.Thread] = {}
         self._progress: dict[int, tuple[int, int]] = {}                 # running builds: (sheets done, of)
 
@@ -114,6 +133,11 @@ class Builds:
             raise RatFileError("pdflatex is not installed on the server")
         if any(b["state"] == "building" for b in self.store.builds(rat_id)):
             raise RatFileError("a build of this RAT is already running")
+        if sum(b["state"] == "building" for r in self.store.rats(view.course_id)
+               for b in self.store.builds(r["id"])) >= COURSE_BUILDS:
+            raise RatFileError(f"{COURSE_BUILDS} builds of this course are under way: wait until one is done")
+        if full := disk_full(self.folder):
+            raise RatFileError(full[0].lower() + full[1:])
         layout = load_layout().version
         if missing:
             if view.state != "printed":
@@ -249,7 +273,12 @@ class Builds:
         number = view.row["number"] or split_title(view.rat.title)[0]
         return sealer(view.rat, course["code"], course["semester"], number)
 
-    def _run(self, build_id: int, rat_id: str, students: list[Student], missing: bool, base_url: str) -> None:
+    def _run(self, *args) -> None:
+        with self._slots:                                       # wait for a turn
+            self._build(*args)
+
+    def _build(self, build_id: int, rat_id: str, students: list[Student], missing: bool,
+               base_url: str) -> None:
         try:
             view = self.rats.get(rat_id)
             seal = self._sealer(view)
@@ -260,15 +289,23 @@ class Builds:
             out.mkdir(parents=True, exist_ok=True)
             tex = out / "sheets.tex"
             where = base_url.split("://", 1)[-1] + "/t"
-            tex.write_text(render_cards(view.rat, cards, where, sheets) if cards
-                           else render_document(view.rat, sheets), encoding="utf-8")
+            size = 0
+            with tex.open("w", encoding="utf-8") as f:
+                for part in (cards_parts(view.rat, cards, where, sheets) if cards
+                             else document_parts(view.rat, sheets)):
+                    size += len(part)
+                    if size > MAX_TEX:
+                        raise RatFileError("the questions are too long to build a sheet for every student: "
+                                           "shorten them")
+                    f.write(part)
             copy_images(view.rat, self.images / rat_id, out)
             total = len(sheets) + len(cards)                  # each team's sheet is one part too
 
             def step(done: int) -> None:
                 self._progress[build_id] = (done, total)
             step(0)
-            pdf = compile_pdf(tex, background=True, progress=step)
+            pdf = compile_pdf(tex, background=True, progress=step,
+                              timeout=TIMEOUT + SHEET_SECONDS * total)
             self.rats.import_key(AnswerKey(rat_id, load_layout().version, sheets), build_id, add=missing)
             if rows or not missing:
                 self.store.save_team_sheets(rat_id, build_id, rows, add=missing)

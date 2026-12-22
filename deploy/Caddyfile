@@ -13,8 +13,19 @@
 	encode zstd gzip
 
 	# A scanned stack of 300 sheets is about 140 MB; several PDFs can go in one upload.
-	request_body {
+	# Everything else is small. The app has the same limits (yarats/web/limits.py: change
+	# them together), and takes only 64 KB from someone who isn't signed in.
+	@scans path_regexp ^/courses/[^/]+/uploads$
+	request_body @scans {
 		max_size 1GB
+	}
+	@imports path_regexp ^(/courses/[^/]+/rats/import|/rats/[^/]+/import)$
+	request_body @imports {
+		max_size 65MB
+	}
+	@other not path_regexp ^(/courses/[^/]+/(uploads|rats/import)|/rats/[^/]+/import)$
+	request_body @other {
+		max_size 10MB
 	}
 
 	header {

@@ -21,7 +21,9 @@ import secrets
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+import threading
+from collections import deque
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from . import LATEX_DIR
@@ -109,18 +111,28 @@ SHEET_DONE = "YARATS-SHEET-DONE"
 SHEET_DONE_TEX = f"\\typeout{{{SHEET_DONE}}}"
 
 
+def document_parts(rat: Rat, sheets: list[KeySheet]) -> Iterator[str]:
+    """The LaTeX document piece by piece, a sheet at a time (300 sheets needn't be in memory at once)."""
+    yield "\\documentclass[11pt]{article}\n\\usepackage{yarats-irat}\n\\begin{document}\n\n"
+    for s in sheets:
+        yield render_sheet(rat, s) + "\n" + SHEET_DONE_TEX + "\n\n"
+    yield "\\end{document}\n"
+
+
 def render_document(rat: Rat, sheets: list[KeySheet]) -> str:
-    body = "\n\n".join(render_sheet(rat, s) + "\n" + SHEET_DONE_TEX for s in sheets)
-    return ("\\documentclass[11pt]{article}\n\\usepackage{yarats-irat}\n"
-            "\\begin{document}\n\n" + body + "\n\n\\end{document}\n")
+    return "".join(document_parts(rat, sheets))
+
+
+TIMEOUT = 120                 # seconds pdflatex may take, unless the caller knows better
 
 
 def compile_pdf(tex_path: Path, background: bool = False,
-                progress: Callable[[int], None] | None = None) -> Path:
+                progress: Callable[[int], None] | None = None, timeout: float = TIMEOUT) -> Path:
     """pdflatex on `tex_path`. With `background` (the site's builds), at a low CPU
     priority (`nice`), so that the site answers first when the CPU is busy. With
     `progress`, it is called with the number of sheets done so far (SHEET_DONE) while
-    pdflatex runs; TeX shows them at the latest when it writes the next page."""
+    pdflatex runs; TeX shows them at the latest when it writes the next page. After
+    `timeout` seconds it is stopped (RuntimeError)."""
     exe = shutil.which("pdflatex")
     if not exe:
         raise RuntimeError("pdflatex not found. The .tex file was written but not compiled")
@@ -128,19 +140,26 @@ def compile_pdf(tex_path: Path, background: bool = False,
     nice = shutil.which("nice") if background else None
     cmd = [*([nice, "-n", "10"] if nice else []),
            exe, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", tex_path.name]
-    if progress is None:
-        run = subprocess.run(cmd, cwd=tex_path.parent, env=env, capture_output=True, text=True)
-        returncode, stdout = run.returncode, run.stdout
-    else:
-        lines, done = [], 0
-        with subprocess.Popen(cmd, cwd=tex_path.parent, env=env, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, text=True, errors="replace") as proc:
+    lines, done, late = deque(maxlen=200), 0, threading.Event()       # only the end is shown
+    with subprocess.Popen(cmd, cwd=tex_path.parent, env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, errors="replace") as proc:
+        def stop() -> None:
+            late.set()
+            proc.kill()
+        timer = threading.Timer(timeout, stop)
+        timer.start()
+        try:
             for line in proc.stdout:
                 lines.append(line)
-                if SHEET_DONE in line:
+                if progress is not None and SHEET_DONE in line:
                     done += 1
                     progress(done)
-        returncode, stdout = proc.returncode, "".join(lines)
+            proc.wait()
+        finally:
+            timer.cancel()
+    returncode, stdout = proc.returncode, "".join(lines)
+    if late.is_set():
+        raise RuntimeError(f"pdflatex was stopped after {timeout:.0f} seconds: building takes too long")
     log = tex_path.with_suffix(".log")
     if returncode != 0:
         tail = "\n".join(stdout.splitlines()[-25:])

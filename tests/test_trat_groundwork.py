@@ -75,7 +75,7 @@ def test_roster_staff_and_course_changes_are_logged(site):
     c.store.set_role(course, ta, None, by=me)
     roles = [(r["old"], r["new"]) for r in c.store.audit("staff", f"{course}/{ta}")]
     assert roles == [("ta", None), (None, "ta")]                             # newest first
-    c.store.use_invites(ta, "argon2-hash-not-logged")
+    c.store.new_password(ta, "argon2-hash-not-logged", by=ta)
     pw = c.store.audit("user", str(ta))[0]
     assert (pw["field"], pw["old"], pw["new"], pw["user_id"]) == ("password_hash", None, "(changed)", ta)
     assert not any("argon2" in (r["new"] or "") for r in c.store.audit())

@@ -34,8 +34,10 @@ from ..legacy import is_legacy
 from ..ratmd import MarkdownError, from_markdown, template, title_of, to_markdown, wanted_number
 from .auth import csrf_protect, require_user
 from .context import ctx
+from .limits import disk_full
 from .ratdoc import (
     MAX_IMAGE,
+    DocError,
     create_draft,
     doc_of,
     image_ext,
@@ -46,7 +48,8 @@ from .ratdoc import (
 )
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
-MAX_UPLOAD = 60 * 1024 * 1024          # all the files of one import together
+MAX_UPLOAD = 60 * 1024 * 1024          # all the files of one import together, unpacked too
+MAX_TEXT_FILE = 1024 * 1024            # one .md or .txt (a RAT is a few KB)
 MAX_FILES = 300
 MAX_RATS = 30
 TEXT = (".md", ".markdown")
@@ -60,11 +63,15 @@ class Bundle:
     `files`: {path: bytes} (a loose file's path is its name)."""
     name: str
     files: dict[str, bytes] = field(default_factory=dict)
+    _rats: list[str] | None = None     # markdown()'s answer: asked for once every file is in
 
     def markdown(self) -> list[str]:
         """The RATs in the bundle: .md files, and .txt files in Frank's legacy format."""
-        return sorted(p for p in self.files if p.lower().endswith(TEXT)
-                      or (p.lower().endswith(LEGACY) and is_legacy(self.files[p].decode("utf-8", "replace"))))
+        if self._rats is None:
+            self._rats = sorted(p for p, data in self.files.items() if p.lower().endswith(TEXT)
+                                or (p.lower().endswith(LEGACY) and len(data) <= MAX_TEXT_FILE
+                                    and is_legacy(data.decode("utf-8", "replace"))))
+        return self._rats
 
     def image(self, md: str, ref: str) -> bytes | None:
         """The image `ref` of the .md at `md`: by its path from the .md's folder, else by its name."""
@@ -90,7 +97,7 @@ class Result:
 
 def read_uploads(uploads: list[UploadFile]) -> tuple[list[Bundle], list[Result]]:
     """The uploads as bundles, and the files that couldn't be read at all."""
-    loose, bundles, failed, total = Bundle(""), [], [], 0
+    loose, bundles, failed, total, unpacked = Bundle(""), [], [], 0, 0
     for up in uploads[:MAX_FILES]:
         name = PurePosixPath(up.filename or "file").name
         data = up.file.read(MAX_UPLOAD + 1 - total)
@@ -101,7 +108,8 @@ def read_uploads(uploads: list[UploadFile]) -> tuple[list[Bundle], list[Result]]
             break
         if zipfile.is_zipfile(io.BytesIO(data)):
             try:
-                bundles.append(_unzip(name, data))
+                bundles.append(_unzip(name, data, MAX_UPLOAD - unpacked))
+                unpacked += sum(map(len, bundles[-1].files.values()))
             except (zipfile.BadZipFile, ValueError) as e:
                 failed.append(Result(name, error=str(e) or "The .zip couldn't be read."))
         elif name.lower().endswith(TEXT + LEGACY + IMAGES):
@@ -123,7 +131,9 @@ def read_uploads(uploads: list[UploadFile]) -> tuple[list[Bundle], list[Result]]
     return [b for b in bundles if b.markdown()], failed
 
 
-def _unzip(name: str, data: bytes) -> Bundle:
+def _unzip(name: str, data: bytes, room: int) -> Bundle:
+    """The .zip's files; ValueError if they are more than `room` bytes unpacked (a small .zip
+    can hold gigabytes). The size a .zip states for a file is all that is read of it."""
     out = Bundle(name)
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         for i in z.infolist()[:MAX_FILES]:
@@ -133,6 +143,10 @@ def _unzip(name: str, data: bytes) -> Bundle:
                 continue
             if i.file_size > (MAX_IMAGE if path.lower().endswith((".png", ".jpg", ".jpeg")) else MAX_UPLOAD):
                 continue                    # an image too large is reported as not found
+            room -= i.file_size
+            if room < 0:
+                raise ValueError(f"The files are larger than {MAX_UPLOAD // 2**20} MB unpacked. "
+                                 "Import them in parts.")
             out.files[posixpath.normpath(path)] = z.read(i)
     return out
 
@@ -140,6 +154,9 @@ def _unzip(name: str, data: bytes) -> Bundle:
 def _parse(bundle: Bundle, md: str, res: Result):
     """The .md's RAT: (parsed, questions as stored, {image in the file: (stored name,
     bytes)}), or None with `res.error` said."""
+    if len(bundle.files[md]) > MAX_TEXT_FILE:
+        res.error = f"Larger than {MAX_TEXT_FILE // 2**20} MB: too large to be a RAT."
+        return None
     try:
         text = bundle.files[md].decode("utf-8")
         if md.lower().endswith(LEGACY) and is_legacy(text):
@@ -195,8 +212,12 @@ def import_one(c, course, user, bundle: Bundle, md: str) -> Result:
     if parsed is None:
         return res
     got, questions, stored = parsed
-    res.rat_id = create_draft(c, course, user, got.topic, questions, number=got.number, date=got.date,
-                              has_trat=got.has_trat is not False)
+    try:
+        res.rat_id = create_draft(c, course, user, got.topic, questions, number=got.number, date=got.date,
+                                  has_trat=got.has_trat is not False)
+    except DocError as e:
+        res.error = str(e)
+        return res
     _save_images(c, res.rat_id, stored)
     row = c.store.rat(res.rat_id)
     if got.number and row["number"] != got.number:
@@ -229,6 +250,11 @@ def replace_draft(c, row, user, bundle: Bundle, md: str) -> Result:
     data["questions"] = [{k: v for k, v in q.items() if k != "where"} for q in questions]
     c.store.save_rat(row["id"], row["course_id"], r["title"], got.date or None, data, number=number,
                      user=user["id"])
+    if images_dir(c, row["id"]).is_dir():            # the images it had are gone with its questions
+        kept = {name for name, _data in stored.values()}
+        for f in images_dir(c, row["id"]).iterdir():
+            if f.name not in kept:
+                f.unlink(missing_ok=True)
     if got.has_trat is not None:
         c.store.update_rat(row["id"], has_trat=got.has_trat)
     res.rat_id, res.title, res.count = row["id"], r["title"], len(questions)
@@ -246,6 +272,8 @@ def import_rats(request: Request, course_id: str, files: list[UploadFile] = File
     """`files`: .md files and their images, and/or .zip files; every .md becomes a draft."""
     c = ctx(request)
     course, user = c.course(request, course_id, need="admin")
+    if full := disk_full(c.data):
+        raise HTTPException(409, full)
     bundles, results = read_uploads(files)
     todo = sorted(((b, md) for b in bundles for md in b.markdown()), key=lambda t: _wanted_number(*t))
     if len(todo) > MAX_RATS:
@@ -268,6 +296,8 @@ def import_into(request: Request, rat_id: str, files: list[UploadFile] = File(..
     view = c.rat_for(request, rat_id, need="admin")
     if view.state != "draft":
         raise HTTPException(409, "Only a draft can be replaced by an imported file")
+    if full := disk_full(c.data):
+        raise HTTPException(409, full)
     course = c.store.course(view.course_id)
     bundles, results = read_uploads(files)
     todo = [(b, md) for b in bundles for md in b.markdown()]
