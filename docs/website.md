@@ -71,7 +71,8 @@ has at most 3000 students. A student missing from a
 new file is marked as having left: their sheets and scores stay, they get no new
 sheets. A sheet keeps the team printed on it: a new roster changes the teams of
 sheets built afterwards, not of RATs already printed (the course's scores table shows
-each student's team now).
+each student's team now). A sheet printed without a team stays without one, so its student
+gets no team's tRAT score, and their iRAT counts alone.
 
 **Writing a RAT** (course page, admins): *New RAT* makes a draft with the next
 number and opens the editor (`/rats/<id>/edit`): number, topic and date, then up to

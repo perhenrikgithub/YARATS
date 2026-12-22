@@ -518,14 +518,12 @@ class Store:
                                            "options": q.options} for q in s.questions])))
 
     def answer_key(self, rat_id: str) -> AnswerKey:
-        """A RAT's answer key, each student with the team printed on their sheet (sheets
-        from before that was kept: their team in the course now)."""
+        """A RAT's answer key, each student with the team printed on their sheet. Printed
+        without one, they have none here, whatever their team in the course is now: a new
+        roster must not change the scores of a RAT already held."""
         rows = self._all(select(SH.c.sheet_id, SH.c.qr, SH.c.student_id, SH.c.seed, SH.c.layout,
-                                SH.c.questions, ST.c.name, ST.c.login,
-                                func.coalesce(SH.c.team, EN.c.team).label("team"))
-                         .join(ST, ST.c.id == SH.c.student_id).join(RA, RA.c.id == SH.c.rat_id)
-                         .outerjoin(EN, (EN.c.student_id == SH.c.student_id)
-                                    & (EN.c.course_id == RA.c.course_id))
+                                SH.c.questions, ST.c.name, ST.c.login, SH.c.team)
+                         .join(ST, ST.c.id == SH.c.student_id)
                          .where(SH.c.rat_id == rat_id))
         sheets = [KeySheet(r["sheet_id"], r["qr"],
                            RosterStudent(r["student_id"], r["name"], r["login"], r["team"]), int(r["seed"]),
