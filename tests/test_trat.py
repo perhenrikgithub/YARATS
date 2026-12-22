@@ -330,6 +330,32 @@ def test_scores_wait_for_the_close_and_team_sheets_stay_once_scratched(site):
     assert site["staff"].post(f"/rats/{rid}/trat/open").status_code == 409
 
 
+def test_a_new_roster_leaves_a_closed_rats_scores_alone(site):
+    """Also a student whose sheet was printed without a team: they don't get the tRAT score
+    of a team they join later."""
+    c, rid, course = site["c"], site["rat"].id, site["course"]
+    late = Student("s5", "Eli Vik", "eli", None)
+    c.store.save_students(course, [late])
+    c.rats.import_key(AnswerKey(rid, "v2", [plan_sheet(site["rat"], late)]), add=True)
+    site["staff"].post(f"/rats/{rid}/trat/open")
+    right, _ = letters(site, "1", 1)
+    scratch(site["phone1"], site["links"]["1"]["token"], 1, right, 0)
+    for s in c.store.answer_key(rid).sheets:
+        c.store.set_no_sheet(s.sheet_id, "score", 5)
+    c.rats.close(rid, site["uid"])
+
+    def scores():
+        return {s["id"]: (s["team"], s["cells"][0]["irat"], s["cells"][0]["trat"], s["total"])
+                for s in course_scores(c, course)["students"]}
+    before = scores()
+    assert before["s1"] == ("1", 5, 1, 38.0)
+    assert before["s5"] == (None, 5, None, 50.0)                       # no team card: the iRAT alone
+    c.store.save_students(course, [Student("s1", "Kari Nordmann", "kari", "2"),
+                                   Student("s5", "Eli Vik", "eli", "1")])
+    assert {i: v[1:] for i, v in scores().items()} == {i: v[1:] for i, v in before.items()}
+    assert (scores()["s1"][0], scores()["s5"][0]) == ("2", "1")        # the table shows today's teams
+
+
 def test_the_rat_page_shows_its_steps_and_the_trat(site):
     c, staff, rid = site["c"], site["staff"], site["rat"].id
     page = staff.get(f"/rats/{rid}").text
