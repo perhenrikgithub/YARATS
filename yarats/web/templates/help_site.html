@@ -5,12 +5,29 @@
 <h1>Keeping the site running</h1>
 <p>YARATS runs on a virtual machine at NTNU (SkyHiGh). It needs little care, but a few things must be
   done every semester and every year.</p>
+<p><i class="fa-solid fa-code" aria-hidden="true"></i> The code, its documentation and the setup guide are on GitHub:
+  <a href="https://github.com/perhenrikgithub/YARATS">github.com/perhenrikgithub/YARATS</a>.</p>
 
 {% if state %}
 <h2 id="status">Status <span class="badge info">site admins</span></h2>
 {% set b = state.backup %}
 <table class="sitestatus">
-  <tr><th>Version</th><td><code>{{ state.version }}</code></td></tr>
+  {% set r = state.release %}
+  <tr><th>Version</th><td>
+    {% if r.release %}{% set mine = r.release %}
+    <a href="{{ r.repo }}/releases/tag/{{ mine.tag }}"><code>{{ mine.tag }}</code></a>
+    {%- if mine.commits %} + {{ mine.commits }} commit{{ 's' if mine.commits != 1 }}{% endif %}
+    {%- if mine.dirty %}, with changes made on the server{% endif %}
+    {% if r.behind %}{% set level, n = r.behind %}
+    <span class="badge {{ 'warn' if level == 'major' else 'info' }}">{{ n }} {{ level }} version{{ 's' if n != 1 }} behind</span>
+      The newest is <a href="{{ r.repo }}/releases/tag/{{ r.newest }}">{{ r.newest }}</a>: update with
+      <code>deploy/update.sh</code> on the server.
+    {% elif r.newest %}<span class="badge ok">Up to date</span>
+    {% elif r.check_error %}<span class="badge muted">Couldn't ask GitHub</span> {{ r.check_error }}
+    {% else %}<span class="badge muted">Asking GitHub</span>
+    {% endif %}
+    {% else %}<code>{{ state.version }}</code> (not a release, so it can't be compared with the newest)
+    {% endif %}</td></tr>
   <tr><th>Last backup</th><td>
     {% if not b %}<span class="badge warn">None yet</span> Backups are not set up on this server.
     {% elif not b.ok %}<span class="badge warn">Failed</span> {{ b.at|localtime }}: {{ b.error }}
@@ -68,10 +85,10 @@ python recovery/recover.py --out scores.csv scans/</code></pre>
   <p>The iRAT scores can still be worked out from the paper sheets: see <a href="#recovery">recovering scores from the paper
     sheets</a> above.</p></details>
 <details><summary>Nobody knows how the site is set up</summary>
-  <p>Everything is described in the code's repository: <code>README.md</code> for how the code works, and
+  <p>Everything is described in <a href="https://github.com/perhenrikgithub/YARATS">the code's repository</a>: <code>README.md</code> for how the code works, and
     <code>docs/deploy.md</code> for setting the site up on a new server and putting a backup back.</p></details>
 
-<p class="fine">Routine updates can also be done by an AI coding agent: the README in the
-  repository explains how.</p>
+<p class="fine">Routine updates can also be done by an AI coding agent: <a
+  href="https://github.com/perhenrikgithub/YARATS#readme">the README in the repository</a> explains how.</p>
 </article>
 {% endblock %}

@@ -38,6 +38,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from .version import version_status
+
 FOLDERS = ("scans", "uploads", "images", "builds")
 KEYS = ("secret_key", "qr_keys.json")              # single files at the top of the data folder, if there
 SKIP = {("builds", "preview")}                    # the editor's sample sheets: made again on request
@@ -209,7 +211,11 @@ def site_status(data: Path) -> dict:
         problems.append("backups have stopped")
     if disk.free < LOW_DISK:
         problems.append("the disk is nearly full")
-    return {"version": os.environ.get("YARATS_VERSION") or "not set (a copy run by hand)",
+    version = os.environ.get("YARATS_VERSION") or "not set (a copy run by hand)"
+    release = version_status(version, data)
+    if release["behind"] and release["behind"][0] == "major":
+        problems.append(f"a new major version ({release['newest']}) is out")
+    return {"version": version, "release": release,
             "backup": backup, "backup_hours": hours, "free": disk.free, "total": disk.total,
             "low_disk": disk.free < LOW_DISK, "stale_hours": STALE_HOURS,
             "db": db.stat().st_size if db.exists() else 0,
