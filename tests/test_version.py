@@ -76,3 +76,36 @@ def test_the_check_runs_in_the_background_once_a_day(tmp_path, monkeypatch):
     check = version.last_check(tmp_path)
     assert check["tags"] == ["v0.9.0", "v0.9.1"] and len(calls) == 1  # fresh: not asked again
     assert version.version_status("v0.9.0", tmp_path)["behind"] == ("patch", 1)
+
+
+def _pkt(line: bytes) -> bytes:
+    return b"%04x" % (len(line) + 4) + line
+
+
+def test_reading_the_tags_as_git_ls_remote_does():
+    sha = b"1" * 40
+    body = (_pkt(b"# service=git-upload-pack\n") + b"0000"
+            + _pkt(sha + b" HEAD\0multi_ack thin-pack symref=HEAD:refs/heads/main\n")
+            + _pkt(sha + b" refs/heads/main\n")
+            + _pkt(sha + b" refs/tags/v0.9.0\n") + _pkt(sha + b" refs/tags/v0.9.0^{}\n")
+            + _pkt(sha + b" refs/tags/v0.9.1\n") + b"0000")
+    assert version.tags_in_refs(body) == ["v0.9.0", "v0.9.1"]
+    assert version.tags_in_refs(b"") == []
+
+
+def test_a_failed_check_is_tried_again_after_an_hour(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(version.threading, "Thread",
+                        lambda target, args, daemon: type("T", (), {"start": lambda s: started.append(1)})())
+    def checked(hours_ago, **answer):
+        answer["at"] = (datetime.now(timezone.utc) - timedelta(hours=hours_ago)).isoformat()
+        (tmp_path / version.CACHE).write_text(json.dumps(answer))
+    failed, fine = {"error": "rate limit"}, {"tags": ["v0.9.0"]}
+    for hours_ago, answer, again in [(0.5, failed, False), (1.5, failed, True),
+                                     (1.5, fine, False), (25, fine, True)]:
+        checked(hours_ago, **answer)
+        started.clear()
+        version.last_check(tmp_path)
+        if started:
+            version._checking.release()          # the thread that was not started would have
+        assert bool(started) == again, (hours_ago, answer)

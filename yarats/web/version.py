@@ -3,8 +3,11 @@
 Releases are git tags vMAJOR.MINOR.PATCH on GitHub. deploy/update.sh sets YARATS_VERSION to
 `git describe --tags --always --dirty`: v0.9.0 on a release, v0.9.0-3-gabc1234 three commits
 after it, a bare commit (abc1234) before the first tag, and -dirty with changes made on the
-server. Once a day the site asks GitHub for the tags (in the background, so no page waits),
-keeps the answer in the data folder, and compares its own release with the newest one.
+server. Once a day the site reads the repository's tags from GitHub (in the background, so
+no page waits), keeps the answer in the data folder, and compares its own release with the
+newest one. It reads them as `git ls-remote --tags` does (git's smart HTTP), not through
+GitHub's REST API, whose 60 requests an hour without a sign-in are shared by every server
+behind the same address (NTNU's). A failed check is tried again after an hour.
 """
 from __future__ import annotations
 
@@ -16,9 +19,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = "https://github.com/perhenrikgithub/YARATS"
-TAGS_API = "https://api.github.com/repos/perhenrikgithub/YARATS/tags?per_page=100"
+REFS = REPO + ".git/info/refs?service=git-upload-pack"   # what `git ls-remote` reads first
 CACHE = "release_check.json"         # in the data folder: {"at": ..., "tags": [...]} or "error"
 CHECK_HOURS = 24
+RETRY_HOURS = 1                      # after a failed check
 
 _DESCRIBE = re.compile(r"v(\d+)\.(\d+)\.(\d+)(?:-(\d+)-g([0-9a-f]+))?(-dirty)?")
 _RELEASE = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
@@ -57,11 +61,27 @@ def behind(mine: tuple, latest: tuple | None) -> tuple[str, int] | None:
     return None
 
 
+def tags_in_refs(body: bytes) -> list[str]:
+    """The tag names in git's ref advertisement (pkt-lines: four hex digits of length, then
+    "<sha> <ref>", the first one followed by NUL and the server's capabilities)."""
+    tags, i = [], 0
+    while i + 4 <= len(body):
+        size = int(body[i:i + 4], 16)
+        if size < 4:                             # 0000 flush (0001/0002: delimiters)
+            i += 4
+            continue
+        line = body[i + 4:i + size].split(b"\0")[0].rstrip(b"\n").decode()
+        i += size
+        ref = line.partition(" ")[2]
+        if ref.startswith("refs/tags/") and not ref.endswith("^{}"):   # ^{}: the commit of a tag
+            tags.append(ref.removeprefix("refs/tags/"))
+    return tags
+
+
 def _fetch_tags() -> list[str]:
-    req = urllib.request.Request(TAGS_API, headers={"Accept": "application/vnd.github+json",
-                                                    "User-Agent": "yarats-release-check"})
+    req = urllib.request.Request(REFS, headers={"User-Agent": "yarats-release-check"})
     with urllib.request.urlopen(req, timeout=10) as r:
-        return [t["name"] for t in json.load(r)]
+        return tags_in_refs(r.read())
 
 
 def _refresh(path: Path) -> None:
@@ -81,15 +101,16 @@ def _refresh(path: Path) -> None:
 
 
 def last_check(data: Path, refresh: bool = True) -> dict | None:
-    """The last answer from GitHub; when it is older than a day (or there is none), a new
-    check is started in the background and shows on a later page."""
+    """The last answer from GitHub; when it is older than a day, or an hour if it failed (or
+    there is none), a new check is started in the background and shows on a later page."""
     path = data / CACHE
     try:
         check = json.loads(path.read_text())
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(check["at"])).total_seconds()
     except (OSError, ValueError, KeyError):
         check, age = None, None
-    if refresh and (age is None or age > CHECK_HOURS * 3600) and _checking.acquire(blocking=False):
+    due = age is None or age > (RETRY_HOURS if check.get("error") else CHECK_HOURS) * 3600
+    if refresh and due and _checking.acquire(blocking=False):
         threading.Thread(target=_refresh, args=(path,), daemon=True).start()
     return check
 
