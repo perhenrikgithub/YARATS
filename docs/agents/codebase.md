@@ -162,6 +162,8 @@ Front end (`yarats/web/static/`): plain JavaScript, no build step, no framework.
 `desk.js` (review screen, keyboard), `editor.js` (RAT editor: state in a class,
 renders with a tiny `h()` helper, KaTeX preview), `scratch.js` (the phone's card:
 polls, scratches, timer), `app.css` (one stylesheet; `scratch.css` for the phone).
+`favicon.svg` is the header's mark, redrawn to read at 16 px; `favicon.ico` (16, 32, 48)
+and `apple-touch-icon.png` (180, square corners) are rendered from it, so change all three.
 KaTeX 0.19.1 with mhchem and Font Awesome Free (solid) are vendored; update them with
 `docs/agents/maintenance.md`. Templates: Jinja, `base.html` (staff), `scratch_base.html`
 (phones), `help_base.html` (help articles); `_name.html` are partials; inline

@@ -45,6 +45,18 @@ def test_signed_out(site):
     assert c.get("/static/app.css").status_code == 200
 
 
+def test_every_page_has_the_icon(site):
+    c = site["client"]()
+    for page in ("/login", "/t"):                        # the staff's pages and the phones'
+        icons = re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"', c.get(page).text)
+        assert len(icons) == 3, page
+        types = [(r.status_code, r.headers["content-type"]) for r in map(c.get, icons)]
+        assert [t[0] for t in types] == [200] * 3
+        assert types[1][1].startswith("image/svg+xml") and types[2][1] == "image/png"
+    r = c.get("/favicon.ico")                            # asked for without a page
+    assert r.status_code == 200 and r.content.startswith(b"\0\0\1\0")
+
+
 def test_sign_in_and_out(site):
     c = site["client"]()
     sign_in(c, "ta@example.com", course="test")
