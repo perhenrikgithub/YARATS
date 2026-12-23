@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf" content="{{ csrf }}">
   <title>{% block title %}YARATS{% endblock %}{% if rat %} · {{ rat.title }}{% elif course %} · {{ course.code }} {{ course.semester }}{% endif %}</title>
+  <link rel="icon" href="{{ static('favicon.ico') }}" sizes="32x32">
+  <link rel="icon" href="{{ static('favicon.svg') }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ static('apple-touch-icon.png') }}">
   <link rel="stylesheet" href="{{ static('fa/css/fontawesome.min.css') }}">
   <link rel="stylesheet" href="{{ static('fa/css/solid.min.css') }}">
   {% block head %}{% endblock %}

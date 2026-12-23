@@ -97,7 +97,7 @@ yarats/                  library, no web: build_sheets, key, ratfile, ratmd, lat
                          rats, sheets, status, workflow, results, stats, trat, builds, uploads,
                          courses, backup, store (all SQL), db (models, migrations), media, limits
   web/static/            desk.js (review), editor.js (RAT editor), scratch.js (phone),
-                         app.css, KaTeX and Font Awesome (vendored)
+                         app.css, favicon, KaTeX and Font Awesome (vendored)
   web/templates/         Jinja pages; _*.html are partials
 latex/                   yarats-irat.sty (sheet and scan block), yarats-trat.sty (team sheet),
                          yarats-results.sty (results' slides and charts)

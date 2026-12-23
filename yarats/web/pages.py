@@ -21,6 +21,7 @@ course's staff. Staff and RATs are managed in admin.py.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -38,12 +39,15 @@ from .uploads import MAX_PDF, UploadError
 from .views import back, csv_download, flash, home_page, page, take_flash
 from .workflow import stage
 
+STATIC = Path(__file__).resolve().parent / "static"
+
 router = APIRouter(dependencies=[Depends(csrf_protect)])
 
 
 @router.get("/favicon.ico", include_in_schema=False)
 def favicon():
-    return Response(status_code=204)
+    """Browsers ask here when no page names an icon (a scan opened in its own tab)."""
+    return FileResponse(STATIC / "favicon.ico", media_type="image/x-icon")
 
 
 # ---- courses and uploads ---------------------------------------------------------
